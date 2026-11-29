@@ -97,3 +97,38 @@ test('SCN-003 排课冲突保留输入、调整时间保存与角色课表一致
     await test.step('05 无脚本错误、失败API及整页溢出，查询预算合格', async () => { await h.healthy(); });
   } finally { await h.close(); }
 });
+
+test('SCN-003B 半课时取整提示与每课时选择编辑回显', async ({ browser, request }, info) => {
+  const h = await createHarness(browser, request, info, 'scheduling', ['academic']);
+  const { manifest: m } = h;
+  try {
+    const p = await h.go('academic');
+    await p.getByRole('button', { name: '＋ 排课', exact: true }).click();
+    let drawer = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: '新建课程', exact: true }) });
+    await pickDate(drawer, '北京时间日期', '2026-11-12');
+    await drawer.getByLabel('北京时间时间', { exact: true }).fill('20:15');
+    await choose(drawer, '教师', '测试主讲教师');
+    await choose(drawer, '课程', m.course);
+    await choose(drawer, '教室（线下课必填）', '验收琴房');
+    await choose(drawer, '每课时（分钟）', '45');
+    await drawer.getByLabel('课时数', { exact: true }).fill('1.5');
+    await expect(drawer.locator('[data-duration-summary]')).toContainText('共 68 分钟');
+    await expect(drawer.locator('[data-duration-summary]')).toContainText('按分钟取整');
+    await drawer.getByRole('button', { name: m.students[0], exact: true }).click();
+    await drawer.getByRole('button', { name: '保存并检查冲突', exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    const saved = (await h.state()).lessons.find(x => x.id !== m.lesson);
+    expect(saved).toMatchObject({ unit_minutes: 45, units: 1.5, duration: 68 });
+    await p.getByRole('button', { name: /20:15.*21:23/ }).first().click();
+    await p.getByRole('button', { name: '改时间', exact: true }).click();
+    drawer = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: '编辑课程', exact: true }) });
+    await expect(drawer.locator('select[name=unit_minutes]')).toHaveValue('45');
+    await expect(drawer.getByRole('button', { name: /每课时（分钟）/ })).toContainText('45');
+    await expect(drawer.getByLabel('课时数', { exact: true })).toHaveValue('1.5');
+    await expect(drawer.getByLabel('课时数', { exact: true })).toHaveAttribute('step', '0.5');
+    await expect(drawer.locator('[data-duration-summary]')).toContainText('共 68 分钟');
+    await h.shot('academic', '半课时编辑回显');
+    await drawer.getByRole('button', { name: '取消', exact: true }).click();
+    await h.healthy();
+  } finally { await h.close(); }
+});

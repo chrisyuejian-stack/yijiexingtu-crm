@@ -3160,6 +3160,9 @@ async function lessonForm(c, row = {}) {
   });
   scheduleLive();
   submit(form, "保存并检查冲突", async (d) => {
+    // Late preview results must not move the authoritative save error under the footer.
+    clearTimeout(liveTimer);
+    ++liveSeq;
     const result = await api(
       "data/lessons" + (row.id ? "/" + row.id : ""),
       row.id ? "PATCH" : "POST",
