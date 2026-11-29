@@ -32,21 +32,16 @@ export function freshTemplateDoc(value){
 }
 // Only user-facing schema text is private prose. IDs, dates, enums and versions
 // must remain byte-for-byte stable even when they resemble a phone or a name.
-function untypedTemplateText(value,transform,path){
- if(typeof value==='string')return transform(value,path);
- if(Array.isArray(value))return value.map((x,i)=>untypedTemplateText(x,transform,path+'['+i+']'));
- if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,x])=>[k,untypedTemplateText(x,transform,path+'.'+k)]));
- return value;
-}
-function templateText(value, transform, schema=v2Shape.templateDocument, path='doc') {
+function templateText(value, transform, schema=v2Shape.templateDocument, path='doc', opaque=()=>{}) {
  if(!schema)return value;
- if(schema.$ref){const key=schema.$ref.split('/').at(-1);if(['id','idOrNull','date','month'].includes(key))return value;return templateText(value,transform,v2Shape[key],path);}
- if(schema.readOnly)return untypedTemplateText(value,transform,path);
+ if(schema.$ref){const key=schema.$ref.split('/').at(-1);if(['id','idOrNull','date','month'].includes(key))return value;return templateText(value,transform,v2Shape[key],path,opaque);}
+ // Opaque snapshots keep their original conservative privacy check, including keys/numbers.
+ if(schema.readOnly){opaque(value);return value;}
  if(schema.enum||schema.const!==undefined)return value;
- if(schema.anyOf){const branch=schema.anyOf.find(x=>x.type===typeof value || x.$ref);return branch?templateText(value,transform,branch,path):value;}
+ if(schema.anyOf){const branch=schema.anyOf.find(x=>x.type===typeof value || x.$ref);return branch?templateText(value,transform,branch,path,opaque):value;}
  if(typeof value==='string')return schema.type==='string'&&!schema.format&&!schema.pattern&&!['doc.subject','doc.style.pack_version'].includes(path)?transform(value,path):value;
- if(Array.isArray(value))return value.map((x,i)=>templateText(x,transform,schema.items,path+'['+i+']'));
- if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,x])=>[k,templateText(x,transform,schema.properties?.[k],path+'.'+k)]));
+ if(Array.isArray(value))return value.map((x,i)=>templateText(x,transform,schema.items,path+'['+i+']',opaque));
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,x])=>[k,templateText(x,transform,schema.properties?.[k],path+'.'+k,opaque)]));
  return value;
 }
 export function sanitizeTemplate(input,names=[],keepTeacherPhotos=false){
@@ -64,7 +59,7 @@ export function sanitizeTemplate(input,names=[],keepTeacherPhotos=false){
 }
 function assertPrivacy(doc,names=[]){
  if(!doc||typeof doc!=='object'||Array.isArray(doc)||!doc.modules?.basic)fail(422,'请提供完整模版文档','validation_failed');
- const texts=[];templateText(doc,value=>{texts.push(value);return value;});const value=texts.join('\n');if(names.some(x=>x&&x.length>1&&value.includes(x))||/(?:1[3-9]\d{9}|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.test(value)||doc.modules.basic.student_name||doc.modules.basic.grade)fail(422,'请先移除学员身份和联系方式','template_privacy_review_required');
+ const texts=[];templateText(doc,value=>{texts.push(value);return value;},v2Shape.templateDocument,'doc',value=>texts.push(JSON.stringify(value)));const value=texts.join('\n');if(names.some(x=>x&&x.length>1&&value.includes(x))||/(?:1[3-9]\d{9}|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.test(value)||doc.modules.basic.student_name||doc.modules.basic.grade)fail(422,'请先移除学员身份和联系方式','template_privacy_review_required');
 }
 async function ownedTemplate(r,id){
  if(id.startsWith('sample:')){const a=id.split(':');if(a.length!==4)fail(404,'不存在','not_found');const row=await r.planSampleGet(a[1],a[2],a[3]);if(!row)fail(404,'不存在','not_found');const sample=JSON.parse(row.doc_json);return {id,origin:'platform',name:sample.name,description:sample.description,applicability:sample.applicability,doc_version:2,doc:sample.doc,version:sample.version,pack_key:row.pack_key,pack_version:row.pack_version,sample_key:row.sample_key,created_at:planIso(row.created_at),updated_at:planIso(row.created_at),readonly:true};}
