@@ -894,12 +894,13 @@ header.v-head {
 @media (max-width: 760px) {
   .v-head-tabs {
     margin: 0;
-    gap: 16px;
+    gap: 10px;
     align-self: auto;
   }
   .v-head-tabs .ui-button,
   .v-head-tabs .ui-button .ui-button-face {
     min-height: 40px;
+    font-size: 13px;
   }
 }
 .v-head .v-avatar > .ui-button .ui-button-face {

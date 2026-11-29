@@ -2000,7 +2000,8 @@ export function drawer({
   return view;
 }
 export function formDialog(fields = [], { title = "填写资料" } = {}) {
-  const view = overlay({ title, kind: "modal" }),
+  let dirty = false;
+  const view = overlay({ title, kind: "modal", isDirty: () => dirty }),
     form = node("form", null, { class: "ui-form-grid" }),
     inputs = {};
   for (const item of fields) {
@@ -2008,8 +2009,25 @@ export function formDialog(fields = [], { title = "填写资料" } = {}) {
     inputs[item.name] = control;
     form.append(control.element);
   }
+  form.addEventListener("input", () => {
+    dirty = true;
+  });
+  form.addEventListener("change", () => {
+    dirty = true;
+  });
   view.body.append(form);
-  return { ...view, form, inputs };
+  return {
+    ...view,
+    close: () => {
+      dirty = false;
+      return view.close();
+    },
+    resetDirty: () => {
+      dirty = false;
+    },
+    form,
+    inputs,
+  };
 }
 export function status(kind, text) {
   return badge(

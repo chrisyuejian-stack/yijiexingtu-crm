@@ -240,9 +240,15 @@
   // 固定排课加学员：卡片多选 + 起止日期；每人一条报名（data/schedule_enrollments POST），和原来单个加学员的写入相同。
   async function addEnrollees(r, who, reopen) {
     const day = "周" + "一二三四五六日"[r.weekday] + " " + String(r.start_time).slice(0, 5);
-    const view = UI.drawer({ title: "加学员 · " + day, subtitle: "只列出在读、还没报名这节固定课的学员。" });
+    let dirty = false;
+    const view = UI.drawer({ title: "加学员 · " + day, subtitle: "只列出在读、还没报名这节固定课的学员。", isDirty: () => dirty });
     const all = (await choices("students")).filter((s) => s.status === "active" && !who.some((e) => e.student_id === s.id));
     const f = n("form", null, { class: "v-pick-form" });
+    f.addEventListener("input", () => (dirty = true));
+    f.addEventListener("change", () => (dirty = true));
+    f.addEventListener("click", (e) => {
+      if (e.target.closest?.(".v-spick-tile, .v-spick-clear, .v-spick-card button, .ui-calendar-day")) dirty = true;
+    });
     const pick = studentPicker(f, { students: all, selected: [], legend: "选择学员" });
     f.append(pick.element);
     const from = UI.field({ label: "从哪天开始", name: "date_from", type: "date", value: r.date_from, required: true }),
@@ -262,6 +268,7 @@
           throw Error((names.get(id) || "学员") + "：" + e.message + "（前面已加入的不受影响）");
         }
       }
+      dirty = false;
       await view.close();
       await reopen();
     });
@@ -271,9 +278,15 @@
 
   // 与原“批量加入学员”相同的写入（tools/classes/:id/members POST）。
   async function addMembers(cls, members, again) {
-    const view = UI.drawer({ title: "添加学员 · " + cls.name, subtitle: "只列出在读、还不在这个班里的学员。" });
+    let dirty = false;
+    const view = UI.drawer({ title: "添加学员 · " + cls.name, subtitle: "只列出在读、还不在这个班里的学员。", isDirty: () => dirty });
     const all = (await choices("students")).filter((s) => s.status === "active" && !members.some((m) => m.student_id === s.id));
     const f = n("form", null, { class: "v-pick-form" });
+    f.addEventListener("input", () => (dirty = true));
+    f.addEventListener("change", () => (dirty = true));
+    f.addEventListener("click", (e) => {
+      if (e.target.closest?.(".v-spick-tile, .v-spick-clear, .v-spick-card button")) dirty = true;
+    });
     const pick = studentPicker(f, { students: all, selected: [], legend: "选择学员" });
     f.append(pick.element);
     if (!all.length) f.append(n("p", "没有可加入的在读学员。", { class: "v-muted" }));
@@ -281,6 +294,7 @@
       const ids = [...pick.chosen];
       if (!ids.length) throw Error("请先选择学员");
       await api("tools/classes/" + cls.id + "/members", "POST", { student_ids: ids });
+      dirty = false;
       await view.close();
       await again();
     });

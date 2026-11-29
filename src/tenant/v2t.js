@@ -940,8 +940,10 @@
       picked: first ? first.start_at : null,
       check: null,
     };
+    let dirty = false;
     const view = UI.drawer({
       title: "安排补课 · " + part.student_name,
+      isDirty: () => dirty,
       subtitle:
         "请假的课：" +
         P().dayLabel(String(data.start_at).slice(0, 10)) +
@@ -1098,6 +1100,7 @@
         value: st.date,
         onChange: (v) => {
           if (!v) return;
+          dirty = true;
           st.date = v;
           st.picked = null;
           void refresh(false);
@@ -1107,6 +1110,7 @@
         label: "开始时间",
         value: st.time,
         onChange: (v) => {
+          dirty = true;
           st.time = v;
           st.picked = null;
           void refresh(false);
@@ -1118,6 +1122,7 @@
         value: String(st.duration),
         options: durs.map((d) => ({ value: String(d), label: d + " 分钟" })),
         onChange: (v) => {
+          dirty = true;
           st.duration = Number(v);
           st.picked = null;
           void refresh(false);
@@ -1128,6 +1133,7 @@
         value: st.teacher_id || "",
         options: teachers.filter((t) => t.status !== "archived" || t.id === st.teacher_id).map((t) => ({ value: t.id, label: t.name })),
         onChange: (v) => {
+          dirty = true;
           st.teacher_id = v;
           st.picked = null;
           void refresh(false);
@@ -1138,6 +1144,7 @@
         value: st.location_id || "",
         options: [{ value: "", label: "不占教室（线上等）" }, ...rooms.filter((r) => r.active !== 0 || r.id === st.location_id).map((r) => ({ value: r.id, label: r.name }))],
         onChange: (v) => {
+          dirty = true;
           st.location_id = v || null;
           st.picked = null;
           void refresh(false);
@@ -1150,6 +1157,7 @@
       secCustom.append(grid, lanes, verdict, fixes);
     }
     function pick(item) {
+      dirty = true;
       st.date = item.start_at.slice(0, 10);
       st.time = item.start_at.slice(11, 16);
       st.duration = Number(item.duration) || st.duration;
@@ -1189,6 +1197,7 @@
     secJoin.append(secHead(3, "加入已有的同类课", "小组课可以直接插班，不用新开一节"));
     secJoin.append(
       button("选择已有课程…", async () => {
+        dirty = false;
         await view.close();
         await R().manualMakeup(c, data, part);
       }),
@@ -1196,32 +1205,38 @@
     const saveBtn = UI.button("保存补课", {
       kind: "primary",
       onClick: async () => {
-        const result = await creditWrite("makeups", {
-          original_participant_id: pid,
-          new_lesson: {
-            ...data,
-            id: undefined,
-            teacher_id: st.teacher_id,
-            location_id: st.location_id,
-            start_at: startAt(),
-            duration: st.duration,
-            student_ids: [part.student_id],
-            force: false,
-          },
-          note: st.picked ? "从推荐时间安排" : "自选时间安排",
-        });
-        if (!result.committed) {
-          notice("没保存：" + ((result.conflicts || []).map((x) => (x.reasons || []).join("、")).join("；") || "时段已被占用，请换一个时间"));
-          await runCheck();
-          return;
+        view.setBusy(true);
+        try {
+          const result = await creditWrite("makeups", {
+            original_participant_id: pid,
+            new_lesson: {
+              ...data,
+              id: undefined,
+              teacher_id: st.teacher_id,
+              location_id: st.location_id,
+              start_at: startAt(),
+              duration: st.duration,
+              student_ids: [part.student_id],
+              force: false,
+            },
+            note: st.picked ? "从推荐时间安排" : "自选时间安排",
+          });
+          if (!result.committed) {
+            notice("没保存：" + ((result.conflicts || []).map((x) => (x.reasons || []).join("、")).join("；") || "时段已被占用，请换一个时间"));
+            await runCheck();
+            return;
+          }
+          dirty = false;
+          notice("已安排补课", "success");
+          await view.close();
+          if (!c.isConnected) c.replaceChildren(n("span"));
+          else vHead?.navigate?.(document.querySelector(".v-content")?.dataset.route || "today");
+        } finally {
+          view.setBusy(false);
         }
-        notice("已安排补课", "success");
-        await view.close();
-        if (!c.isConnected) c.replaceChildren(n("span"));
-        else vHead?.navigate?.(document.querySelector(".v-content")?.dataset.route || "today");
       },
     });
-    const cancel = UI.button("取消", { onClick: () => view.close() });
+    const cancel = UI.button("取消", { onClick: () => view.requestClose() });
     const foot = n("div", null, { class: "v-mkp-foot" });
     foot.append(summary, cancel, saveBtn);
     view.footer.append(foot);

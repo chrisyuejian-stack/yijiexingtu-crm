@@ -2095,13 +2095,15 @@
       );
   };
   async function generationDialog(c, lookup) {
-    const d = U.drawer({ title: "生成未来课程" }),
+    let dirty = false;
+    const d = U.drawer({ title: "生成未来课程", isDirty: () => dirty }),
       f = n("form"),
       preview = n("section");
     field(f, "开始日期", "from", "date", scheduleWeek);
     field(f, "结束日期", "to", "date", dateShift(scheduleWeek, 30));
     let revision = 0;
     f.addEventListener("input", () => {
+      dirty = true;
       revision++;
       preview.replaceChildren();
     });
@@ -2158,18 +2160,24 @@
             "确认生成",
             async () => {
               if (current !== revision) throw Error("日期已变化，请重新预览");
-              const saved = await api("templates/generate", "POST", data);
-              if (!saved.committed) {
-                notice(
-                  "数据已变化，本次没有写入：" +
-                    saved.conflicts.length +
-                    "项冲突",
-                );
-                return;
+              d.setBusy(true);
+              try {
+                const saved = await api("templates/generate", "POST", data);
+                if (!saved.committed) {
+                  notice(
+                    "数据已变化，本次没有写入：" +
+                      saved.conflicts.length +
+                      "项冲突",
+                  );
+                  return;
+                }
+                dirty = false;
+                await d.close();
+                notice("已生成 " + saved.generated + " 节", "success");
+                await templatesPage(c);
+              } finally {
+                d.setBusy(false);
               }
-              await d.close();
-              notice("已生成 " + saved.generated + " 节", "success");
-              await templatesPage(c);
             },
             "primary",
           ),
