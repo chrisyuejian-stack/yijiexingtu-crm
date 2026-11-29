@@ -94,7 +94,7 @@ test('SCN-014 线索看板阶段按钮移动与方案/分享页无图无logo封�
       await expect(shareDialog).toBeVisible();
       const [linkRes] = await Promise.all([
         p.waitForResponse(r => /\/api\/plans\/[^/]+\/share-links$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
-        shareDialog.getByRole('button', { name: '生成新链接', exact: true }).click(),
+        shareDialog.getByRole('button', { name: '生成分享链接', exact: true }).click(),
       ]);
       expect(linkRes.status()).toBe(201);
       const linkBody = await linkRes.json();
