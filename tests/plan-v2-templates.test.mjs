@@ -46,3 +46,31 @@ test('V05TPL 新表进入全量备份元数据，升级只新增表，旧plans�
  const db=s.f.db.raw;assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);const columns=db.prepare('PRAGMA table_info(plans)').all().map(x=>x.name);assert.equal(columns.includes('doc_version'),false);assert.equal(columns.includes('reference_flag'),false);
  for(const name of ['plan_templates','plan_sample_templates','plan_reference_flags','plan_briefs','plan_v2_conversions','plan_v2_elements']){assert.ok(backupTables[name]);assert.deepEqual(db.prepare('PRAGMA table_info('+name+')').all().map(x=>x.name),backupTables[name].columns);}
 }));
+
+test('V05TPL 手机号形状的合法课程ID不被脱敏，保存、更新及实例化仍成功',()=>school(async s=>{
+ const c=await course(s,'稳定课程',100),id='crs_a13912345678abcdef123456';
+ s.f.db.raw.prepare('UPDATE offer_courses SET id=? WHERE tenant_id=? AND id=?').run(id,s.t.id,c.id);
+ const d=manualDoc(s);d.modules.courses.lines[0]={line_id:'tmp_catalog',stage_key:'tmp_stage',group_id:null,pricing_source:'catalog',course_id:id,qty:{units:2}};
+ const p=ok(await call(s,'plans','POST',{doc:d,expected_price_list_rev:(await s.r.planWorkspace()).price_list_rev}),201);
+ const t=await template(s,p);assert.equal(t.doc.modules.courses.lines[0].course_id,id);
+ const edited=ok(await call(s,'plan-templates/'+t.id,'PUT',{version:t.version,name:t.name,description:t.description,applicability:app,doc:t.doc})).template;
+ const preview=ok(await call(s,'plan-templates/'+t.id+'/instantiate-preview','POST',{version:edited.version,shift_months:0,pricing:'current'}));
+ assert.equal(preview.doc.modules.courses.lines[0].course_id,id);assert.equal(preview.computed.total.amount,200);
+ for(const snapshot of [{name:'13912345678'},{phone:13912345678},{'13912345678':'metadata'}]){
+  const privateSnapshot=structuredClone(t.doc);privateSnapshot.modules.path.stages[0].stage_snapshot=snapshot;
+  const snapshotRejected=await call(s,'plan-templates/'+t.id,'PUT',{version:edited.version,name:t.name,description:t.description,applicability:app,doc:privateSnapshot});assert.equal(snapshotRejected.status,422);assert.equal(snapshotRejected.body.error,'template_privacy_review_required');
+ }
+ const privateDoc=structuredClone(t.doc);privateDoc.modules.assessment.text='请联系13912345678或person@example.com';
+ const rejected=await call(s,'plan-templates/'+t.id,'PUT',{version:edited.version,name:t.name,description:t.description,applicability:app,doc:privateDoc});assert.equal(rejected.status,422);assert.equal(rejected.body.error,'template_privacy_review_required');
+}));
+
+test('V05TPL 脱敏保留结构ID、映射键、枚举和版本，只替换可见文字',async()=>{
+ const {sanitizeTemplate}=await import('../src/server/plan-v2-templates.js');
+ const {blankV2}=await import('../src/server/plan-v2-convert.js');
+ const d=blankV2({subject:'music_interest',title:'manual的方案',style:{pack_id:'stp_a13912345678abcdef123456'},date:'2026-11-17'});
+ d.style.pack_version='13912345678';d.modules.path.stages=[{key:'stage_a13912345678abcdef123456',name:'manual阶段',stage_type_id:'type_a13912345678abcdef123456',start_month:'2027-01',end_month:'2027-06',goals:['联系13912345678'],nodes:[]}];
+ const x=sanitizeTemplate(d,['manual','music_interest']);
+ assert.equal(x.doc.subject,d.subject);assert.equal(x.doc.style.pack_id,d.style.pack_id);assert.equal(x.doc.style.pack_version,d.style.pack_version);
+ assert.equal(x.doc.modules.path.stages[0].key,d.modules.path.stages[0].key);assert.equal(x.doc.modules.path.stages[0].stage_type_id,d.modules.path.stages[0].stage_type_id);
+ assert.equal(x.doc.modules.path.stages[0].name,'同学阶段');assert.equal(x.doc.modules.path.stages[0].goals[0],'联系[电话已移除]');assert.deepEqual(x.doc.module_order,d.module_order);
+});
