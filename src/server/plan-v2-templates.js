@@ -32,10 +32,17 @@ export function freshTemplateDoc(value){
 }
 // Only user-facing schema text is private prose. IDs, dates, enums and versions
 // must remain byte-for-byte stable even when they resemble a phone or a name.
+function untypedTemplateText(value,transform,path){
+ if(typeof value==='string')return transform(value,path);
+ if(Array.isArray(value))return value.map((x,i)=>untypedTemplateText(x,transform,path+'['+i+']'));
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,x])=>[k,untypedTemplateText(x,transform,path+'.'+k)]));
+ return value;
+}
 function templateText(value, transform, schema=v2Shape.templateDocument, path='doc') {
  if(!schema)return value;
  if(schema.$ref){const key=schema.$ref.split('/').at(-1);if(['id','idOrNull','date','month'].includes(key))return value;return templateText(value,transform,v2Shape[key],path);}
- if(schema.readOnly||schema.enum||schema.const!==undefined)return value;
+ if(schema.readOnly)return untypedTemplateText(value,transform,path);
+ if(schema.enum||schema.const!==undefined)return value;
  if(schema.anyOf){const branch=schema.anyOf.find(x=>x.type===typeof value || x.$ref);return branch?templateText(value,transform,branch,path):value;}
  if(typeof value==='string')return schema.type==='string'&&!schema.format&&!schema.pattern&&!['doc.subject','doc.style.pack_version'].includes(path)?transform(value,path):value;
  if(Array.isArray(value))return value.map((x,i)=>templateText(x,transform,schema.items,path+'['+i+']'));

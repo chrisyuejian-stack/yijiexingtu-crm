@@ -56,6 +56,8 @@ test('V05TPL 手机号形状的合法课程ID不被脱敏，保存、更新及�
  const edited=ok(await call(s,'plan-templates/'+t.id,'PUT',{version:t.version,name:t.name,description:t.description,applicability:app,doc:t.doc})).template;
  const preview=ok(await call(s,'plan-templates/'+t.id+'/instantiate-preview','POST',{version:edited.version,shift_months:0,pricing:'current'}));
  assert.equal(preview.doc.modules.courses.lines[0].course_id,id);assert.equal(preview.computed.total.amount,200);
+ const privateSnapshot=structuredClone(t.doc);privateSnapshot.modules.path.stages[0].stage_snapshot={name:'13912345678'};
+ const snapshotRejected=await call(s,'plan-templates/'+t.id,'PUT',{version:edited.version,name:t.name,description:t.description,applicability:app,doc:privateSnapshot});assert.equal(snapshotRejected.status,422);assert.equal(snapshotRejected.body.error,'template_privacy_review_required');
  const privateDoc=structuredClone(t.doc);privateDoc.modules.assessment.text='请联系13912345678或person@example.com';
  const rejected=await call(s,'plan-templates/'+t.id,'PUT',{version:edited.version,name:t.name,description:t.description,applicability:app,doc:privateDoc});assert.equal(rejected.status,422);assert.equal(rejected.body.error,'template_privacy_review_required');
 }));
