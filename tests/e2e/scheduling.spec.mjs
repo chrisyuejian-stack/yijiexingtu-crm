@@ -88,7 +88,7 @@ test('SCN-003 排课冲突保留输入、调整时间保存与角色课表一致
         const card = p.getByRole('button').filter({ hasText: m.course }).filter({ hasText: '20:15' });
         await expect(card).toBeVisible(); await card.click();
         await expect(p.getByRole('heading', { name: '课程详情', exact: true })).toBeVisible();
-        await expect(p.getByText(/20:15–21:00/).first()).toBeVisible();
+        await expect(p.getByText(/20:15–21:45/).first()).toBeVisible();
         await h.shot(role, '调整后的课程详情');
       }
       await h.go('academic');
