@@ -76,7 +76,7 @@ test('SCN-003 排课冲突保留输入、调整时间保存与角色课表一致
       const added = s.lessons.find(x => x.id !== m.lesson);
       expect(added).toMatchObject({ duration: 90, unit_minutes: 45, units: 2, status: 'planned', teacher_id: m.teacher, location_id: m.room });
       expect(added.start_at).toContain('2026-11-12T20:15');
-      await expect(p.locator('[data-lesson="'+added.id+'"]').first()).toHaveAttribute('title', /20:15.*21:45/);
+      await expect(p.getByRole('button', { name: /20:15.*21:45/ }).first()).toBeVisible();
       const roster = s.allParticipants.filter(x => x.lesson_id === added.id);
       expect(roster).toHaveLength(1); expect(roster[0].student_id).toBe(m.studentIds[0]);
       expect(s.balances).toEqual([10, 8]); expect(s.accrued).toBe(0); expect(s.transactions).toHaveLength(0);
