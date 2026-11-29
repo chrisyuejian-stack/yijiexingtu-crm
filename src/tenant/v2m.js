@@ -29,7 +29,13 @@
   const empty = (text) => UI.empty({ text });
   const started = (row) => Date.parse(row.start_at) <= Date.now();
   // 与原个人页相同：修改密码用原表单；退出登录走原接口。
-  const dialogPassword = () => changePassword(UI.drawer({ title: "修改密码" }).body);
+  const dialogPassword = () => {
+    let dirty = false;
+    const d = UI.drawer({ title: "修改密码", isDirty: () => dirty });
+    d.body.addEventListener("input", () => (dirty = true));
+    d.body.addEventListener("change", () => (dirty = true));
+    changePassword(d.body);
+  };
   const logOut = async () => {
     await api("logout", "POST", {});
     location.assign(base + "login");

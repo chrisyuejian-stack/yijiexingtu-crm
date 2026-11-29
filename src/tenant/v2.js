@@ -724,10 +724,10 @@
       if (pendingAtt && canReview)
         banner.append(
           button("去确认", async () => {
-            dirty = false;
+            const rv = UI.drawer({ title: "出勤提案与课后点评", subtitle: data.course_name });
             const body = n("section");
-            view.body.replaceChildren(body);
-            await reviewScreen(body, data.id, () => reviewScreen(body, data.id));
+            rv.body.append(body);
+            await reviewScreen(body, data.id, () => rv.close());
           }),
         );
       top.append(banner);
@@ -1025,9 +1025,10 @@
     more.push({
       label: "教师提交与点评记录",
       onSelect: async () => {
+        const rv = UI.drawer({ title: "出勤提案与课后点评", subtitle: data.course_name });
         const body = n("section");
-        view.body.append(body);
-        await reviewScreen(body, data.id, () => reviewScreen(body, data.id));
+        rv.body.append(body);
+        await reviewScreen(body, data.id, () => rv.close());
       },
     });
     if (enabled("lessons", "delete") && enabled("attendance", "delete"))
