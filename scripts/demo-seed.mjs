@@ -6,6 +6,7 @@ import { fixture } from "../tests/support.mjs";
 import { schoolFixture } from "../tests/fixtures-school.mjs";
 import { newPassword } from "../src/server/crypto.js";
 import { bytes, b64, sha } from "../src/server/core.js";
+import { blankV2 } from "../src/server/plan-v2-convert.js";
 
 function bjDay(offset = 0) {
   const now = new Date(Date.now() + 8 * 3600000 + offset * 86400000);
@@ -493,6 +494,51 @@ export async function seedDemoAcademy(f, origin = "http://localhost:4190") {
   });
   await call("plans/" + pDraft.id + "/send", "POST", { operation_id: "op_" + crypto.randomUUID() }).catch(() => {});
 
+  // v2 课程方案 + 公开分享链接 + 机构模板 + 招生内容文稿
+  const ws = await s.r.planWorkspace();
+  const dV2 = blankV2({ student_id: sids[1], subject: "music_interest", title: "林思远 2026 声乐与乐理双提升方案", style: { pack_id: "stp_folio" }, date: today });
+  dV2.modules.basic.student_name = "林思远";
+  dV2.modules.basic.grade = "四年级";
+  dV2.modules.assessment.text = "气息支撑稳定，高音区可逐步扩展音域，建议一对一声乐为主并搭配视唱乐理小班。";
+  dV2.modules.path.stages = [
+    { key: "tmp_v2_s1", name: "发声共鸣基础期", stage_type_id: stageTypes[0]?.id || null, start_month: today.slice(0, 7), end_month: bjDay(90).slice(0, 7), goals: ["建立腹式呼吸习惯"], nodes: [] },
+    { key: "tmp_v2_s2", name: "舞台作品精排期", stage_type_id: stageTypes[1]?.id || null, start_month: bjDay(91).slice(0, 7), end_month: bjDay(180).slice(0, 7), goals: ["完成 2 首音乐会级保留曲目"], nodes: [] },
+  ];
+  dV2.modules.courses.lines = [
+    { line_id: "tmp_v2_l1", stage_key: "tmp_v2_s1", group_id: null, pricing_source: "catalog", course_id: qcPiano.id, qty: { units: 12 }, frequency_text: "每周 1 节" },
+    { line_id: "tmp_v2_l2", stage_key: "tmp_v2_s2", group_id: null, pricing_source: "catalog", course_id: qcPiano.id, qty: { units: 8 }, frequency_text: "每周 1 节" },
+  ];
+  const pV2 = await call("plans", "POST", { doc: dV2, expected_price_list_rev: ws.price_list_rev });
+  const tplPrev = await call("plans/" + pV2.id + "/template-preview", "POST", { version: pV2.version }).catch((e) => { console.warn("[demo-seed] template-preview skipped:", e?.message); return null; });
+  if (tplPrev?.doc) {
+    await call("plan-templates", "POST", {
+      name: "少儿兴趣双阶段标准模板",
+      description: "先打呼吸与读谱基础，后进入作品展示期",
+      applicability: { subject: "music_interest", directions: ["声乐", "钢琴"], grades: ["三年级", "四年级"], budget: { min: 3000, max: 12000, period: "year" }, target_types: ["interest"] },
+      source: { plan_id: pV2.id, version: pV2.version },
+      doc: tplPrev.doc,
+    }).catch((e) => console.warn("[demo-seed] plan-templates skipped:", e?.message));
+  }
+  const ack = await call("plans/" + pV2.id + "/send", "POST", { operation_id: "op_" + crypto.randomUUID() }).catch(() => null);
+  let shareToken = "";
+  if (ack) {
+    const shareRes = await call("plans/" + pV2.id + "/share-links", "POST", { expires_in_days: 30 }).catch(() => null);
+    shareToken = shareRes?.token || (shareRes?.url ? String(shareRes.url).split("/s/")[1] || "" : "");
+  }
+  const art = await call("content", "POST", { type: "article", title: "2026 秋季青少年钢琴与声乐测评开放日", status: "draft" }).catch(() => null);
+  if (art?.id) {
+    await call("content/" + art.id, "PUT", {
+      version: art.version,
+      title: "2026 秋季青少年钢琴与声乐测评开放日",
+      blocks: [
+        { type: "heading", level: 2, text: "为什么建议每学期做一次专业音乐测评？" },
+        { type: "paragraph", text: "很多孩子练琴半年却进步慢，问题往往不在练习时长，而在指法习惯与视奏能力没有同步建立。" },
+        { type: "bullets", items: ["一对一手型与音色诊断", "基础视唱练耳节奏能力评估", "定制可落地的半年学习路线与预算方案"] },
+      ],
+    }).catch(() => {});
+  }
+  await call("content", "POST", { type: "moments", title: "周末公益合唱体验营报名", status: "draft" }).catch(() => {});
+
   // 8. 成长报告与曲目档案
   await call("repertoire", "POST", { student_id: sids[0], name: "巴赫《G 大调小步舞曲》", stage: "精雕句法", status: "active" }).catch(() => {});
   const repClass = (await call("settings/report-classes")).items[0];
@@ -524,6 +570,7 @@ export async function seedDemoAcademy(f, origin = "http://localhost:4190") {
     slug: s.t.slug,
     tenantId: s.t.id,
     origin,
+    shareToken,
     credentials: {
       supervisor: "13911112222 / PhaseTwoSecure9",
       academic: "13911113333 / AcademicDemo9",
