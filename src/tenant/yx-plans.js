@@ -650,13 +650,24 @@ async function yxpCheck(st) {
 }
 async function yxpSend(st, rerender) {
   if (st.dirty) return notice("先保存，再发送");
-  if (!(await UI.confirm({ title: "发送给家长？", consequence: "家长端会看到这一版。之后再修改，需要重新发送家长才能看到。" }))) return;
+  const isResend = Boolean(st.doc.sent_revision_id);
+  const consequence = isResend
+    ? "重新发送后，之前发给家长的分享链接将失效，请把新链接重新发给家长。"
+    : "家长端会看到这一版。之后再修改，需要重新发送家长才能看到。";
+  if (!(await UI.confirm({ title: isResend ? "重新发送给家长？" : "发送给家长？", consequence }))) return;
   try {
     const ack = await yxp2Ack(st);
     if (ack === null) return;
     await api("plans/" + encodeURIComponent(st.doc.id) + "/send", "POST", { version: st.doc.version, ...ack });
     st.doc = await api("plans/" + encodeURIComponent(st.doc.id));
-    notice("已发送", "success");
+    if (isResend) {
+      notice("已重新发送，此前分享链接已失效，请把新链接重新发给家长。", "success", {
+        duration: 6000,
+        action: { label: "分享链接", onSelect: () => yxpShare(st) },
+      });
+    } else {
+      notice("已发送", "success");
+    }
     rerender();
   } catch (e) {
     if (e.code === "check_failed") {
@@ -780,30 +791,34 @@ async function yxpShare(st) {
   const id = encodeURIComponent(st.doc.id);
   const view = UI.drawer({ title: "分享链接" });
   const draw = async () => {
-    view.body.replaceChildren(el("p", "链接打开的是最近一次发送给家长的版本，不需要登录。每个链接只在创建时显示一次，请当场复制。", { class: "muted" }));
+    view.body.replaceChildren(el("p", "分享链接打开的是最近一次发送给家长的版本，不需要登录。每个分享链接只在创建时显示一次，请当场复制。", { class: "muted" }));
     const list = await api("plans/" + id + "/share-links?limit=50");
     for (const x of list.items || []) {
-      const row = el("div", null, { class: "yxp-rev" }),
+      const invalid = Boolean(x.revoked_at);
+      const row = el("div", null, { class: "yxp-rev" + (invalid ? " is-invalid" : "") }),
         who = el("div");
-      who.append(el("strong", x.revoked_at ? "已作废" : "有效至 " + String(x.expires_at).slice(0, 10)), el("small", "创建于 " + String(x.created_at).slice(0, 10) + " · 打开 " + (x.visits || 0) + " 次", { class: "v-muted" }));
+      who.append(el("strong", invalid ? "分享链接（已失效）" : "有效至 " + String(x.expires_at).slice(0, 10)), el("small", "创建于 " + String(x.created_at).slice(0, 10) + " · 打开 " + (x.visits || 0) + " 次", { class: "v-muted" }));
       row.append(who);
-      if (!x.revoked_at)
+      if (invalid) {
+        row.append(el("span", "已失效", { class: "yx-dot is-bad" }));
+      } else {
         row.append(
-          button("作废", async () => {
+          button("使分享链接失效", async () => {
             await api("plans/" + id + "/share-links/" + encodeURIComponent(x.id), "DELETE", { version: x.version });
             await draw();
           }),
         );
+      }
       view.body.append(row);
     }
     const form = el("form");
     const d = field(form, "有效天数（1–180）", "days", "number", "30");
     d.min = "1";
     d.max = "180";
-    submit(form, "生成新链接", async (v) => {
+    submit(form, "生成分享链接", async (v) => {
       const r = await api("plans/" + id + "/share-links", "POST", { expires_in_days: Number(v.days) });
       const box = el("div", null, { class: "yxp-share-new" });
-      box.append(el("code", r.url, { class: "secret" }), button("复制链接", async () => {
+      box.append(el("code", r.url, { class: "secret" }), button("复制分享链接", async () => {
         try {
           await navigator.clipboard.writeText(r.url);
           notice("已复制", "success");

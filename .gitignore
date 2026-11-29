@@ -14,3 +14,4 @@ release/
 *.db-*
 __pycache__/
 .DS_Store
+SHA256SUMS.txt
