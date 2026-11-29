@@ -765,6 +765,18 @@ textarea.ui-control {
   overflow-wrap: anywhere;
   font-size: 13px;
 }
+.ui-toast-action {
+  flex: none;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-neutral-bg, #f7f8fa);
+  color: var(--ui-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+}
 .ui-toast--success > .ui-icon {
   color: var(--ui-success);
 }
