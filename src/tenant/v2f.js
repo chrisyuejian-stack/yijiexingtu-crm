@@ -260,8 +260,11 @@
   }
   // 与原“修改缴费记录”相同的写入（finance/tuition PATCH）。
   function editTuition(c, row) {
-    const d = UI.drawer({ title: "修改缴费记录", subtitle: row.student_name }),
+    let dirty = false;
+    const d = UI.drawer({ title: "修改缴费记录", subtitle: row.student_name, isDirty: () => dirty }),
       f = n("form");
+    f.addEventListener("input", () => (dirty = true));
+    f.addEventListener("change", () => (dirty = true));
     field(f, "金额（元）", "amount", "number", row.amount).step = ".01";
     field(f, "收款日期", "paid_at", "date", row.paid_at);
     field(f, "方式", "method", "text", row.method, false);
@@ -269,6 +272,7 @@
     const op = operation();
     submit(f, "保存", async (data) => {
       await api("finance/tuition/" + row.id, "PATCH", { ...data, amount: Number(data.amount), version: row.version, operation_id: op });
+      dirty = false;
       await d.close();
       await payments(c);
     });

@@ -291,9 +291,20 @@ export async function seedDemoAcademy(f, origin = "http://localhost:4190") {
   }
 
   // 今日课程（线上课 + 线下组课 + 艺考特训）
-  const todayLessonId = (
+  await call("data/lessons", "POST", {
+    start_at: today + "T16:00",
+    teacher_id: teachers[0].id,
+    course_type_id: ctPianoGroup,
+    location_id: rooms[0].id,
+    duration: 45,
+    units: 1,
+    class_id: clsPiano.id,
+    student_ids: [sids[0], sids[2], sids[8]],
+    force: true,
+  });
+  const pendingReviewLessonId = (
     await call("data/lessons", "POST", {
-      start_at: today + "T16:00",
+      start_at: yesterday + "T17:00",
       teacher_id: teachers[0].id,
       course_type_id: ctPianoGroup,
       location_id: rooms[0].id,
@@ -388,9 +399,9 @@ export async function seedDemoAcademy(f, origin = "http://localhost:4190") {
       status: "completed",
     });
   }
-  const revPending = await call("lessons/" + todayLessonId + "/review", "GET", undefined, tTok);
+  const revPending = await call("lessons/" + pendingReviewLessonId + "/review", "GET", undefined, tTok);
   await call(
-    "lessons/" + todayLessonId + "/review",
+    "lessons/" + pendingReviewLessonId + "/review",
     "POST",
     {
       operation_id: "op_" + crypto.randomUUID(),

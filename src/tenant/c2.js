@@ -855,6 +855,7 @@
         String(row.weekday || 0),
       );
       submit(form.form, "保存", async (d) => {
+        if (d.end_time <= d.start_time) throw Error("结束时间要晚于开始时间");
         await api(
           "data/student_schedule_blocks" + (row.id ? "/" + row.id : ""),
           row.id ? "PATCH" : "POST",
