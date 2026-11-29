@@ -541,7 +541,8 @@ export async function seedDemoAcademy(f, origin = "http://localhost:4190") {
 
   // 8. 成长报告与曲目档案
   await call("repertoire", "POST", { student_id: sids[0], name: "巴赫《G 大调小步舞曲》", stage: "精雕句法", status: "active" }).catch(() => {});
-  const repClass = (await call("settings/report-classes")).items[0];
+  const repClasses = (await call("settings/report-classes")).items || [];
+  const repClass = repClasses.find((c) => !c.options?.require_artwork) || repClasses[0];
   if (repClass) {
     const batch = await call("report-batches", "POST", {
       name: "2026 秋季阶段成长报告",
@@ -553,16 +554,24 @@ export async function seedDemoAcademy(f, origin = "http://localhost:4190") {
     });
     const r0 = batch.reports?.[0];
     if (r0) {
-      await call("reports/" + r0.id, "PUT", {
-        version: r0.version,
-        scores: (r0.dimensions_snapshot || []).map((d) => ({ key: d.key, value: 4 })),
-        texts: {
-          progress: "三个月内识谱准确率提升明显，能独立视奏 16 小节双声部小品。",
-          focus: "高音区指尖支撑与长乐句呼吸延续感仍可进一步打磨。",
-          teacher_note: "小雨每次来上课都非常专注，继续保持每天 20 分钟慢练习惯！",
-          home_practice: ["每天节拍器慢练 15 分钟", "巩固音阶与琶音指法"],
+      await call(
+        "reports/" + r0.id,
+        "PUT",
+        {
+          version: r0.version,
+          scores: (r0.dimensions_snapshot || []).map((d) => ({ key: d.key, value: 4 })),
+          texts: {
+            progress: "三个月内识谱准确率提升明显，能独立视奏 16 小节双声部小品。",
+            focus: "高音区指尖支撑与长乐句呼吸延续感仍可进一步打磨。",
+            next_goals: ["独立背谱完整演奏 1 首曲目", "保持每天 20 分钟节奏型巩固"],
+            teacher_note: "小雨每次来上课都非常专注，继续保持每天 20 分钟慢练习惯！",
+            home_practice: ["每天节拍器慢练 15 分钟", "巩固音阶与琶音指法"],
+          },
         },
-      }).catch(() => {});
+        tTok,
+      ).catch((e) => console.warn("[demo-seed] report save skipped:", e?.message));
+      const rReady = await call("reports/" + r0.id + "/ready", "POST", {}, tTok).catch((e) => { console.warn("[demo-seed] report ready skipped:", e?.message); return null; });
+      if (rReady?.id) await call("reports/" + r0.id + "/publish", "POST", {}).catch((e) => console.warn("[demo-seed] report publish skipped:", e?.message));
     }
   }
 
