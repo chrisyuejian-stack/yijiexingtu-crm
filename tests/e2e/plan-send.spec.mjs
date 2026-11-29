@@ -29,10 +29,11 @@ test('SCN-011 方案发送与签约不白屏、Toast 不拦截顶栏且常规确
     const editor = p.getByRole('dialog', { name: '课程方案', exact: true });
     await expect(editor).toBeVisible();
 
-    await test.step('02 发送给家长：非危险确认非红色，发送后重载完整方案不白屏', async () => {
+    await test.step('02 首次发送给家长：不含重发失效提示、非危险确认非红色，发送后重载完整方案不白屏', async () => {
       await editor.getByRole('button', { name: '发送给家长', exact: true }).click();
       const confirmSend = p.getByRole('dialog').filter({ has: p.getByText('发送给家长？', { exact: true }) });
       await expect(confirmSend).toBeVisible();
+      await expect(confirmSend).not.toContainText('重新发送后，之前发给家长的分享链接将失效');
 
       const confirmBtn = confirmSend.getByRole('button', { name: '确认', exact: true });
       await expect(confirmBtn).toHaveClass(/ui-button--primary/);
@@ -49,8 +50,43 @@ test('SCN-011 方案发送与签约不白屏、Toast 不拦截顶栏且常规确
       await expect(editor.getByRole('button', { name: '重新发送给家长', exact: true })).toBeVisible();
     });
 
-    await test.step('03 Toast 显示期间不拦截编辑器顶栏点击，签约确认同样非红色', async () => {
+    await test.step('03 Toast 不拦截顶栏，先生成分享链接再重发：重发确认框提示链接失效且非红色，重发后显示已失效', async () => {
       await expect(p.locator('.ui-toast--success', { hasText: '已发送' })).toBeVisible();
+      await editor.getByRole('button', { name: '更多', exact: true }).click();
+      await p.getByRole('button', { name: '分享链接', exact: true }).click();
+      const shareDrawer = p.getByRole('dialog', { name: '分享链接', exact: true });
+      await expect(shareDrawer).toBeVisible();
+      const [createdLink] = await Promise.all([
+        p.waitForResponse(r => /\/api\/plans\/[^/]+\/share-links$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
+        shareDrawer.getByRole('button', { name: '生成分享链接', exact: true }).click(),
+      ]);
+      expect(createdLink.status()).toBe(201);
+      await shareDrawer.getByRole('button', { name: /关闭|取消/ }).first().click();
+
+      await editor.getByRole('button', { name: '重新发送给家长', exact: true }).click();
+      const confirmResend = p.getByRole('dialog').filter({ has: p.getByText('重新发送给家长？', { exact: true }) });
+      await expect(confirmResend).toBeVisible();
+      await expect(confirmResend).toContainText('重新发送后，之前发给家长的分享链接将失效，请把新链接重新发给家长。');
+      const resendConfirmBtn = confirmResend.getByRole('button', { name: '确认', exact: true });
+      await expect(resendConfirmBtn).toHaveClass(/ui-button--primary/);
+      await expect(resendConfirmBtn).not.toHaveClass(/ui-button--danger/);
+
+      const [resent] = await Promise.all([
+        p.waitForResponse(r => /\/api\/plans\/[^/]+\/send$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
+        resendConfirmBtn.click(),
+      ]);
+      expect(resent.status()).toBe(200);
+
+      const resendToast = p.locator('.ui-toast--success', { hasText: '此前分享链接已失效' });
+      await expect(resendToast).toBeVisible();
+      await resendToast.getByRole('button', { name: '分享链接', exact: true }).click();
+      const reopenedShare = p.getByRole('dialog', { name: '分享链接', exact: true });
+      await expect(reopenedShare).toBeVisible();
+      await expect(reopenedShare.getByText('已失效', { exact: true })).toBeVisible();
+      await reopenedShare.getByRole('button', { name: /关闭|取消/ }).first().click();
+    });
+
+    await test.step('04 签约确认同样非红色，签约后方案锁定', async () => {
       await editor.getByRole('button', { name: '更多', exact: true }).click();
       const signItem = p.getByRole('button', { name: '签约', exact: true });
       await expect(signItem).toBeVisible();

@@ -34,11 +34,11 @@ function button(text, fn, kind = "") {
     control.classList.add(part);
   return control;
 }
-function notice(message, tone = "error") {
+function notice(message, tone = "error", opt) {
   const t = document.querySelector("#toast");
   t.textContent = message;
   t.hidden = true;
-  UI.toast(message, { tone, duration: tone === "error" ? 0 : 3000 });
+  UI.toast(message, { tone, duration: tone === "error" ? 0 : opt?.duration ?? 3000, action: opt?.action });
 }
 async function ask(message) {
   return UI.confirmDialog({

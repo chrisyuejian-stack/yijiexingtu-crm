@@ -205,4 +205,19 @@ test("G-15：线索看板相邻阶段切换按钮、无 Logo 首字徽章、空�
   assert.match(themeCss, /\.yxd-cover\.is-nophoto > \.yxd-arch/);
 });
 
+test("#37：重发方案确认框与提示强调旧分享链接失效，分享链接抽屉统一术语并展示已失效标记", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const plansJs = await readFile("src/tenant/yx-plans.js", "utf8");
+  const uiJs = await readFile("src/ui/components.js", "utf8");
+  const uiCss = await readFile("src/ui/components.css", "utf8");
+
+  assert.match(uiJs, /action\?\.label[\s\S]*ui-toast-action/);
+  assert.match(uiCss, /\.ui-toast-action\s*\{/);
+  assert.match(plansJs, /重新发送后，之前发给家长的分享链接将失效，请把新链接重新发给家长。/);
+  assert.match(plansJs, /已重新发送，此前分享链接已失效[\s\S]*action:\s*\{\s*label:\s*"分享链接"/);
+  assert.match(plansJs, /x\.revoked_at[\s\S]*已失效/);
+  assert.doesNotMatch(plansJs, /已作废|button\("作废"/);
+});
+
+
 

@@ -347,7 +347,7 @@ export function skeleton(kind = "line") {
   });
 }
 let toastRegion;
-export function toast(message, { tone = "success", duration = 3000 } = {}) {
+export function toast(message, { tone = "success", duration = 3000, action } = {}) {
   // A native modal is above every body z-index. Keep notices in its top layer.
   const activeHost = () =>
     [...(document.querySelectorAll?.("dialog[open]") || [])].at(-1) || document.body;
@@ -385,6 +385,14 @@ export function toast(message, { tone = "success", duration = 3000 } = {}) {
     await wait(transitionMs(item));
     item.remove();
   };
+  if (action?.label) {
+    const act = node("button", action.label, { type: "button", class: "ui-toast-action" });
+    act.addEventListener("click", () => {
+      void dismiss();
+      action.onSelect?.();
+    });
+    item.append(act);
+  }
   item.append(iconButton("关闭通知", "close", dismiss));
   toastRegion.append(item);
   requestAnimationFrame(() => item.classList.add("is-open"));
