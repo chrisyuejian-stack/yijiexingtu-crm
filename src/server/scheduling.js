@@ -298,10 +298,17 @@ async function normalize(env, tenantId, r, resource, d, old) {
     if (!["offline", "online"].includes(row.mode)) fail(400, "上课方式不正确");
     if (row.mode === "online") row.location_id = null;
     else await reference(r, "locations", row.location_id);
-    row.duration = duration(
-      d.duration ?? old?.duration ?? course.default_minutes,
-    );
     row.units = units(d.units ?? old?.units ?? course.units_per_lesson);
+    const legacyUnit = old && [30,45,60].includes(old.duration / old.units)
+      ? old.duration / old.units : course.default_minutes;
+    row.unit_minutes = duration(d.unit_minutes ?? old?.unit_minutes ?? legacyUnit);
+    // Work in hundredths of a unit to avoid binary floating-point rounding.
+    const hundredths = row.unit_minutes * Math.round(row.units * 100);
+    if (hundredths % 100 !== 0)
+      fail(400, "课时数与每课时时长相乘须为整数分钟，请改选合适的课时数或 30/60 分钟");
+    row.duration = hundredths / 100;
+    if (d.duration !== undefined && d.duration !== row.duration)
+      fail(400, "总时长须等于每课时时长 × 课时数");
     row.note = text("note", 2000);
     if (resource === "lessons") {
       const start = d.start_at ?? old?.start_at;
@@ -450,6 +457,7 @@ function dto(user, resource, row) {
             "source_session_id",
             "start_at",
             "duration",
+            "unit_minutes",
             "units",
             "teacher_id",
             "assistant_id",
@@ -1020,6 +1028,7 @@ async function generateTemplatesOnce(req, env, tenant, user, policy, data) {
       items: extra.map((l) => ({
         start_at: l.start_at,
         duration: l.duration,
+        unit_minutes: l.unit_minutes,
         teacher_id: l.teacher_id,
         course_type_id: l.course_type_id,
         location_id: l.location_id,

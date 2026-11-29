@@ -15,7 +15,7 @@ test('SCN-003 排课冲突保留输入、调整时间保存与角色课表一致
       await choose(drawer, '教师', '测试主讲教师');
       await choose(drawer, '课程', m.course);
       await choose(drawer, '教室（线下课必填）', '验收琴房');
-      await choose(drawer, '时长（分钟）', '45');
+      await choose(drawer, '每课时（分钟）', '45');
       await drawer.getByRole('button', { name: m.students[0], exact: true }).click();
       await drawer.getByLabel('备注', { exact: true }).fill('冲突调整验收，保存后保留此备注');
       await h.shot('academic', '冲突课程填写');

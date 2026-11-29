@@ -1,3 +1,4 @@
+function lessonDurationLabel(row) { return "共 " + row.duration + " 分钟（每课时 " + (row.unit_minutes || row.duration / row.units) + " 分钟 × " + row.units + " 课时）"; }
 "use strict";
 const UI = globalThis.ChannelUI;
 const fmt = UI.fmt;
@@ -2221,7 +2222,7 @@ async function recordDetails(c, resource, row) {
       ["结束时间", "end_time"],
       ["生效开始", "date_from"],
       ["生效结束", "date_to"],
-      ["分钟", "duration"],
+      ["总分钟", "duration"],
       ["课时数", "units"],
       ["说明", "label"],
     ])
@@ -2586,7 +2587,7 @@ async function recordForm(c, resource, row = {}) {
       "default_minutes",
       "units_per_lesson",
       "weekday",
-      "duration",
+      "unit_minutes",
       "units",
     ])
       if (d[key] !== undefined) d[key] = Number(d[key]);
@@ -2651,7 +2652,7 @@ const FORM_LAYOUT = {
   locations: { groups: [["", ["name", "campus", "capacity", "offsite", "active"]]], advanced: ["sort_order"] },
   schedule_templates: {
     groups: [
-      ["时间", ["weekday", "start_time", "duration"]],
+      ["时间", ["weekday", "start_time", "unit_minutes"]],
       ["有效期", ["date_from", "date_to"]],
       ["课程", ["course_type_id", "teacher_id", "assistant_id", "location_id", "mode", "units"]],
     ],
@@ -2764,20 +2765,33 @@ async function courseFields(form, row = {}) {
   course.addEventListener("change", () => {
     const type = types.find((x) => x.id === course.value);
     if (type) {
-      form.elements.duration.value = type.default_minutes;
+      form.elements.unit_minutes.value = type.default_minutes;
+      form.dispatchEvent(new Event("input"));
       form.elements.units.value = type.units_per_lesson;
     }
   });
   selectField(
     form,
-    "时长（分钟）",
-    "duration",
+    "每课时（分钟）",
+    "unit_minutes",
     [30, 45, 60].map((id) => ({ id, name: String(id) })),
-    row.duration || 45,
+    row.unit_minutes || ([30,45,60].includes(row.duration / row.units) ? row.duration / row.units : 45),
   );
   const units = field(form, "课时数", "units", "number", row.units || 1);
   units.step = "0.01";
   units.min = "1";
+  const total = el("p", "", {class:"muted", "data-duration-summary":""});
+  form.append(total);
+  const updateDuration = () => {
+    const minutes = Number(form.elements.unit_minutes.value) * Number(form.elements.units.value);
+    const start = form.elements.start_time?.value || form.elements.start_at?.value?.slice(11,16) || form.querySelector('[name=time]')?.value;
+    const from = start ? Number(start.slice(0,2))*60+Number(start.slice(3,5)) : null;
+    const end = from === null ? "" : String(Math.floor((from+minutes)/60)).padStart(2,"0")+":"+String((from+minutes)%60).padStart(2,"0");
+    total.textContent = Number.isInteger(minutes) ? "共 " + minutes + " 分钟" + (start ? "，"+start+"–"+end : "") : "课时数与每课时时长相乘须为整数分钟";
+  };
+  form.addEventListener("input", updateDuration);
+  form.addEventListener("change", updateDuration);
+  updateDuration();
   field(form, "备注", "note", "text", row.note || "", false);
 }
 let scheduleWeek = new Date().toLocaleDateString("sv-SE", {
@@ -2846,10 +2860,7 @@ function courseCard(c, row) {
       "small",
       row.source_course_id
         ? row.duration + "分钟 · " + partnerLabel(row)
-        : row.duration +
-            "分钟 · " +
-            row.units +
-            "课时 · " +
+        : lessonDurationLabel(row) + " · " +
             (me.labels.lessons[row.status] || "未知状态"),
     ),
   );
@@ -2880,7 +2891,7 @@ async function lessonDetail(c, row) {
   );
   panel.append(
     el("h2", data.start_at.slice(0, 16).replace("T", " ")),
-    el("p", data.duration + "分钟 · " + data.units + "课时"),
+    el("p", lessonDurationLabel(data)),
   );
   panel.append(
     button("出勤提案与课后点评", async () => {
@@ -3086,7 +3097,7 @@ async function lessonForm(c, row = {}) {
     const hits = liveConflicts(
       {
         from: liveMin(start),
-        duration: Number(v("duration")) || 0,
+        duration: Number(v("unit_minutes")) * Number(v("units")) || 0,
         teacher_id: v("teacher_id"),
         assistant_id: v("assistant_id"),
         location_id: v("location_id"),
@@ -3156,7 +3167,7 @@ async function lessonForm(c, row = {}) {
         ...(row.class_id ? { class_id: row.class_id } : {}),
         assistant_id: d.assistant_id || null,
         location_id: d.location_id || null,
-        duration: Number(d.duration),
+        unit_minutes: Number(d.unit_minutes),
         units: Number(d.units),
         student_ids: [
           ...form.querySelectorAll("[name=student_ids]:checked"),
@@ -5253,10 +5264,7 @@ async function reviewScreen(c, id, back) {
     l.course_name,
     l.start_at.slice(0, 16).replace("T", " ") +
       " · " +
-      l.duration +
-      "分钟 · " +
-      l.units +
-      "课时",
+      lessonDurationLabel(l),
   );
   summary.append(
     el("p", l.teacher_name + " · " + (l.location_name || "线上课")),
