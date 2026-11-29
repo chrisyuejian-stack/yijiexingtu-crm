@@ -299,14 +299,11 @@ async function normalize(env, tenantId, r, resource, d, old) {
     if (row.mode === "online") row.location_id = null;
     else await reference(r, "locations", row.location_id);
     row.units = units(d.units ?? old?.units ?? course.units_per_lesson);
+    if (!Number.isInteger(row.units * 2)) fail(400, "课时数须为 0.5 的整数倍");
     const legacyUnit = old && [30,45,60].includes(old.duration / old.units)
       ? old.duration / old.units : course.default_minutes;
-    row.unit_minutes = duration(d.unit_minutes ?? old?.unit_minutes ?? legacyUnit);
-    // Work in hundredths of a unit to avoid binary floating-point rounding.
-    const hundredths = row.unit_minutes * Math.round(row.units * 100);
-    if (hundredths % 100 !== 0)
-      fail(400, "课时数与每课时时长相乘须为整数分钟，请改选合适的课时数或 30/60 分钟");
-    row.duration = hundredths / 100;
+    row.unit_minutes = duration(d.unit_minutes ?? old?.unit_minutes ?? (!old && [30,45,60].includes(d.duration / row.units) ? d.duration / row.units : legacyUnit));
+    row.duration = Math.round(row.unit_minutes * row.units);
     if (d.duration !== undefined && d.duration !== row.duration)
       fail(400, "总时长须等于每课时时长 × 课时数");
     row.note = text("note", 2000);

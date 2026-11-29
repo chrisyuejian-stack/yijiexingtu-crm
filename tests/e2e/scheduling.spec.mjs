@@ -16,6 +16,8 @@ test('SCN-003 排课冲突保留输入、调整时间保存与角色课表一致
       await choose(drawer, '课程', m.course);
       await choose(drawer, '教室（线下课必填）', '验收琴房');
       await choose(drawer, '每课时（分钟）', '45');
+      await drawer.getByLabel('课时数', { exact: true }).fill('2');
+      await expect(drawer.locator('[data-duration-summary]')).toContainText('共 90 分钟');
       await drawer.getByRole('button', { name: m.students[0], exact: true }).click();
       await drawer.getByLabel('备注', { exact: true }).fill('冲突调整验收，保存后保留此备注');
       await h.shot('academic', '冲突课程填写');
@@ -72,8 +74,9 @@ test('SCN-003 排课冲突保留输入、调整时间保存与角色课表一致
       await expect(drawer).toHaveCount(0);
       const s = await h.state(); expect(s.lessons).toHaveLength(2);
       const added = s.lessons.find(x => x.id !== m.lesson);
-      expect(added).toMatchObject({ duration: 45, units: 1, status: 'planned', teacher_id: m.teacher, location_id: m.room });
+      expect(added).toMatchObject({ duration: 90, unit_minutes: 45, units: 2, status: 'planned', teacher_id: m.teacher, location_id: m.room });
       expect(added.start_at).toContain('2026-11-12T20:15');
+      await expect(p.locator('[data-lesson="'+added.id+'"]').first()).toHaveAttribute('title', /20:15.*21:45/);
       const roster = s.allParticipants.filter(x => x.lesson_id === added.id);
       expect(roster).toHaveLength(1); expect(roster[0].student_id).toBe(m.studentIds[0]);
       expect(s.balances).toEqual([10, 8]); expect(s.accrued).toBe(0); expect(s.transactions).toHaveLength(0);

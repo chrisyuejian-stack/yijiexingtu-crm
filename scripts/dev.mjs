@@ -106,7 +106,7 @@ for (let i = 0; i < 7; i++) {
     teacher_id: teacher,
     course_type_id: course,
     location_id: room,
-    duration: 60,
+    unit_minutes: 60,
     units: 2,
     student_ids: students.slice(i % 2, (i % 2) + 2),
   });
@@ -121,7 +121,7 @@ if (process.env.PREVIEW_STAGEB === "1") {
       start_at:
         date +
         "T" +
-        String([10, 11, 15][Math.floor(i / 7)]).padStart(2, "0") +
+        String([11, 15, 18][Math.floor(i / 7)]).padStart(2, "0") +
         ":00",
       teacher_id: teacher,
       course_type_id: extraCourses[i % extraCourses.length] || course,

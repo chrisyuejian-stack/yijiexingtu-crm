@@ -99,7 +99,7 @@ export async function createScenario(kind = 'attendance') {
         ...(kind === 'authentication' ? { authUsers: Object.entries(users).map(([role,id]) => ({ role,
           ...f.db.raw.prepare('SELECT must_change,active FROM users WHERE tenant_id=? AND id=?').get(s.t.id,id) })) } : {}),
         lesson: all('SELECT status FROM lessons WHERE tenant_id=? AND id=?', s.t.id, lesson)[0],
-        lessons: all('SELECT id,start_at,duration,units,teacher_id,location_id,course_type_id,status FROM lessons WHERE tenant_id=? AND deleted_at IS NULL ORDER BY start_at,id', s.t.id),
+        lessons: all('SELECT id,start_at,duration,unit_minutes,units,teacher_id,location_id,course_type_id,status FROM lessons WHERE tenant_id=? AND deleted_at IS NULL ORDER BY start_at,id', s.t.id),
         allParticipants: all('SELECT id,lesson_id,student_id,attendance,deducted,makeup_for FROM lesson_participants WHERE tenant_id=? AND deleted_at IS NULL ORDER BY lesson_id,student_id', s.t.id),
         makeupLinks: all('SELECT original_participant_id,target_participant_id,target_lesson_id FROM makeup_links WHERE tenant_id=? AND deleted_at IS NULL', s.t.id),
         participants: all('SELECT student_id,attendance,deducted FROM lesson_participants WHERE tenant_id=? AND lesson_id=? ORDER BY student_id', s.t.id, lesson),

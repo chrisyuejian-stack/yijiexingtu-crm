@@ -1,4 +1,4 @@
-function lessonDurationLabel(row) { return "共 " + row.duration + " 分钟（每课时 " + (row.unit_minutes || row.duration / row.units) + " 分钟 × " + row.units + " 课时）"; }
+function lessonDurationLabel(row) { if (!row.units || row.source_course_id) return "共 " + row.duration + " 分钟"; return "共 " + row.duration + " 分钟（每课时 " + (row.unit_minutes || row.duration / row.units) + " 分钟 × " + row.units + " 课时）"; }
 "use strict";
 const UI = globalThis.ChannelUI;
 const fmt = UI.fmt;
@@ -2775,19 +2775,20 @@ async function courseFields(form, row = {}) {
     "每课时（分钟）",
     "unit_minutes",
     [30, 45, 60].map((id) => ({ id, name: String(id) })),
-    row.unit_minutes || ([30,45,60].includes(row.duration / row.units) ? row.duration / row.units : 45),
+    row.unit_minutes || ([30,45,60].includes(row.duration / row.units) ? row.duration / row.units : types.find(x=>x.id===course.value)?.default_minutes || 45),
   );
-  const units = field(form, "课时数", "units", "number", row.units || 1);
-  units.step = "0.01";
+  const units = field(form, "课时数", "units", "number", row.units ?? types.find(x=>x.id===course.value)?.units_per_lesson ?? 1);
+  units.step = "0.5";
   units.min = "1";
   const total = el("p", "", {class:"muted", "data-duration-summary":""});
   form.append(total);
   const updateDuration = () => {
-    const minutes = Number(form.elements.unit_minutes.value) * Number(form.elements.units.value);
+    const exactMinutes = Number(form.elements.unit_minutes.value) * Number(form.elements.units.value);
+    const minutes = Math.round(exactMinutes);
     const start = form.elements.start_time?.value || form.elements.start_at?.value?.slice(11,16) || form.querySelector('[name=time]')?.value;
     const from = start ? Number(start.slice(0,2))*60+Number(start.slice(3,5)) : null;
     const end = from === null ? "" : String(Math.floor((from+minutes)/60)).padStart(2,"0")+":"+String((from+minutes)%60).padStart(2,"0");
-    total.textContent = Number.isInteger(minutes) ? "共 " + minutes + " 分钟" + (start ? "，"+start+"–"+end : "") : "课时数与每课时时长相乘须为整数分钟";
+    total.textContent = "共 " + minutes + " 分钟" + (start ? "，"+start+"–"+end : "") + (Number.isInteger(exactMinutes) ? "" : "（按分钟取整）");
   };
   form.addEventListener("input", updateDuration);
   form.addEventListener("change", updateDuration);
@@ -3097,7 +3098,7 @@ async function lessonForm(c, row = {}) {
     const hits = liveConflicts(
       {
         from: liveMin(start),
-        duration: Number(v("unit_minutes")) * Number(v("units")) || 0,
+        duration: Math.round(Number(v("unit_minutes")) * Number(v("units"))) || 0,
         teacher_id: v("teacher_id"),
         assistant_id: v("assistant_id"),
         location_id: v("location_id"),
@@ -5854,7 +5855,7 @@ async function timetableImage(c, from, query = "") {
             : "";
         ctx.fillText(
           [
-            lesson.duration + "分钟",
+            lessonDurationLabel(lesson),
             teacher,
             lesson.location_name || "待定地点",
             lesson.source_course_id
