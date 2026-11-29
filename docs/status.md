@@ -10,8 +10,8 @@
 - 路径分流与自动合并；各 AI 入口手册
 
 ## 进行中
-- Issue #8：全面扫描（Gemini UI/前端、Grok 安全与逻辑、GPT 后端），产出 `docs/audit/*.md`
-- `docs/CODE_MAP.md` 生成（Gemini）
+- Issue #30：运维自动化（CI 失败自动重跑一次、部署后冒烟检查、失败自动开 Issue、值班手册 `docs/agents/ops.md` 与去除构建哈希提交）
+- 高风险路径 PR 的 `needs-claude` 审核收尾（含 #17 / #25 等）
 
 ## 已知问题
 - #4：打包模式模板创建偶发 404（只出现一次，低优先级）

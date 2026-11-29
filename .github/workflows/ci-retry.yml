@@ -1,0 +1,38 @@
+# CI 第 1 次尝试失败时自动重跑失败任务一次，并在对应 PR 评论说明。
+name: CI Retry
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions:
+  contents: read
+  actions: write
+  pull-requests: write
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for completion, rerun failed jobs once, and comment on PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          EVENT_PRS: ${{ toJson(github.event.workflow_run.pull_requests) }}
+        run: |
+          set -euo pipefail
+          for _ in 1 2 3 4 5 6; do
+            status=$(gh run view "$RUN_ID" --json status --jq .status)
+            [ "$status" = "completed" ] && break
+            sleep 5
+          done
+          gh run rerun "$RUN_ID" --failed
+          prs=$(printf '%s' "$EVENT_PRS" | jq -r '.[].number // empty')
+          if [ -z "$prs" ]; then
+            prs=$(gh pr list --state open --json number,headRefOid --jq ".[] | select(.headRefOid==\"$HEAD_SHA\") | .number")
+          fi
+          for pr in $prs; do
+            gh pr comment "$pr" --body "已自动重跑一次失败的 CI 任务（第 1 次运行失败）：${RUN_URL}。若重跑后仍失败，请按真实失败排查。"
+          done
