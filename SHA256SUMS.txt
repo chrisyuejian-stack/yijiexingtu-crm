@@ -1,2 +1,2 @@
-fb87581af8887545e8ab1d4dfd8abb5a3bd9e41f138c77c6e0a93c70d0b38ef1  dist/_worker.js
+41ae0567022cebfa85501d5f86a9d335cac371f1d04da60b809161a8853a38a4  dist/_worker.js
 6eb75696c2fc65287f4dae0dc0884225a8fbbe5577c05d024a49d39eb364c6f4  backup-dist/backup-worker.js
