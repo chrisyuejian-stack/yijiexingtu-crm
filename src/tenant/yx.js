@@ -409,7 +409,13 @@ function yxParentMine(c) {
         view.body.replaceChildren(el("p", e.message || "机构暂未开放查看", { class: "yx-muted" }));
       }
     }),
-    button("修改密码", () => changePassword(UI.drawer({ title: "修改密码" }).body)),
+    button("修改密码", () => {
+      let dirty = false;
+      const view = UI.drawer({ title: "修改密码", isDirty: () => dirty });
+      view.body.addEventListener("input", () => (dirty = true));
+      view.body.addEventListener("change", () => (dirty = true));
+      changePassword(view.body);
+    }),
     button("退出登录", async () => {
       await api("logout", "POST", {});
       location.assign(base + "login");

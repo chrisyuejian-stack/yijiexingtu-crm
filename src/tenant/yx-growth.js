@@ -136,10 +136,15 @@ async function yxFeedbackEditor(c, lessonId, back) {
   const l = data.lesson;
   const today = null;
   c.classList.add("yx-page", "yxg-v3");
+  let dirty = false;
+  c.addEventListener("input", () => (dirty = true));
   const s = data.submission;
   const top = el("div", null, { class: "yxg-top" });
   const bk = el("button", "‹", { type: "button", class: "yxg-back", "aria-label": "返回今天的课" });
-  bk.addEventListener("click", back);
+  bk.addEventListener("click", async () => {
+    if (dirty && !(await UI.confirm({ title: "有未提交的修改，确定返回？", consequence: "未提交的出勤或反馈内容会丢失。", danger: true }))) return;
+    back();
+  });
   const tt = el("div");
   const one = data.participants.length === 1;
   tt.append(el("strong", (one ? data.participants[0].name : l.course_name) + " · 课后反馈"), el("small", Number(yxgDate(l.start_at).slice(5, 7)) + " 月 " + Number(yxgDate(l.start_at).slice(8, 10)) + " 日 " + yxgDate(l.start_at).slice(11, 16) + " · " + (one ? l.course_name : data.participants.length + " 位学员") + " · " + l.duration + "′", { class: "v-muted" }));
@@ -160,7 +165,12 @@ async function yxFeedbackEditor(c, lessonId, back) {
   const show = (i) => {
     st.who = i;
     tabs.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
-    host.replaceChildren(yxgStudentCard(data, people[i], kind, tags, reps[people[i].p.student_id] || [], st, confirmed, () => drawTabs()));
+    host.replaceChildren(
+      yxgStudentCard(data, people[i], kind, tags, reps[people[i].p.student_id] || [], st, confirmed, () => {
+        dirty = true;
+        drawTabs();
+      }),
+    );
   };
   const drawTabs = () => {
     tabs.replaceChildren();
@@ -208,6 +218,7 @@ async function yxFeedbackEditor(c, lessonId, back) {
         personal: people.map((x) => ({ student_id: x.p.student_id, tags: [...x.tags], repertoire_ids: [...x.reps], note: x.note.trim(), message: x.message, image_ids: x.image_ids })),
         applied_suggestion_ids: st.applied,
       });
+      dirty = false;
       st.lesson = null;
       notice(autoConfirm ? "已发到家长端" : "已提交，教务确认后家长就能看到", "success");
       await yxFeedbackEditor(c, lessonId, back);
