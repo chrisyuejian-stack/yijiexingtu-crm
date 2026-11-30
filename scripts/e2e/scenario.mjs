@@ -8,7 +8,7 @@ export const COURSE = '上线验收钢琴班课';
 export const STUDENTS = ['测试学员小枫', '测试学员小琴'];
 
 export async function createScenario(kind = 'attendance') {
-  if (!['attendance', 'makeup', 'scheduling', 'payments', 'balance', 'concurrency', 'settlement', 'reversal-used', 'authentication'].includes(kind)) throw Error('Unknown scenario');
+  if (!['attendance', 'makeup', 'scheduling', 'payments', 'balance', 'concurrency', 'settlement', 'reversal-used', 'authentication', 'rights'].includes(kind)) throw Error('Unknown scenario');
   const f = await fixture();
   try {
     const s = await schoolFixture(f, 'e2e');
@@ -65,6 +65,7 @@ export async function createScenario(kind = 'attendance') {
       users[role] = u.id;
       loginAccounts[role] = { phone: `1390000000${i + 1}`, password: u.temporary_password };
     }
+    if (kind === 'rights') f.env.TURNSTILE_MODE = 'off';
     if (kind === 'authentication') {
       f.env.TURNSTILE_MODE = 'off';
       f.db.raw.prepare('UPDATE users SET must_change=1 WHERE tenant_id=?').run(s.t.id);
@@ -77,7 +78,7 @@ export async function createScenario(kind = 'attendance') {
       students: STUDENTS, studentIds: students, teacher, room, courseId: course, lesson,
       packageIds: packages, extraCourse, extraPackage,
       initialBalances: [10, 8], expectedBalances: [9, 7], expectedPay: 120 };
-    if (kind === 'authentication') manifest.loginAccounts = loginAccounts;
+    if (['authentication','rights'].includes(kind)) manifest.loginAccounts = loginAccounts;
     async function renewSessions() {
       for (const [role, id] of Object.entries(users)) {
         const token = b64(bytes(32));
@@ -88,7 +89,8 @@ export async function createScenario(kind = 'attendance') {
     async function state() {
       const all = (sql, ...args) => f.db.raw.prepare(sql).all(...args);
       let payroll = { items: [], locked: false };
-      if (kind !== 'authentication') {
+      // Rights saves invalidate seeded sessions; that scenario verifies fresh login and raw rights, not payroll.
+      if (!['authentication','rights'].includes(kind)) {
         const response = await f.request(`http://localhost/${s.t.slug}/api/finance/payroll?month=2026-11`, {
           headers: { Cookie: `channel_session=${tokens.finance}` },
         });
@@ -96,6 +98,7 @@ export async function createScenario(kind = 'attendance') {
         payroll = await response.json();
       }
       return {
+        ...(kind === 'rights' ? { roleRights: all('SELECT role,module,action,allowed FROM tenant_role_rights WHERE tenant_id=? AND deleted_at IS NULL',s.t.id) } : {}),
         ...(kind === 'authentication' ? { authUsers: Object.entries(users).map(([role,id]) => ({ role,
           ...f.db.raw.prepare('SELECT must_change,active FROM users WHERE tenant_id=? AND id=?').get(s.t.id,id) })) } : {}),
         lesson: all('SELECT status FROM lessons WHERE tenant_id=? AND id=?', s.t.id, lesson)[0],

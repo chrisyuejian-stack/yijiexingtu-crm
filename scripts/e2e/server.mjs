@@ -30,7 +30,7 @@ const server = http.createServer(async (req, res) => {
       if (!authorized(req)) return json(res, 403, { error: 'test controller required' });
       if (url.pathname === '/__e2e/reset' && req.method === 'POST') {
         const kind = url.searchParams.get('kind') || 'attendance';
-        if (!['attendance', 'makeup', 'scheduling', 'payments', 'balance', 'concurrency', 'settlement', 'reversal-used', 'authentication'].includes(kind)) return json(res, 400, { error: 'unknown scenario' });
+        if (!['attendance', 'makeup', 'scheduling', 'payments', 'balance', 'concurrency', 'settlement', 'reversal-used', 'authentication', 'rights'].includes(kind)) return json(res, 400, { error: 'unknown scenario' });
         if (busy) return json(res, 409, { error: 'reset already running' });
         busy = true;
         try { current.f.restore(); fixed = RealDate.parse(SCENARIO_NOW); current = await createScenario(kind); }

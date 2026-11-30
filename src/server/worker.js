@@ -1,3 +1,4 @@
+import {rightsMatrix} from './role-rights.js';
 import {styleAssetPath,styleAssetsApi} from './style-assets.js';
 import {growthPath,growthApi} from './growth.js';
 import { aiPath, aiApi } from './ai.js';
@@ -685,6 +686,7 @@ async function tenantApi(req, env, resolved, url, context) {
     const referrals = await r.referralsEnabled();
     return json({
       features: { referrals },
+      ...(user.roles.includes("supervisor") ? {rights_matrix:rightsMatrix(policy,{referrals})} : {}),
       user: publicUser(user),
       labels: {
         import_headers: IMPORT_HEADERS,
@@ -792,7 +794,6 @@ async function tenantApi(req, env, resolved, url, context) {
       "export",
       "approve",
       "create_personal",
-      "rates_update",
       "adjust",
       "transfer",
       "submit",
