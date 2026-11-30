@@ -197,6 +197,10 @@ test("UI重构v2 第6组：班级（B6 名单）、固定排课看板、课程�
   // B6：名单读 roster 接口，余额字段缺失时不显示数字。
   assert.match(js, /api\("c3\/classes\/" \+ cls\.id \+ "\/roster"\)/);
   assert.match(js, /roster\.items\.some\(\(r\) => "balance" in r\)/);
+  // R2-03：没有这门课的课时包是灰标，不用「剩余 0 / 课时已用完」。
+  assert.match(js, /Number\(r\.has_package\) > 0/);
+  assert.match(js, /chip\("未购课时包", "muted"\)/);
+  assert.match(js, /chip\("课时已用完", "bad"\)/);
   // 保存班级后仍在页面里、选中原班级。
   assert.match(js, /if \(selected\) cState\.selected = selected;/);
 });
