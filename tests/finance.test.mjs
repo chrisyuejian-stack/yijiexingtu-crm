@@ -1214,8 +1214,9 @@ test("第四阶段补充：新课程、模板及默认值限30/45/60分钟且至
       const created = await check(
         await s.call("data/lessons", "POST", {
           ...base,
-          duration,
-          units: 1.25,
+          unit_minutes: duration,
+          duration: Math.round(duration * 1.5),
+          units: 1.5,
           start_at: `2026-11-${23 + i}T09:00`,
         }),
       );
@@ -1223,7 +1224,7 @@ test("第四阶段补充：新课程、模板及默认值限30/45/60分钟且至
       await check(
         await s.call("data/lessons/" + created.id, "PATCH", {
           version: row.version,
-          duration: 90,
+          duration: 0,
         }),
         400,
       );
@@ -1241,15 +1242,10 @@ test("第四阶段补充：新课程、模板及默认值限30/45/60分钟且至
             .run(s.t.id, created.id),
         /course_duration_or_units/,
       );
-      assert.throws(
-        () =>
-          f.db.raw
-            .prepare(
-              "UPDATE lessons SET duration=90 WHERE tenant_id=? AND id=?",
-            )
-            .run(s.t.id, created.id),
-        /course_duration_or_units/,
-      );
+      // #39: 90 is a valid total duration; the unit selector is still 30/45/60.
+      assert.doesNotThrow(() => f.db.raw.prepare(
+        "UPDATE lessons SET duration=90 WHERE tenant_id=? AND id=?"
+      ).run(s.t.id, created.id));
     }
     assert.throws(
       () =>

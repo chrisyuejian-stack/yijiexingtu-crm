@@ -55,6 +55,7 @@ function summarize(original, teacher, room, course) {
   return {
     start_at: original.start_at,
     duration: original.duration,
+    unit_minutes: original.unit_minutes ?? ([30,45,60].includes(original.duration / original.units) ? original.duration / original.units : undefined),
     teacher_id: original.teacher_id,
     teacher_name: teacher?.name || "原课教师",
     location_id: original.location_id,
@@ -67,6 +68,7 @@ function candidateData(original, student, start_at, changes = {}) {
   return {
     start_at,
     duration: original.duration,
+    unit_minutes: original.unit_minutes ?? ([30,45,60].includes(original.duration / original.units) ? original.duration / original.units : undefined),
     teacher_id: original.teacher_id,
     assistant_id: original.assistant_id,
     location_id: original.location_id,

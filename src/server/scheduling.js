@@ -298,10 +298,14 @@ async function normalize(env, tenantId, r, resource, d, old) {
     if (!["offline", "online"].includes(row.mode)) fail(400, "上课方式不正确");
     if (row.mode === "online") row.location_id = null;
     else await reference(r, "locations", row.location_id);
-    row.duration = duration(
-      d.duration ?? old?.duration ?? course.default_minutes,
-    );
     row.units = units(d.units ?? old?.units ?? course.units_per_lesson);
+    if (!Number.isInteger(row.units * 2)) fail(400, "课时数须为 0.5 的整数倍");
+    const legacyUnit = old && [30,45,60].includes(old.duration / old.units)
+      ? old.duration / old.units : course.default_minutes;
+    row.unit_minutes = duration(d.unit_minutes ?? old?.unit_minutes ?? (!old && [30,45,60].includes(d.duration / row.units) ? d.duration / row.units : legacyUnit));
+    row.duration = Math.round(row.unit_minutes * row.units);
+    if (d.duration !== undefined && d.duration !== row.duration)
+      fail(400, "总时长须等于每课时时长 × 课时数");
     row.note = text("note", 2000);
     if (resource === "lessons") {
       const start = d.start_at ?? old?.start_at;
@@ -450,6 +454,7 @@ function dto(user, resource, row) {
             "source_session_id",
             "start_at",
             "duration",
+            "unit_minutes",
             "units",
             "teacher_id",
             "assistant_id",
@@ -979,6 +984,12 @@ async function generateTemplatesOnce(req, env, tenant, user, policy, data) {
           "lessons",
           {
             ...template,
+            // Legacy templates may have no unit selection; infer it before
+            // discarding their redundant total and calculating the new lesson.
+            unit_minutes: template.unit_minutes ??
+              ([30,45,60].includes(template.duration / template.units)
+                ? template.duration / template.units : undefined),
+            duration: undefined,
             id: undefined,
             start_at: date + "T" + template.start_time,
           },
@@ -1020,6 +1031,8 @@ async function generateTemplatesOnce(req, env, tenant, user, policy, data) {
       items: extra.map((l) => ({
         start_at: l.start_at,
         duration: l.duration,
+        unit_minutes: l.unit_minutes,
+        units: l.units,
         teacher_id: l.teacher_id,
         course_type_id: l.course_type_id,
         location_id: l.location_id,

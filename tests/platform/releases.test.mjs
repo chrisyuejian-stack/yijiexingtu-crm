@@ -12,7 +12,8 @@ import {restoreUpdateSnapshot} from '../../deploy/restore-update-db.mjs';
 const count=(path,sql,...args)=>{const db=new DatabaseSync(path,{readOnly:true});try{return db.prepare(sql).get(...args);}finally{db.close();}};
 const mutate=(path,sql,...args)=>{const db=new DatabaseSync(path,{enableForeignKeyConstraints:true});try{return db.prepare(sql).run(...args);}finally{db.close();}};
 async function harness(fn,{legacy=false}={}){
- const f=await fileFixture(),source=join(f.directory,'source'),appRoot=join(f.directory,'app');await mkdir(source);await mkdir(join(appRoot,'releases'),{recursive:true});
+ // Release-manager scenarios deliberately model the historical 0028 database.
+ const f=await fileFixture({migrateDurations:false}),source=join(f.directory,'source'),appRoot=join(f.directory,'app');await mkdir(source);await mkdir(join(appRoot,'releases'),{recursive:true});
  try{
   const filter=path=>!path.split('/').some(x=>['node_modules','packages','verification'].includes(x));
   for(const dir of ['platform','migrations','deploy','dist','backup-dist'])await cp(resolve(dir),join(source,dir),{recursive:true,filter});
@@ -83,13 +84,26 @@ test('PLAT actual packaged Node workers restart across current switch and keep e
   app=await startServer({config:{...h.f.config,distDir:join(dir,'dist'),backupPath:join(dir,'backup-dist/backup-worker.js')},port:0,sdkFactory:()=>sdk,log:()=>{},startScheduler:false});
  };
  try{
-  await start(h.base);const path='/'+h.f.school.t.slug+'/api/me',headers={Cookie:'channel_session='+h.f.school.token};assert.equal((await http(app.server.address().port,path,{headers})).status,200);
+  const migration=['0029_lesson_unit_minutes.sql',await readFile('migrations/0029_lesson_unit_minutes.sql','utf8')];
+  await updateRelease(await h.bundle('0.5.0-prepared',[migration]),h.settings);
+  await start(await h.current());const path='/'+h.f.school.t.slug+'/api/me',headers={Cookie:'channel_session='+h.f.school.token};assert.equal((await http(app.server.address().port,path,{headers})).status,200);
   h.ops.stopService=async()=>{await app?.close();app=null;};h.ops.startService=start;h.ops.healthCheck=async()=>app&&(await http(app.server.address().port,'/login')).status===200;
-  await updateRelease(await h.bundle('0.5.1-real-node'),h.settings);assert.equal((await http(app.server.address().port,path,{headers})).status,200);await rollbackRelease(h.settings);assert.equal((await http(app.server.address().port,path,{headers})).status,200);
+  await updateRelease(await h.bundle('0.5.1-real-node',[migration]),h.settings);assert.equal((await http(app.server.address().port,path,{headers})).status,200);await rollbackRelease(h.settings);assert.equal((await http(app.server.address().port,path,{headers})).status,200);
  }finally{await app?.close();}
 }));
 
 test('PLAT retry after migration/health failure retains the original pre-migration recovery point',()=>harness(async h=>{
  const extras=[['0029_retry.sql','CREATE TABLE retry_data(id INTEGER); INSERT INTO retry_data VALUES(1);\n']];h.failVersion('0.5.1-failed');await assert.rejects(updateRelease(await h.bundle('0.5.1-failed',extras),h.settings),/health/);const original=(await h.state()).lastFailure.rollbackSnapshot;assert.equal(original.databaseVersion,28);
  h.failVersion(null);const retried=await updateRelease(await h.bundle('0.5.2-fixed',extras),h.settings);assert.deepEqual(retried.migrations.applied,[]);const rolled=await rollbackRelease(h.settings);assert.equal(rolled.databaseReviewRequired,true);assert.equal(rolled.restoreCommand,original.restoreCommand);assert.equal(count(h.f.path,'SELECT id FROM retry_data').id,1);
+}));
+
+
+test('PLAT real 0029 adds unit selections and replaces duration guards without revoking sessions',()=>harness(async h=>{
+ const name='0029_lesson_unit_minutes.sql',sql=await readFile(join('migrations',name),'utf8');
+ const before=count(h.f.path,'SELECT COUNT(*) n FROM sessions').n;
+ const result=await updateRelease(await h.bundle('0.5.1-duration',[[name,sql]]),h.settings);
+ assert.deepEqual(result.migrations.applied,[29]);
+ for(const table of ['lessons','schedule_templates'])assert.ok(count(h.f.path,"SELECT COUNT(*) n FROM pragma_table_info(?) WHERE name='unit_minutes'",table).n);
+ assert.equal(count(h.f.path,'SELECT COUNT(*) n FROM sessions').n,before);
+ assert.equal(count(h.f.path,"SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name LIKE 'course_limits_%'").n,6);
 }));

@@ -805,6 +805,9 @@ async function execute(req, env, tenant, user, policy, path, url, readBody) {
     if (d.new_lesson) {
       requireCan(user, policy, "lessons", "create");
       const prepared = await prepareMakeupLesson(env, tenant, r, user, policy, {
+        unit_minutes: originalLesson.unit_minutes,
+        units: originalLesson.units,
+        duration: originalLesson.duration,
         ...d.new_lesson,
         course_type_id: originalLesson.course_type_id,
         student_ids: [original.student_id],

@@ -38,6 +38,7 @@ export async function checkDatabase(d1) {
   if(quick.length!==1||Object.values(quick[0])[0]!=='ok')throw Error('SQLite quick_check failed');
   if(db.prepare('PRAGMA foreign_keys').get().foreign_keys!==1)throw Error('SQLite foreign_keys disabled');
   if(db.prepare('PRAGMA foreign_key_check').all().length)throw Error('SQLite foreign_key_check failed');
+  for(const table of ['lessons','schedule_templates'])if(!db.prepare('PRAGMA table_info('+table+')').all().some(c=>c.name==='unit_minutes'))throw Error('Database must be upgraded through 0029: '+table);
   // Existing migrations have no mandatory migration ledger. Verify every 0028 object
   // and the 0027 columns, rather than inventing/re-writing a version in the old DB.
   const tables=['plan_templates','plan_sample_templates','plan_reference_flags','plan_briefs','plan_v2_conversions','plan_v2_elements'];

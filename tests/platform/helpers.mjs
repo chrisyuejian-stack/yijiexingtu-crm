@@ -33,8 +33,8 @@ export class MemoryCos {
   }
 }
 for(const method of ['putObject','getObject','headObject','deleteObject','deleteMultipleObject','getBucket'])MemoryCos.prototype[method]=function(p,cb){void this.run(method,p).then(v=>cb(null,v),cb);};
-export async function fileFixture() {
-  const directory=await mkdtemp(join(tmpdir(),'yxt-platform-test-')),f=await fixture();
+export async function fileFixture(options={}) {
+  const directory=await mkdtemp(join(tmpdir(),'yxt-platform-test-')),f=await fixture(options);
   const school=await setup(f,1,'native');school.f=f;
   const path=join(directory,'crm.sqlite');await backup(f.db.raw,path);
   const variables={...f.env,TURNSTILE_MODE:'off',ACCESS_MODE:'off',REFERRALS_MODE:'off',DEEPSEEK_API_KEY:'local-no-network',DB_PATH:path,DIST_DIR:resolve('dist'),BACKUP_WORKER_PATH:resolve('backup-dist/backup-worker.js'),COS_REGION:'ap-shanghai',COS_BUCKET_MEDIA:'test-media-123',COS_BUCKET_BACKUPS:'test-backup-123',COS_AUTH:'keys',COS_SECRET_ID:'local',COS_SECRET_KEY:'local'};

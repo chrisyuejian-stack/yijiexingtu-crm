@@ -5,6 +5,9 @@ test('SCN-002 请假确认、安排补课、补课点名与账务闭环', async 
   const h = await createHarness(browser, request, info, 'makeup', ['teacher', 'academic', 'student', 'finance']);
   const { manifest: m, actors } = h;
   try {
+    const initial = await h.state();
+    const originalDuration = initial.lessons.find(x => x.id === m.lesson).duration;
+
     await test.step('01 教师将原课登记为请假并提交，尚不产生账务变化', async () => {
       const p = await h.go('teacher');
       await p.getByRole('button').filter({ hasText: m.course }).first().click();
@@ -57,6 +60,7 @@ test('SCN-002 请假确认、安排补课、补课点名与账务闭环', async 
       const target = s.allParticipants.find(x => x.id === link.target_participant_id);
       expect(link.original_participant_id).toBe(original.id);
       expect(target).toMatchObject({ student_id: m.studentIds[0], makeup_for: original.id, attendance: 'planned', deducted: 0 });
+      expect(s.lessons.find(x => x.id === link.target_lesson_id)).toMatchObject({ duration: originalDuration, unit_minutes: 45 });
       expect(s.lessons.find(x => x.id === link.target_lesson_id).start_at).toContain('2026-11-13T18:00');
       expect(s.balances).toEqual([10, 8]); expect(s.accrued).toBe(0); expect(s.transactions).toHaveLength(0);
       const p = actors.academic.page;
