@@ -140,6 +140,8 @@ async function normalize(env, t, r, kind, d, user, old) {
       d.title === old.title &&
       d.due_date === old.due_date &&
       (d.student_id || null) === (old.student_id || null);
+    if (!completionOnly && (typeof d.assignee_id !== "string" || !d.assignee_id.trim()))
+      fail(400, "请选择负责人");
     const assignee = completionOnly ? null : await r.user(d.assignee_id);
     if (
       !completionOnly &&
