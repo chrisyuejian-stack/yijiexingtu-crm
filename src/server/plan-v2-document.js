@@ -127,7 +127,7 @@ export function prepareV2(input,old,sources,elements=[],registry=[],style,previe
     schemaValid(doc,v2Shape.document,'doc');doc.applied_suggestion_ids=[...(old?.applied_suggestion_ids||[])];doc.computed=computeV2(doc);
     return {doc,id_map:map,elements:writes,v2_elements:newElements,refs,newLines};
 }
-const blankStyle={pack_id:'',pack_version:'',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:true,show_consultant:true};
+const blankStyle={pack_id:'',pack_version:'',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:false,show_consultant:true};
 
 export function validateV2Shape(value,template=false){if(!Object.hasOwn(subjectPacks,value?.subject))bad('subject','学科未开放');schemaValid(value,template?v2Shape.templateDocument:v2Shape.document,'doc');return value;}
 

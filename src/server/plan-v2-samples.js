@@ -15,7 +15,7 @@ export function validateSamplePlans(values,content){
 }
 export function portableToDoc(portable,maps,style){
  const doc=structuredClone(portable),defaults=blankV2({subject:doc.subject}),key=v=>{if(v.key!==undefined){v.id='tmp_sample_'+v.key;delete v.key;}return v;};
- doc.style=style||{pack_id:'stp_folio',pack_version:'1.0.0',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:true,show_consultant:true};
+ doc.style=style||{pack_id:'stp_folio',pack_version:'1.0.0',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:false,show_consultant:true};
  doc.meta={...defaults.meta,...doc.meta};
  const m=doc.modules,stageKeys=new Map(m.path.stages.map(s=>[s.key,'tmp_sample_'+s.key])),groups=new Map(m.courses.groups.map(g=>[g.key,'tmp_sample_'+g.key]));
  for(const s of m.path.stages){s.key=stageKeys.get(s.key);s.stage_type_id=s.stage_type_key===null?null:maps.stage_types.get(s.stage_type_key);if(s.stage_type_key!==null&&!s.stage_type_id)invalid();delete s.stage_type_key;s.stage_snapshot=null;s.legacy_range=null;s.nodes=s.nodes.map(key);}

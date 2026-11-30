@@ -7608,7 +7608,7 @@ function platformRepo(db, tenantId) {
                 }
                 if(c.sample_plans?.length){
                     const styleRow=await platformRepo(db,tid).documentDefault('plan');
-                    const style={pack_id:styleRow?.id||'stp_folio',pack_version:styleRow?.version||'1.0.0',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:true,show_consultant:true};
+                    const style={pack_id:styleRow?.id||'stp_folio',pack_version:styleRow?.version||'1.0.0',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:false,show_consultant:true};
                     for(const sample of c.sample_plans){const mapped={...sample,doc:portableToDoc(sample.doc,maps,style)};ops.push(sql('INSERT OR IGNORE INTO plan_sample_templates(tenant_id,pack_key,pack_version,sample_key,doc_json,created_at) VALUES(?,?,?,?,?,?)',tid,key,pack.pack_version,sample.key,JSON.stringify(mapped),at));}
                 }
                 for (const rule of c.course_rules) {
