@@ -56,6 +56,9 @@ test('#39 固定模板生成及备份恢复往返保留45×1.5的选择与68分�
  const data={...row(s),units:1.5,weekday:1,start_time:'16:00',date_from:'2026-11-10',date_to:'2026-11-10'};
  const id=ok(await s.call('data/schedule_templates','POST',data)).id;
  ok(await s.call('data/schedule_enrollments','POST',{template_id:id,student_id:s.students[0],date_from:data.date_from,date_to:data.date_to}));
+ const preview=ok(await s.call('templates/generate','POST',{from:data.date_from,to:data.date_to,preview:true}));
+ assert.equal(preview.items[0].duration,68);assert.equal(preview.items[0].unit_minutes,45);assert.equal(preview.items[0].units,1.5);
+ assert.equal(s.f.db.raw.prepare('SELECT COUNT(*) n FROM lessons WHERE template_id=?').get(id).n,0);
  const generated=ok(await s.call('templates/generate','POST',{from:data.date_from,to:data.date_to}));assert.equal(generated.generated,1);
  const l=s.f.db.raw.prepare('SELECT * FROM lessons WHERE template_id=?').get(id);assert.equal(l.duration,68);assert.equal(l.unit_minutes,45);assert.equal(l.units,1.5);
  const {startBackup,continueBackup}=await import('../src/server/backup.js');const {adminCall}=await import('./fixtures-admin.mjs');

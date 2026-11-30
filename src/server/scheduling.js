@@ -1032,6 +1032,7 @@ async function generateTemplatesOnce(req, env, tenant, user, policy, data) {
         start_at: l.start_at,
         duration: l.duration,
         unit_minutes: l.unit_minutes,
+        units: l.units,
         teacher_id: l.teacher_id,
         course_type_id: l.course_type_id,
         location_id: l.location_id,
