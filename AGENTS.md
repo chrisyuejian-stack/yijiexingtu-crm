@@ -6,7 +6,7 @@
 - **Claude**：发布任务、定验收标准，裁决 `needs-claude`。不写大块业务代码，不做常规审查。
 - **GPT**：后端（src/server、migrations、platform、deploy）。额度有限，仅做后端难题。
 - **Gemini（Antigravity）**：前端实现（src/tenant、src/console、src/share、src/ui）。
-- **Grok**：红队审计与第二方案，可补测试。审计在人工开会话触发时进行，发现问题开 Issue（标签 `task`）。
+- **Grok**：红队审计与第二方案，可补测试；Gemini 无额度期间临时承担前端实现（见 `docs/agents/grok.md`）。审计在人工开会话触发时进行，发现问题开 Issue（标签 `task`）。
 
 ## 流程
 1. 只从 Issue 领任务，分支命名 `<owner>/<issue号>-<简述>`，如 `gemini/12-editor-toolbar`。
