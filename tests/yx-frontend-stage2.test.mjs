@@ -21,6 +21,8 @@ test('YXF 根地址：/ 转到 /login；/login 与 /app 给前端外壳（基础
       assert.equal(page.status, 200, path);
       const html = await page.text();
       assert.match(html, /<meta name="tenant-base" content="\/"/, path);
+      assert.match(html, /<title>艺界星途<\/title>/, path);
+      assert.ok(!html.includes('教务管理系统'), path);
       assert.ok(!html.includes('__BASE__'));
     }
     for (const path of ['/app/unknown-page', '/login/extra', '/console', '/console.html'])
@@ -75,6 +77,24 @@ test('YXF 新增前端文件无 HTML 注入汇、内联事件或动态执行，�
   assert.ok(consoleSource.includes('async function yxOpsPanel('));
 });
 
+
+test('G-01：根登录口号为中文，登录页标签用艺界星途或机构名', async () => {
+  const html = await readFile('src/tenant/index.html', 'utf8');
+  assert.match(html, /<title>艺界星途<\/title>/);
+  assert.equal(html.includes('教务管理系统'), false);
+  const yx = await readFile('src/tenant/yx.js', 'utf8');
+  assert.equal(yx.includes('For music'), false);
+  assert.match(yx, /面向音乐与艺术培训机构/);
+  assert.match(yx, /yxPageTitle\(isRoot \? "艺界星途" : brand\?\.display_name\)/);
+  const start = yx.indexOf('function yxPageTitle(');
+  const end = yx.indexOf('\nfunction ', start + 1);
+  assert.ok(start >= 0 && end > start);
+  const titles = [];
+  runInNewContext(yx.slice(start, end) + '\nyxPageTitle("星途琴行");\nyxPageTitle("  ");\nyxPageTitle("");', {
+    document: { set title(value) { titles.push(value); } },
+  });
+  assert.deepEqual(titles, ['星途琴行', '艺界星途', '艺界星途']);
+});
 
 test('YXF 旧壳无 yx.js 时 hash 导航仍可渲染；有清理函数时先清理再渲染', async () => {
   const source = await readFile('src/tenant/app.js', 'utf8');

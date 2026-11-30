@@ -12,6 +12,11 @@ function yxIsRoot() {
 function yxPlatformBrand() {
   return { display_name: "艺界星途", logo: null, login_bg: null, theme_color: "#6A35B8", welcome_text: "" };
 }
+// 登录页就要用品牌名做标签页标题：根地址是「艺界星途」，机构地址是机构名。不能等到进工作台。
+function yxPageTitle(name) {
+  const text = String(name || "").trim();
+  document.title = text || "艺界星途";
+}
 // 根地址登录后没有机构路径，用 me 里的机构代号取机构品牌（公开接口，不含账号信息）。
 async function yxTenantBrand(slug) {
   try {
@@ -81,13 +86,14 @@ function yxLoginPage() {
   root.replaceChildren();
   const isRoot = yxIsRoot(),
     page = el("div", null, { class: "yx-login " + (isRoot ? "yx-login--root" : "yx-login--school") });
+  yxPageTitle(isRoot ? "艺界星途" : brand?.display_name);
   const side = el("section", null, { class: "yx-login-side" });
   if (isRoot) {
     const logo = el("div", null, { class: "yx-login-logo" });
     logo.append(yxMark(brand, "is-light"), el("strong", "艺界星途"));
     const pitch = el("div", null, { class: "yx-login-pitch" });
     pitch.append(
-      el("p", "For music & art schools", { class: "yx-login-en" }),
+      el("p", "面向音乐与艺术培训机构", { class: "yx-login-en" }),
       el("h1", "让每一家艺术机构\n都有自己的 AI 运营团队"),
       el("p", "招生文案、课程方案、学员成长报告，几分钟完成，始终带着你的机构品牌。", { class: "yx-login-lead" }),
     );
