@@ -263,6 +263,11 @@
   font-size: 14px;
 }
 .yx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
   height: 44px;
   padding: 0 18px;
   border-radius: 12px;

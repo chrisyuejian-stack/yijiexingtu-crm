@@ -487,6 +487,18 @@ test("C3报表HTTP：六个月固定批量读取≤40；教务分领域裁剪，
     assert.equal(admin.teacher_pay_amount, 200);
     assert.equal(admin.cost_amount, 15);
     assert.equal(admin.profit_amount, 785);
+    assert.equal(admin.teachers[0].units, admin.teachers[0].lesson_count);
+    assert.equal(
+      admin.students.reduce((n, r) => n + r.units, 0),
+      admin.participant_count,
+    );
+    assert.notEqual(admin.teachers[0].units, admin.participant_count);
+    const nov = ok(await request(s, "c3/receipts?month=2026-11"));
+    const earlier = ok(await request(s, "c3/receipts?month=2020-01"));
+    assert.ok(nov.metrics.total_amount > 0);
+    assert.equal(earlier.metrics.total_amount, 0);
+    assert.equal(earlier.metrics.due_amount, nov.metrics.due_amount);
+    assert.equal(earlier.metrics.payment_count, 0);
     const cancelled = await lesson(s, "2026-11-02T16:00");
     ok(await status(s, cancelled, "cancelled"));
     ok(

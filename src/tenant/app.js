@@ -910,7 +910,29 @@ function shell() {
       };
     const route = routes[key];
     if (!route) {
-      navigate(groups[0]?.tabs[0]?.key || "today");
+      ++routeSequence;
+      content.dataset.route = key;
+      frame.dataset.route = key;
+      content.setAttribute("aria-busy", "false");
+      title.textContent = "没有这一页";
+      vHead.sub("");
+      vHead.actions();
+      vHead.bar();
+      headTabs.replaceChildren();
+      delete headTabs.dataset.group;
+      delete headTabs.dataset.inner;
+      for (const item of [
+        ...nav.querySelectorAll("button"),
+        ...tabbar.querySelectorAll("button"),
+      ])
+        item.setAttribute("aria-current", "false");
+      const missing = el("section", null, { class: "ui-page-body v-body" });
+      missing.append(
+        el("h1", "没有这一页"),
+        el("p", "这个地址没有对应的页面。", { class: "muted" }),
+        button("回到今天", () => navigate("today"), "primary"),
+      );
+      content.replaceChildren(missing);
       return;
     }
     const sequence = ++routeSequence;
@@ -1322,14 +1344,8 @@ function shell() {
     const hash = globalThis.location?.hash?.slice(1) || "today";
     if (/^[A-Za-z0-9-]+$/.test(hash)) void render(hash);
   });
-  void render(
-    routes[globalThis.location?.hash?.slice(1)] ||
-      globalThis.ChannelRebuild?.parseStudentHash(
-        globalThis.location?.hash?.slice(1) || "",
-      )
-      ? location.hash.slice(1)
-      : "today",
-  );
+  const bootHash = globalThis.location?.hash?.slice(1) || "";
+  void render(/^[A-Za-z0-9-]+$/.test(bootHash) ? bootHash : "today");
   void refreshCounts();
 }
 
@@ -7739,7 +7755,8 @@ async function financialToday(c, data) {
   }
   if (enabled("tuition")) {
     const due = await api("finance/receivable-summary");
-    const item = card("待收款");
+    const item = card("待收");
+    item.append(el("p", "全部未结清课时包，与月份无关", { class: "muted" }));
     const text = fmt.receivable(due.amount, due.unresolved),
       [main, note] = text.split(" · 另有 "),
       value = el("strong", note ? main : text, { class: "metric-value" });

@@ -645,3 +645,24 @@ test("选项缓存：同一份名单的不同写法算一份；写操作只作�
   assert.equal(apiAffects("reorder"), null);
   assert.equal(apiAffects("settings"), null);
 });
+
+test("G-04/G-05/G-07：报表课时列名、待收说明与未知地址不跳走", async () => {
+  const v2f = await readFile("src/tenant/v2f.js", "utf8");
+  const v2 = await readFile("src/tenant/v2.js", "utf8");
+  const today = await readFile("src/tenant/v2today.js", "utf8");
+  const c3 = await readFile("src/tenant/c3.js", "utf8");
+  const app = await readFile("src/tenant/app.js", "utf8");
+  assert.match(v2f, /fState\.repTab === "students" \? "消耗课时" : "授课课时"/);
+  assert.match(v2f, /授课课时用于计算课酬/);
+  assert.match(c3, /k === "students" \? "消耗课时" : "授课课时"/);
+  assert.equal(v2f.includes("应收减已收"), false);
+  assert.equal(v2.includes("按课时包应收减实收"), false);
+  assert.equal(v2.includes("应收减已收"), false);
+  assert.match(v2f, /全部未结清课时包，与月份无关/);
+  assert.match(v2, /全部未结清课时包，与月份无关/);
+  assert.match(today, /全部未结清课时包，与月份无关/);
+  assert.match(today, /n\("span", "待收"/);
+  assert.match(app, /el\("h1", "没有这一页"\)/);
+  assert.match(app, /button\("回到今天"/);
+  assert.doesNotMatch(app, /if \(!route\) \{\s*navigate\(groups\[0\]/);
+});

@@ -134,14 +134,20 @@
         "todo-renewal",
       );
     if (data.tuition_amount !== undefined) {
-      let note = "本月实收学费";
+      metric("本月已收学费", F.money(data.tuition_amount), "", "按收款日期", "money", enabled("tuition") ? "finance-income" : null);
       try {
         const due = await dueP;
-        note = "待收 " + F.receivable(due.amount, due.unresolved);
+        metric(
+          "待收",
+          F.money(due.amount),
+          "",
+          "全部未结清课时包，与月份无关" + (due.unresolved ? " · 另有 " + due.unresolved + " 笔待核对" : ""),
+          due.amount ? "warn" : "ok",
+          enabled("tuition") ? "finance-income" : null,
+        );
       } catch {
         /* 无权限时只显示实收 */
       }
-      metric("本月已收学费", F.money(data.tuition_amount), "", note, "money", enabled("tuition") ? "finance-income" : null);
     }
     c.append(metrics);
     const grid = n("div", null, { class: "v-today-grid" });
@@ -1095,10 +1101,10 @@
     if (enabled("tuition")) {
       const due = await api("finance/receivable-summary");
       metric(
-        "待收款",
+        "待收",
         F.money(due.amount),
-        due.unresolved ? "另有 " + due.unresolved + " 笔待核对" : "按课时包应收减实收",
-        due.unresolved ? "warn" : "ok",
+        "全部未结清课时包，与月份无关" + (due.unresolved ? " · 另有 " + due.unresolved + " 笔待核对" : ""),
+        due.amount ? "warn" : "ok",
         "finance-income",
       );
     }

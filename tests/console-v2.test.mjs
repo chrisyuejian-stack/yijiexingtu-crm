@@ -81,3 +81,11 @@ test("控制台体验优化（G-13/G-16/G-17）：单版本不显示下拉箭头
   assert.match(js, /\["style-packs", "模板与风格包"/);
 });
 
+test("G-08/G-09/G-10：推荐空状态、去掉过时公告、未选机构有提示", async () => {
+  const [js] = await source();
+  assert.match(js, /还没有机构提交推荐/);
+  assert.equal(js.includes("后续推广中心阶段实现"), false);
+  assert.match(js, /请先选择机构/);
+  assert.match(js, /tenants\.length === 1/);
+});
+
