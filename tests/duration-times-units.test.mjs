@@ -75,3 +75,15 @@ test('#39 补课规划和新补课保留原课90分钟及2课时',()=>withSchool
  const result=ok(await mutate(s,'credits/makeups',{original_participant_id:part.id,new_lesson:{start_at:'2026-11-12T16:00',teacher_id:s.teacher,location_id:s.room}}));
  const next=await details(s,result.lesson_id);assert.equal(next.duration,90);assert.equal(next.unit_minutes,45);assert.equal(next.units,2);
 }));
+
+test('#39 旧模板空unit_minutes按总时长推断或课程默认值生成新课次',()=>withSchool(async s=>{
+ const cases=[{date:'2026-11-10',weekday:1,total:60,unit:30,expected:60},{date:'2026-11-11',weekday:2,total:45,unit:45,expected:90}];
+ const templates=[];
+ for(const c of cases){
+  const id=ok(await s.call('data/schedule_templates','POST',{...row(s),weekday:c.weekday,start_time:'16:00',date_from:c.date,date_to:c.date})).id;
+  s.f.db.raw.prepare('UPDATE schedule_templates SET unit_minutes=NULL,duration=? WHERE id=?').run(c.total,id);
+  ok(await s.call('data/schedule_enrollments','POST',{template_id:id,student_id:s.students[0],date_from:c.date,date_to:c.date}));templates.push(id);
+ }
+ const generated=ok(await s.call('templates/generate','POST',{from:cases[0].date,to:cases[1].date}));assert.equal(generated.generated,2);
+ for(const [i,id] of templates.entries()){const saved=s.f.db.raw.prepare('SELECT duration,unit_minutes,units FROM lessons WHERE template_id=?').get(id);assert.equal(saved.duration,cases[i].expected);assert.equal(saved.unit_minutes,cases[i].unit);assert.equal(saved.units,2);}
+}));

@@ -984,6 +984,12 @@ async function generateTemplatesOnce(req, env, tenant, user, policy, data) {
           "lessons",
           {
             ...template,
+            // Legacy templates may have no unit selection; infer it before
+            // discarding their redundant total and calculating the new lesson.
+            unit_minutes: template.unit_minutes ??
+              ([30,45,60].includes(template.duration / template.units)
+                ? template.duration / template.units : undefined),
+            duration: undefined,
             id: undefined,
             start_at: date + "T" + template.start_time,
           },
