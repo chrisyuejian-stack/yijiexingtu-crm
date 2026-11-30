@@ -268,10 +268,44 @@ test("UI B6：班级名单余额批量读取，出勤按班级限制，跨机构
     const path = "c3/classes/" + cls.id + "/roster";
     const row = ok(await request(s, path)).items[0];
     assert.equal(row.balance, 1);
+    assert.equal(row.has_package, 1);
     assert.deepEqual(
       row.recent_attendance.map((x) => [x.lesson_id, x.attendance]),
       [[id, "attended"]],
     );
+    const otherType = await s.create("course_types", {
+      name: "声乐",
+      category_id: s.cat,
+      format: "group",
+      capacity: 40,
+    });
+    await pack(s, s.students[1], 16, otherType);
+    ok(
+      await request(s, "tools/class_members", "POST", {
+        class_id: cls.id,
+        student_id: s.students[1],
+      }),
+    );
+    const usedUp = await s.create("students", { name: "用完" });
+    await pack(s, usedUp, 1);
+    ok(
+      await request(s, "tools/class_members", "POST", {
+        class_id: cls.id,
+        student_id: usedUp,
+      }),
+    );
+    const spent = await lesson(s, "2026-11-04T10:00", [usedUp]);
+    f.db.raw
+      .prepare("UPDATE lessons SET class_id=? WHERE tenant_id=? AND id=?")
+      .run(cls.id, s.t.id, spent);
+    ok(await status(s, spent, "completed"));
+    const items = ok(await request(s, path)).items;
+    const otherCourse = items.find((r) => r.student_id === s.students[1]);
+    const empty = items.find((r) => r.student_id === usedUp);
+    assert.equal(otherCourse.has_package, 0);
+    assert.equal(otherCourse.balance, 0);
+    assert.equal(empty.has_package, 1);
+    assert.equal(empty.balance, 0);
     const learner = await accountToken(s, ["student"], s.students[0]);
     ok(await request(s, path, "GET", undefined, learner.token), 403);
     const other = { ...(await setup(f, 1, "b")), f };

@@ -172,7 +172,8 @@
         nm.addEventListener("click", () => R().goStudent(m.student_id));
         nameCell.append(nm);
         tr.append(nameCell);
-        if (showBal) tr.append(n("td", r.balance === undefined || r.balance === null ? "—" : String(r.balance), { class: "is-num" + (r.balance <= 0 ? " v-bal-zero" : r.balance <= low ? " v-bal-low" : "") }));
+        const ownsPack = r.has_package === undefined || r.has_package === null ? r.balance !== undefined && r.balance !== null : Number(r.has_package) > 0;
+        if (showBal) tr.append(n("td", !ownsPack || r.balance === undefined || r.balance === null ? "—" : String(r.balance), { class: "is-num" + (!ownsPack ? "" : r.balance <= 0 ? " v-bal-zero" : r.balance <= low ? " v-bal-low" : "") }));
         const att = n("td"),
           dots = n("span", null, { class: "v-att-dots" });
         const recent = [...(r.recent_attendance || [])].reverse();
@@ -187,11 +188,13 @@
         st.append(
           !showBal || r.balance === undefined
             ? chip("在读", "ok")
-            : r.balance <= 0
-              ? chip("课时已用完", "bad")
-              : r.balance <= low
-                ? chip("课时不足", "warn")
-                : chip("在读", "ok"),
+            : !ownsPack
+              ? chip("未购课时包", "muted")
+              : r.balance <= 0
+                ? chip("课时已用完", "bad")
+                : r.balance <= low
+                  ? chip("课时不足", "warn")
+                  : chip("在读", "ok"),
         );
         tr.append(st);
         const act = n("td", null, { class: "is-act" });
