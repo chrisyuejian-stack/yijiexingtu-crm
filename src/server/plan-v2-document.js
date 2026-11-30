@@ -47,7 +47,7 @@ function defaults(input,model){
     return input===undefined?clone(model):input;
 }
 const stageModel={key:null,name:'',stage_type_id:null,start_month:null,end_month:null,teaching_weeks:null,weeks_note:'',goals:[],nodes:[],node_tags:[],stage_snapshot:null,legacy_range:null};
-const lineModel={line_id:null,stage_key:null,group_id:null,pricing_source:'manual',course_id:null,origin_course_id:null,name:'',name_en:'',frequency_text:'',minutes:null,billing_mode:'per_unit',qty:{units:null},teaching_units:null,manual_unit_price:null,units_per_package:null,optional:false,note:'',includes:[],ai_filled:false,price_tbd:false};
+const lineModel={line_id:null,stage_key:null,group_id:null,pricing_source:'manual',course_id:null,origin_course_id:null,name:'',name_en:'',frequency_text:'',minutes:null,billing_mode:'per_unit',teaching_units:null,manual_unit_price:null,units_per_package:null,optional:false,note:'',includes:[],ai_filled:false,price_tbd:false};
 export function validateV2Input(input){
     if(!input||typeof input!=='object'||input.doc_version!==2)bad('doc_version');
     if(!Object.hasOwn(subjectPacks,input.subject))bad('subject','学科未开放');
@@ -60,7 +60,8 @@ export function prepareV2(input,old,sources,elements=[],registry=[],style,previe
     const doc=defaults(clone(input),blankV2({subject:input.subject,title:input.title,style}));doc.style=style;
     delete doc.computed;delete doc.applied_suggestion_ids;
     for(const s of doc.modules.path.stages){Object.assign(s,defaults(s,stageModel));s.nodes=s.nodes.map(n=>defaults(n,{id:null,date:null,name:'',note:''}));}
-    for(const l of doc.modules.courses.lines){Object.assign(l,defaults(l,lineModel));delete l.snapshot;}
+    // Quantity keys depend on billing mode; default only the missing object, never merge its keys.
+    for(const l of doc.modules.courses.lines){if(!Object.hasOwn(l,'qty'))l.qty={units:null};Object.assign(l,defaults(l,lineModel));delete l.snapshot;}
     for(const g of doc.modules.teachers.groups)g.members=g.members.map(t=>defaults(t,{id:null,teacher_id:null,name:'',title:'',introduction:'',photo_image_id:null,proposed:false}));
     for(const t of doc.modules.timeline.items)Object.assign(t,defaults(t,{id:null,date:null,name:'',type:'other',note:'',source_key:null}));
     doc.style=defaults(doc.style,blankStyle);
