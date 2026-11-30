@@ -2,17 +2,17 @@ import {can,defaults} from './permissions.js';
 const CRUD=['read','create','update','delete'];
 export const rightRows=[
  ['日常教务',[
-  ['home','首页',['read']],['schedule','课表与排课',[...CRUD,'export']],['templates','固定排课',[...CRUD,'export']],['lessons','课程',[...CRUD,'export']],
-  ['attendance','点名销课',[...CRUD,'export','submit','confirm','return']],['students','学员档案',[...CRUD,'export']],['followup','跟进任务',[...CRUD,'export']],['classes','班级',CRUD],['comments','课后点评',['read','create','update','correct']],
+  ['home','首页',['read']],['schedule','课表查看',['read']],['templates','固定排课',CRUD],['lessons','课程',CRUD],
+  ['attendance','点名销课',[...CRUD,'submit','confirm','return']],['students','学员档案',CRUD],['followup','跟进任务',CRUD],['classes','班级',CRUD],['comments','课后点评',['read','create','update','correct']],
  ]],
  ['招生与成长',[
   ['leads','招生线索',CRUD],['promo','推广中心',['read','create','update']],['plans','课程方案',['read','write','share']],['content','招生内容',['read','write']],['school_db','院校库',['read']],['growth_reports','成长报告',['read','write','publish','unpublish']],
  ]],
  ['财务',[
-  ['packages','课时包',[...CRUD,'approve','adjust','transfer','export']],['tuition','收款',[...CRUD,'approve','export']],['teacher_pay','课酬',[...CRUD,'approve','export']],['settlements','其他成本与月结',[...CRUD,'submit','approve','reject','unlock']],['reports','报表',['read']],
+  ['packages','课时包',[...CRUD,'adjust','transfer']],['tuition','收款',CRUD],['teacher_pay','课酬',CRUD],['settlements','其他成本与月结',[...CRUD,'submit','approve','reject','unlock']],['reports','报表',['read']],
  ]],
  ['机构管理',[
-  ['settings','基础设置',['read','write','propose']],['imports','数据导入',['read','create']],['exports','导出文件',['read','export']],['referrals','合作升学',['read','create','update']],['logs','操作记录',['read','read_finance']],
+  ['settings','基础设置',['read','write','propose']],['imports','数据导入',['read','create']],['exports','导出文件',['export']],['referrals','合作升学',['read','create','update']],['logs','操作记录',['read','read_finance']],
  ]],
 ];
 export const rightRoles=[{key:'academic',label:'教务'},{key:'finance',label:'财务'},{key:'consultant',label:'顾问'}];
