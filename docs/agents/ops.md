@@ -23,6 +23,10 @@
 
 ## 4. 部署失败 Issue 处理（`[Gemini] 部署失败：<短哈希>`）
 - 先打开 Issue 中的 Actions 运行链接与失败步骤：
-  - **配置/密钥/外部平台问题**（例如缺少 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`CF_PAGES_PROJECT`、`PROD_URL` 或 Cloudflare 配额/网络故障）：在 Issue 评论写清缺失变量或具体报错，提醒仓库所有者处理。
+  - **配置/密钥/外部平台问题**（例如缺少 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`CF_PAGES_PROJECT`、`D1_DATABASE_NAME`/`D1_DATABASE_ID`、D1编辑权限、`PROD_URL` 或 Cloudflare 配额/网络故障）：在 Issue 评论写清缺失变量或具体报错，提醒仓库所有者处理。
   - **代码或构建产物导致的失败（含 `smoke` 冒烟未通过）**：由值班 AI 建分支修复，提交 PR 并在验证通过后关闭该部署失败 Issue。
   - **同一提交只维护一个未关闭 Issue**，不要重复开启同标题 Issue。
+
+## D1 migrate 失败
+
+先看 `deployment/d1-auto-migration.md` 和运行的迁移备份 artifact。结构/哈希不匹配不能靠改旧迁移、补写台账或继续部署解决；将只读差异交主人/Claude 核对。首次仅接受0028，已手工0029需另行确认台账初始化。需要恢复时先停止相关写入，由主人确认日志中的 Time Travel 恢复命令。
