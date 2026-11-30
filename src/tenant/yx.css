@@ -89,9 +89,9 @@
 }
 .yx-login-en {
   margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-style: italic;
-  font-size: 22px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   color: #f4a85b;
 }
 .yx-login-pitch h1 {
