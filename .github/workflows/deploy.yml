@@ -1,15 +1,29 @@
-# 合并到 main 后自动部署到 Cloudflare Pages。缺少 secrets 时自动跳过。
+# 合并到 main 后自动部署到 Cloudflare Pages，并执行冒烟检查；部署或冒烟失败时自动开 Issue。
 # 腾讯云 CVM 迁移待域名备案完成后再接入，见 docs/automation/SETUP.md。
 name: Deploy
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      smoke_url:
+        description: "可选：仅本次冒烟检查使用的 URL（留空读取 vars.PROD_URL）"
+        required: false
+        type: string
+      skip_deploy:
+        description: "跳过构建与 Cloudflare 部署，仅演练冒烟/失败处理（不影响生产）"
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: write
 concurrency:
   group: deploy
   cancel-in-progress: false
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +34,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist }
   cloudflare:
+    if: github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true
     needs: build
     runs-on: ubuntu-latest
     env:
@@ -38,3 +53,72 @@ jobs:
       - name: Skipped
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CF_PAGES_PROJECT == ''
         run: echo "未配置 CLOUDFLARE_API_TOKEN 或 CF_PAGES_PROJECT，跳过"
+  smoke:
+    needs: [build, cloudflare]
+    if: ${{ !cancelled() && (needs.cloudflare.result == 'success' || needs.cloudflare.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ inputs.smoke_url || vars.PROD_URL }}
+    steps:
+      - name: Smoke check
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE_URL" ]; then
+            echo "未配置 PROD_URL 仓库变量且未传入 smoke_url，跳过冒烟检查。"
+            exit 0
+          fi
+          base="${BASE_URL%/}"
+          for i in 1 2 3; do
+            echo "冒烟检查第 ${i}/3 次：${base}"
+            html_file=$(mktemp)
+            api_file=$(mktemp)
+            code_home=$(curl -sSL --max-time 20 -o "$html_file" -w "%{http_code}" "${base}/") || code_home="000"
+            code_api=$(curl -sSL --max-time 20 -o "$api_file" -w "%{http_code}" "${base}/api/public/tenant-brand?slug=__none__") || code_api="000"
+            has_html=0
+            grep -qiE '<html|<title' "$html_file" && has_html=1 || true
+            brand_name=$(jq -r '.name // empty' "$api_file" 2>/dev/null || true)
+            rm -f "$html_file" "$api_file"
+            echo "home=${code_home} has_html=${has_html} api=${code_api} brand=${brand_name}"
+            if [ "$code_home" = "200" ] && [ "$has_html" = "1" ] && [ "$code_api" = "200" ] && [ "$brand_name" = "机构登录" ]; then
+              echo "冒烟检查通过。"
+              exit 0
+            fi
+            if [ "$i" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+          echo "::error::冒烟检查 3 次均未通过（${base}）"
+          exit 1
+  notify_failure:
+    needs: [build, cloudflare, smoke]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SHORT_SHA: ${{ github.sha }}
+    steps:
+      - name: Open issue on deploy or smoke failure
+        run: |
+          set -euo pipefail
+          short="${SHORT_SHA:0:7}"
+          title="[Gemini] 部署失败：${short}"
+          existing=$(gh issue list --state open --limit 50 --json title --jq ".[] | select(.title == \"${title}\") | .title")
+          if [ -n "$existing" ]; then
+            echo "已存在同名未关闭 Issue：${title}，不重复创建。"
+            exit 0
+          fi
+          failed_steps=$(gh run view "$RUN_ID" --json jobs --jq '[.jobs[] | select(.conclusion == "failure") | "\(.name): \(([.steps[] | select(.conclusion == "failure") | .name] | join(", ")))"] | join("; ")')
+          last_ok=$(gh run list --workflow deploy.yml --branch main --status success --limit 1 --json headSha,url --jq '.[0] | if . then "\(.headSha[0:7]) (\(.url))" else "暂无成功记录" end')
+          body=$(cat <<EOF
+部署或冒烟检查失败，请值班 AI 按 \`docs/agents/ops.md\` 处理：
+
+- 运行链接：${RUN_URL}
+- 失败步骤：${failed_steps:-未知}
+- 触发提交：\`${SHORT_SHA}\`
+- 最近一次成功部署：${last_ok}
+EOF
+)
+          gh issue create --title "$title" --label task --body "$body"

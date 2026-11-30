@@ -429,9 +429,10 @@ async function yxsStages(body, again) {
           ops.append(V.link("编辑", () => yxsStageForm(s, calendar, again)));
           if (s.active)
             ops.append(
-              V.link("停用", () =>
-                yxsSave(() => api("settings/stage-types", "DELETE", { id: s.id, version: s.version }), again),
-              ),
+              V.link("停用", async () => {
+                if (!(await UI.confirm({ title: "停用阶段“" + s.name + "”？", consequence: "停用后新方案不会再自动带入这个阶段；已有方案不受影响。", danger: true }))) return;
+                await yxsSave(() => api("settings/stage-types", "DELETE", { id: s.id, version: s.version }), again);
+              }),
             );
           return [YXS_SUBJECT[s.subject] || s.subject, s.name, s.default_months.min + "–" + s.default_months.max + " 个月", where, s.active ? V.chip("启用", "ok") : V.chip("已停用", "muted"), ops];
         }),
@@ -468,9 +469,10 @@ async function yxsStages(body, again) {
           const ops = el("div", null, { class: "yxs-ops" });
           ops.append(
             V.link("编辑", () => yxsCourseRuleForm(i, courseRules, items, again)),
-            V.link("删除", () =>
-              yxsSave(() => api("settings/course-rules", "PUT", { version: courseRules.version, items: cr.filter((_, j) => j !== i) }), again),
-            ),
+            V.link("删除", async () => {
+              if (!(await UI.confirm({ title: "删除“" + (stageName[r.stage_type_id] || "该阶段") + "”的选课规则？", consequence: "AI 和新方案不再按这条规则选课；已有方案不受影响。", danger: true }))) return;
+              await yxsSave(() => api("settings/course-rules", "PUT", { version: courseRules.version, items: cr.filter((_, j) => j !== i) }), again);
+            }),
           );
           return [stageName[r.stage_type_id] || r.stage_type_id, names(r.required), names(r.recommended), r.units ? r.units.min + "–" + r.units.max : "—", ops];
         }),
@@ -694,7 +696,10 @@ async function yxsReports(body, again) {
     label: "更多",
     items: [
       { label: "改名称和学科", onSelect: () => yxsReportForm(cur, again) },
-      ...(cur.active ? [{ label: "停用这个班型", danger: true, onSelect: () => yxsSave(() => api("settings/report-classes", "DELETE", { id: cur.id, version: cur.version }), again) }] : []),
+      ...(cur.active ? [{ label: "停用这个班型", danger: true, onSelect: async () => {
+        if (!(await UI.confirm({ title: "停用班型“" + cur.name + "”？", consequence: "停用后老师与教务不能再新建该班型报告；已发出的报告不受影响。", danger: true }))) return;
+        await yxsSave(() => api("settings/report-classes", "DELETE", { id: cur.id, version: cur.version }), again);
+      } }] : []),
     ],
   }).element;
   h.append(ht, el("span", null, { class: "v-spacer" }), hint, button("＋ 维度", () => {

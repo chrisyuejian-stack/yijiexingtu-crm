@@ -409,7 +409,13 @@ function yxParentMine(c) {
         view.body.replaceChildren(el("p", e.message || "机构暂未开放查看", { class: "yx-muted" }));
       }
     }),
-    button("修改密码", () => changePassword(UI.drawer({ title: "修改密码" }).body)),
+    button("修改密码", () => {
+      let dirty = false;
+      const view = UI.drawer({ title: "修改密码", isDirty: () => dirty });
+      view.body.addEventListener("input", () => (dirty = true));
+      view.body.addEventListener("change", () => (dirty = true));
+      changePassword(view.body);
+    }),
     button("退出登录", async () => {
       await api("logout", "POST", {});
       location.assign(base + "login");
@@ -497,13 +503,16 @@ function yxGuardianForm(studentId, row, again) {
   phone.maxLength = 11;
   phone.placeholder = "11 位手机号";
   field(form, "家长姓名", "name").placeholder = "例如：陈妈妈、陈先生";
-  const wrap = el("label", "与孩子的关系", { class: "field" }),
-    s = el("select", null, { name: "relation" });
-  for (const [v, t] of Object.entries(YX_RELATION)) s.append(el("option", t, { value: v }));
-  wrap.append(s);
-  form.append(wrap);
+  selectField(
+    form,
+    "与孩子的关系",
+    "relation",
+    Object.entries(YX_RELATION).map(([id, name]) => ({ id, name })),
+    "mother",
+  );
   submit(form, "保存", async (d) => {
     if (!/^1[3-9]\d{9}$/.test(d.phone)) throw Error("请输入正确的 11 位手机号");
+    if (!d.name.trim()) throw Error("请输入家长姓名");
     const result = await api("students/" + encodeURIComponent(studentId) + "/guardians", "POST", {
       phone: d.phone,
       name: d.name.trim(),
@@ -519,12 +528,13 @@ function yxGuardianForm(studentId, row, again) {
 function yxRelationForm(studentId, g, again) {
   const { panel, close } = drawer("修改称呼 · " + g.name),
     form = el("form");
-  const wrap = el("label", "与孩子的关系", { class: "field" }),
-    s = el("select", null, { name: "relation" });
-  for (const [v, t] of Object.entries(YX_RELATION)) s.append(el("option", t, { value: v }));
-  s.value = g.relation;
-  wrap.append(s);
-  form.append(wrap);
+  selectField(
+    form,
+    "与孩子的关系",
+    "relation",
+    Object.entries(YX_RELATION).map(([id, name]) => ({ id, name })),
+    g.relation || "other",
+  );
   submit(form, "保存", async (d) => {
     await api("students/" + encodeURIComponent(studentId) + "/guardians/" + encodeURIComponent(g.id), "PATCH", {
       version: g.version,

@@ -3389,7 +3389,7 @@ async function settingsPage(c) {
     c.append(button(businessLabels[resource], () => recordsPage(c, resource)));
   c.append(
     button("缺勤规则", async () => {
-      const { panel } = drawer("缺勤规则"),
+      const { panel, close } = drawer("缺勤规则"),
         current = await api("absence-policies"),
         form = el("form");
       for (const [key, label] of [
@@ -3426,6 +3426,7 @@ async function settingsPage(c) {
               teacherPaid: form.elements[key + "_teacherPaid"].checked,
             };
           await api("absence-policies", "PUT", { policies });
+          close();
           notice("规则已保存，后续出勤操作按该规则计算", "success");
         });
       panel.append(form);

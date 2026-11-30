@@ -765,18 +765,27 @@
         to = dateShift(from, 7),
         monthFrom = day.slice(0, 8) + "01",
         start = monthFrom < from ? monthFrom : from;
+      const takeSched = (f, t) => api("schedule?from=" + f + "&to=" + t).then((d) => d.items || []).catch(() => []);
+      const span = Math.round((Date.parse(to + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86400000);
       const [rows, lessons] = await Promise.all([
         api("c3/teachers").then((d) => d.items || []),
-        enabled("schedule")
-          ? api("schedule?from=" + start + "&to=" + to).then((d) => d.items || []).catch(() => [])
-          : [],
+        !enabled("schedule")
+          ? []
+          : span <= 31
+            ? takeSched(start, to)
+            : Promise.all([takeSched(monthFrom, dateShift(monthFrom, 31)), takeSched(from, to)]).then(([a, b]) => [
+                ...new Map([...a, ...b].map((x) => [x.id, x])).values(),
+              ]),
       ]);
-      data = tState.data = { rows, lessons, from, monthFrom };
+      data = tState.data = { rows, lessons, from, to, monthFrom };
       tState.shared = {};
     }
-    const { rows, lessons, from, monthFrom } = data;
+    const { rows, lessons, from, to, monthFrom } = data;
     const active = rows.filter((t) => t.status === "active");
-    const weekTotal = lessons.filter((l) => l.start_at.slice(0, 10) >= from).length;
+    const weekTotal = lessons.filter((l) => {
+      const d = l.start_at.slice(0, 10);
+      return d >= from && (!to || d < to);
+    }).length;
     vHead?.sub(
       "在职 " + active.length + " · 离职 " + (rows.length - active.length) + (enabled("schedule") ? " · 本周共 " + weekTotal + " 节" : ""),
     );
