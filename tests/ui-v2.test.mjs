@@ -608,6 +608,18 @@ test("今天页（设计稿 10）：接下来要做分三组、类型筛选、�
   assert.match(td, /if \(finance\) return oldHome\(c\);/);
 });
 
+test("R2-02 手机周课表：四位老师以内列收进一屏，更多才提示横滑，老师芯片换行", async () => {
+  const js = await readFile("src/tenant/v2.js", "utf8");
+  const css = await readFile("src/tenant/v2.css", "utf8");
+  const fn = js.slice(js.indexOf("  function phoneGrid"), js.indexOf("  // 通用卡片时间表"));
+  assert.match(fn, /teachers\.length <= 4/);
+  assert.match(fn, /grid\.classList\.add\("is-fit"\)/);
+  assert.match(fn, /左右滑动查看其余老师/);
+  assert.match(css, /\[data-page="schedule-phone"\] \.v-chips-row \{ flex: 1 1 100%; flex-wrap: wrap; overflow: visible; \}/);
+  assert.match(css, /\[data-page="schedule-phone"\] \.v-grid\.is-fit\.vg-cols3 \{ grid-template-columns: 36px repeat\(3, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\[data-page="schedule-phone"\] \.v-grid\.is-fit \{ width: 100%; min-width: 0; \}/);
+});
+
 test("选项缓存：同一份名单的不同写法算一份；写操作只作废相关名单", async () => {
   const app = await readFile("src/tenant/app.js", "utf8");
   const pick = (start, end) => app.slice(app.indexOf(start), app.indexOf(end));

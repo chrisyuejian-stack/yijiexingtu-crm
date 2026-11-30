@@ -454,7 +454,17 @@
     const teachers = [...new Map(dayRows.map((r) => [r.teacher_id, r.teacher_name || "—"])).entries()].sort((x, y) =>
       String(x[1]).localeCompare(String(y[1]), "zh-CN"),
     );
-    return timeGrid(c, dayRows, teachers, (r) => r.teacher_id);
+    const view = timeGrid(c, dayRows, teachers, (r) => r.teacher_id);
+    const grid = view.querySelector(".v-grid");
+    // 四位及以内收进一屏，日期芯片上的节数和能看见的课卡一致。更多老师才横滑，并写明还能滑到谁。
+    if (teachers.length <= 4) {
+      grid.classList.add("is-fit");
+      return view;
+    }
+    view.classList.add("is-scroll");
+    const box = n("div", null, { class: "v-grid-phone" });
+    box.append(n("p", "左右滑动查看其余老师", { class: "v-grid-hint" }), view);
+    return box;
   }
   // 通用卡片时间表：cols 是 [键, 名称]，colOf(行) 给出这行放哪一列；时间范围按这批课程自动取整点。
   function timeGrid(c, rows, cols, colOf, text) {
