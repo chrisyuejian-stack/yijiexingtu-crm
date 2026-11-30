@@ -13,6 +13,7 @@ test('#48 主管覆盖所有机构动作，禁用模块与账号自改保护仍�
   assert.equal(can(user,policy,module,action,{id:'other',teacher_id:'teacher',settings_scope:'tools'}),true,module+'/'+action);
  assert.equal(can(user,policy,'accounts','update',{id:user.id}),false);
  assert.equal(can(user,{...policy,modules:{...policy.modules,tuition:false}},'tuition','read'),false);
+ assert.equal(can(user,{...policy,modules:{...policy.modules,packages:false}},'students','read_balance'),false);
  assert.equal(can(user,policy,'unknown','read'),false);
 });
 test('#48 单主管收款核对、销课、成本、月结自批并审计，锁月保护保留',async()=>{
