@@ -163,10 +163,19 @@
     c.append(
       P().kpis([
         P().kpi("本月已收", F.money(m.total_amount), "按收款日期 · " + m.payment_count + " 笔", "money"),
-        P().kpi("待收", F.money(m.due_amount), m.unresolved ? "另有 " + m.unresolved + " 笔待核对" : "应收减已收", m.due_amount ? "warn" : ""),
-        P().kpi("本月笔数", String(m.payment_count), ""),
+        P().kpi("本月笔数", String(m.payment_count), "按收款日期"),
       ]),
     );
+    const dueRow = P().kpis([
+      P().kpi(
+        "待收",
+        F.money(m.due_amount),
+        "全部未结清课时包，与月份无关" + (m.unresolved ? " · 另有 " + m.unresolved + " 笔待核对" : ""),
+        m.due_amount ? "warn" : "",
+      ),
+    ]);
+    dueRow.classList.add("is-standing");
+    c.append(dueRow);
     const methods = [...new Set(month.map((r) => r.method).filter(Boolean))];
     toolbar(
       c,
@@ -727,12 +736,13 @@
     const rows = [...(data[fState.repTab] || [])].sort((a, b) => (b.teacher_pay_amount ?? b.units) - (a.teacher_pay_amount ?? a.units));
     const pay = rows.some((r) => "teacher_pay_amount" in r);
     box.append(
+      n("p", "授课课时用于计算课酬；确认收入按学员消耗课时 × 课时包单价计算，二者口径不同，不能直接相加对比。", { class: "v-muted v-fin-note" }),
       nav,
       vtable(
         [
           { label: fState.repTab === "courses" ? "课程" : "姓名", value: (r) => r.name },
           { label: "已发生课次", num: true, value: (r) => String(r.lesson_count) },
-          { label: "课时", num: true, value: (r) => String(r.units) },
+          { label: fState.repTab === "students" ? "消耗课时" : "授课课时", num: true, value: (r) => String(r.units) },
           ...(pay ? [{ label: "课酬分摊", num: true, value: (r) => cell(r.teacher_pay_amount) }] : []),
         ],
         rows,

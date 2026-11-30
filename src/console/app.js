@@ -906,7 +906,7 @@ async function announcementsPage(c, offset = 0) {
     el("h1", "平台公告"),
     el(
       "p",
-      "机构侧显示为“系统消息”，仅指定机构和角色可见。推广课程与物料在后续推广中心阶段实现。",
+      "机构侧显示为“系统消息”，仅指定机构和角色可见。",
       { class: "muted" },
     ),
   );
@@ -1111,6 +1111,7 @@ async function platformReferrals(c, offset = 0) {
       );
     c.append(p);
   }
+  if (!items.length) c.append(el("p", "还没有机构提交推荐。", { class: "muted" }));
   if (offset)
     c.append(button("上一页", () => platformReferrals(c, offset - 200)));
   if (items.length === 200)
@@ -1118,10 +1119,22 @@ async function platformReferrals(c, offset = 0) {
 }
 async function dataTools(c, tenantId = null) {
   c.replaceChildren(el("h1", "机构数据工具"));
-  const tenants = await consoleTenants(),
-    form = el("form", null, { class: "panel" }),
-    select = choice(form, "目标机构", "tenant", tenants, tenantId);
-  submit(form, "打开数据工具", () => dataTools(c, select.value));
+  const tenants = await consoleTenants();
+  if (!tenantId && tenants.length === 1) tenantId = tenants[0].id;
+  const form = el("form", null, { class: "panel" }),
+    select = choice(form, "目标机构", "tenant", tenants, tenantId),
+    hint = el("p", "", { class: "muted", role: "status", hidden: "" });
+  select.required = false;
+  form.append(hint);
+  submit(form, "打开数据工具", () => {
+    if (!select.value) {
+      hint.hidden = false;
+      hint.textContent = "请先选择机构";
+      notice("请先选择机构");
+      return;
+    }
+    return dataTools(c, select.value);
+  });
   c.append(form);
   if (!tenantId) return;
   const tenant = tenants.find((t) => t.id === tenantId);

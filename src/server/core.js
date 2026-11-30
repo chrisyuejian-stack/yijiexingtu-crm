@@ -160,11 +160,18 @@ export function secureResponse(res, login = false, cacheControl = "no-store") {
     out.headers.set(k, v);
   return out;
 }
-export const neutral404 = () =>
-  new Response(
-    '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>页面不存在</title><p>页面不存在，或该机构暂不可用</p></html>',
+export function neutral404(loginPath = "/login") {
+  const href =
+    loginPath === "/" || /^\/(?:[A-Za-z0-9_-]+\/)?login$/.test(loginPath || "")
+      ? loginPath
+      : "/login";
+  return new Response(
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>页面不存在 · 艺界星途</title><link rel="stylesheet" href="/assets/tenant.css"></head><body class="ui-root"><main class="yx-paused"><section class="yx-paused-card" role="alert"><p><strong>艺界星途</strong></p><h1>页面不存在</h1><p class="yx-paused-msg">页面不存在，或该机构暂不可用</p><p class="yx-paused-sub">请核对地址。如果这是机构发给你的链接，请联系机构老师。</p><p class="yx-paused-ops"><a class="yx-btn yx-btn--primary" href="' +
+      href +
+      '">回到登录</a></p></section></main></body></html>',
     { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
+}
 export const clientInfo = (req) => ({
   ip: req.headers.get("cf-connecting-ip") || "unknown",
   ua: (req.headers.get("user-agent") || "").slice(0, 300),

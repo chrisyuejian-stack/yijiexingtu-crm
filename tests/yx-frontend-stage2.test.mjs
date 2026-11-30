@@ -27,6 +27,13 @@ test('YXF 根地址：/ 转到 /login；/login 与 /app 给前端外壳（基础
     }
     for (const path of ['/app/unknown-page', '/login/extra', '/console', '/console.html'])
       assert.equal((await get(f, 'https://school.test' + path)).status, 404, path);
+    const missing = await get(f, 'https://school.test/no-such-page');
+    assert.equal(missing.status, 404);
+    const missingHtml = await missing.text();
+    assert.match(missingHtml, /页面不存在，或该机构暂不可用/);
+    assert.match(missingHtml, /艺界星途/);
+    assert.match(missingHtml, /href="\/login"/);
+    assert.match(missingHtml, /回到登录/);
   } finally {
     f.restore();
   }
@@ -50,6 +57,12 @@ test('YXF 根会话的 me 带机构代号，供前端取品牌；机构路径的
     assert.equal(brand.name, s.t.name);
     const path = await (await get(f, 'https://school.test/' + s.t.slug + '/api/me', 'channel_session=' + s.token)).json();
     assert.equal(path.tenant_slug, s.t.slug);
+    const schoolMissing = await get(f, 'https://school.test/' + s.t.slug + '/no-such-page');
+    const unknownMissing = await get(f, 'https://school.test/unknown-school/login');
+    const schoolHtml = await schoolMissing.text();
+    assert.equal(schoolMissing.status, 404);
+    assert.equal(schoolHtml, await unknownMissing.text());
+    assert.match(schoolHtml, /href="\/login"/);
   } finally {
     f.restore();
   }

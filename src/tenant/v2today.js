@@ -516,7 +516,20 @@
           m.append(
             n("span", "本月已收", { class: "v-muted" }),
             n("strong", F.money(ctx.data.tuition_amount)),
-            n("small", ctx.due ? "待收 " + F.money(ctx.due.amount) : ""),
+            n("small", "按收款日期"),
+          );
+          m.addEventListener("click", () => go("finance-income"));
+          return m;
+        })(),
+      );
+    if (ctx.due)
+      metrics.append(
+        (() => {
+          const m = n("button", null, { type: "button", class: "v-td-metric" });
+          m.append(
+            n("span", "待收", { class: "v-muted" }),
+            n("strong", F.money(ctx.due.amount)),
+            n("small", "全部未结清课时包，与月份无关" + (ctx.due.unresolved ? " · 另有 " + ctx.due.unresolved + " 笔待核对" : "")),
           );
           m.addEventListener("click", () => go("finance-income"));
           return m;

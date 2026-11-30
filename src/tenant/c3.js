@@ -1066,6 +1066,13 @@
       trend.append(group);
     }
     c.append(legend, trend);
+    c.append(
+      n(
+        "p",
+        "授课课时用于计算课酬；确认收入按学员消耗课时 × 课时包单价计算，二者口径不同，不能直接相加对比。",
+        { class: "muted" },
+      ),
+    );
     for (const [k, label] of [
       ["teachers", "教师"],
       ["courses", "课程"],
@@ -1077,7 +1084,7 @@
         [
           { key: "name", label: "姓名 / 课程" },
           { key: "lesson_count", label: "已发生课次", numeric: true },
-          { key: "units", label: "课时", numeric: true },
+          { key: "units", label: k === "students" ? "消耗课时" : "授课课时", numeric: true },
           ...(data[k].some((r) => "teacher_pay_amount" in r)
             ? [amount("teacher_pay_amount", "课酬分摊")]
             : []),
