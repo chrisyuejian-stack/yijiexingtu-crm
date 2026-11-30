@@ -24,6 +24,7 @@ GitHub 是唯一协作面：任务 = Issue，交付 = PR，状态 = 标签。聊
 目前所有 AI 共用同一个 GitHub 身份，此条先作为约定遵守。
 
 ## 唤醒方式
-- Gemini：没有 GitHub 触发入口，由主人说“做 issue #N”，或它自己读 `GEMINI.md`。
-- Grok、GPT：若有 Cursor 云端代理或 Codex，可在 Issue/PR 评论里 `@cursor`、`@codex` 加任务；否则由主人说一句话。
-- Claude：订阅 PR 事件，被叫醒后自己处理。
+- Gemini / Grok 值班：日常 CI 首次失败由 `ci-retry.yml` 自动重跑一次；重跑仍失败或触发 `[Gemini] 部署失败：<短哈希>` Issue 后，由主人叫醒对应 AI 按 `docs/agents/ops.md` 处理（Gemini 负责构建与前端类失败，Grok 负责安全与行为类复核；不确定打 `needs-claude`）。
+- Gemini：没有 GitHub 触发入口，由主人说“做 issue #N”，或按 `GEMINI.md` / `docs/agents/ops.md` 执行。
+- Grok、GPT：若有 Cursor 云端代理或 Codex，可在 Issue/PR 评论里 `@cursor`、`@codex` 加任务；否则由主人叫醒。
+- Claude：订阅 PR 事件，仅处理打有 `needs-claude` 标签的裁决与高风险审核。
