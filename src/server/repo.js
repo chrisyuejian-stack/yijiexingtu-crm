@@ -4698,7 +4698,10 @@ export function repo(env, tenantId) {
         COALESCE((SELECT ROUND(SUM(x.delta),2) FROM args a JOIN classes cl ON cl.tenant_id=a.tenant_id AND cl.id=a.class_id JOIN course_types c ON c.tenant_id=cl.tenant_id AND c.id=cl.course_type_id JOIN packages k ON k.tenant_id=cl.tenant_id AND k.student_id=m.student_id
         JOIN package_transactions x ON x.tenant_id=k.tenant_id AND x.package_id=k.id AND x.deleted_at IS NULL
         WHERE k.deleted_at IS NULL AND k.status='active' AND (k.valid_from IS NULL OR k.valid_from<=a.today) AND (k.valid_to IS NULL OR k.valid_to>=a.today)
-        AND ((k.scope_kind='type' AND k.course_type_id=c.id) OR (k.scope_kind='category' AND k.category_id=c.category_id))),0) balance`
+        AND ((k.scope_kind='type' AND k.course_type_id=c.id) OR (k.scope_kind='category' AND k.category_id=c.category_id))),0) balance,
+        CASE WHEN EXISTS(SELECT 1 FROM args a JOIN classes cl ON cl.tenant_id=a.tenant_id AND cl.id=a.class_id JOIN course_types c ON c.tenant_id=cl.tenant_id AND c.id=cl.course_type_id JOIN packages k ON k.tenant_id=cl.tenant_id AND k.student_id=m.student_id
+        WHERE k.deleted_at IS NULL AND k.status='active' AND (k.valid_from IS NULL OR k.valid_from<=a.today) AND (k.valid_to IS NULL OR k.valid_to>=a.today)
+        AND ((k.scope_kind='type' AND k.course_type_id=c.id) OR (k.scope_kind='category' AND k.category_id=c.category_id))) THEN 1 ELSE 0 END has_package`
             : "") +
           " FROM members m ORDER BY m.name,m.student_id",
         tenantId,
