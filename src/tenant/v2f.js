@@ -437,7 +437,9 @@
       await payroll(c);
     };
     if (rec.status === "pending") {
-      say.append(mm + "结算已由财务提交，等待主管批准。批准锁定后，" + mm + "的课程、出勤、课时流水不可再改，教师端课酬显示“已确认”。");
+      say.append(mm + "结算已提交，等待主管批准。批准锁定后，" + mm + "的课程、出勤、课时流水不可再改，教师端课酬显示“已确认”。");
+      if (enabled("settlements", "approve") && rec.submitted_by === me.user.id)
+        say.append(n("p", "本次由你提交并批准，操作记录会标明同一人提交并批准；两人分开审批可增加复核。", { class: "v-muted v-small" }));
       if (me.user.roles.includes("supervisor")) acts.append(button("退回", () => settlementForm(c)));
       if (enabled("settlements", "approve"))
         acts.append(button("批准并锁定", () => run("approve", "批准并锁定 " + mm + "？", "锁定后本月课程、出勤和课时流水不可修改；付款记录仍可登记。"), "primary"));
@@ -445,7 +447,7 @@
       say.append(mm + "已锁定：课程、出勤和课时流水不可再改，付款记录可以继续登记。");
       if (me.user.roles.includes("supervisor")) acts.append(button("解锁", () => settlementForm(c)));
     } else {
-      say.append(mm + "还没提交结算。核对课酬和付款后由财务提交，主管批准后锁定。");
+      say.append(mm + "还没提交结算。核对课酬和付款后由财务或主管提交，主管批准后锁定。");
       if (enabled("settlements", "submit"))
         acts.append(button("提交审批", () => run("submit", "提交 " + mm + "结算？", "提交后由主管批准锁定；在此之前本月数据变化需要重新提交。"), "primary"));
     }
