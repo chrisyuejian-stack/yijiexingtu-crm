@@ -434,7 +434,7 @@ async function yxsStages(body, again) {
                 await yxsSave(() => api("settings/stage-types", "DELETE", { id: s.id, version: s.version }), again);
               }),
             );
-          return [YXS_SUBJECT[s.subject] || s.subject, s.name, s.default_months.min + "–" + s.default_months.max + " 个月", where, s.active ? V.chip("启用", "ok") : V.chip("已停用", "muted"), ops];
+          return [YXS_SUBJECT[s.subject] || s.subject, s.name, (s.default_months.min === s.default_months.max ? s.default_months.min : s.default_months.min + "–" + s.default_months.max) + " 个月", where, s.active ? V.chip("启用", "ok") : V.chip("已停用", "muted"), ops];
         }),
       ),
     );

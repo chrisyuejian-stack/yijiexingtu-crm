@@ -2568,7 +2568,7 @@ function yxoSubjectDetail(box, pack, again) {
   stages.append(el("h2", "阶段 · " + content.stages.length));
   for (const s of content.stages) {
     const r = h("div", "yxo-line");
-    r.append(inp(s.name, (v2) => (s.name = v2), { "aria-label": "阶段名称", maxlength: "20" }), h("small", "muted", (s.default_months ? s.default_months.min + "–" + s.default_months.max + " 个月" : "") + (s.anchor_node ? " · 对齐 " + s.anchor_node : "")));
+    r.append(inp(s.name, (v2) => (s.name = v2), { "aria-label": "阶段名称", maxlength: "20" }), h("small", "muted", (s.default_months ? (s.default_months.min === s.default_months.max ? s.default_months.min : s.default_months.min + "–" + s.default_months.max) + " 个月" : "") + (s.anchor_node ? " · 对齐 " + s.anchor_node : "")));
     stages.append(r);
   }
   const cal = h("section", "cx-panel yxo-card");
