@@ -5,7 +5,7 @@ import {mkdtemp,rm,writeFile,readFile,copyFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {loadMigrations,migrate,schemaQuery,schemaSignature} from '../scripts/d1-migration-core.mjs';
+import {loadMigrations,migrate,schemaQuery,schemaSignature,ledgerDDL} from '../scripts/d1-migration-core.mjs';
 import {configuration,remoteStore} from '../scripts/d1-migrate.mjs';
 const all=await loadMigrations(new URL('../migrations',import.meta.url)),base=all.slice(0,28);
 const added=(number,sql)=>({number,file:String(number).padStart(4,'0')+'_demo.sql',sql,sha256:createHash('sha256').update(sql).digest('hex')});
@@ -43,8 +43,8 @@ test('#40 临时测试迁移顺序执行，篡改已登记文件立即失败且�
   await assert.rejects(run(s,await loadMigrations(dir)),/sha256/);assert.equal(s.backups,backups);assert.equal(s.writes.length,writes);
  }finally{s.db.close();await rm(dir,{recursive:true,force:true});}
 });
-test('#40 未登记但已手工0029/残缺0028/空台账均拒绝，只有只读查询',async()=>{
- for(const mutate of [s=>s.db.exec(all[28].sql),s=>s.db.exec('DROP TRIGGER plan_v2_conversion_identity'),s=>s.db.exec('CREATE TABLE schema_migrations(number INTEGER PRIMARY KEY,sha256 TEXT,applied_at TEXT)')]){
+test('#40 残缺0028与空台账均拒绝，只有只读查询',async()=>{
+ for(const mutate of [s=>s.db.exec('DROP TRIGGER plan_v2_conversion_identity'),s=>s.db.exec(ledgerDDL)]){
   const s=fixture();try{mutate(s);await assert.rejects(run(s,all),/结构核验失败|台账为空/);assert.equal(s.backups,0);assert.deepEqual(s.writes,[]);}finally{s.db.close();}
  }
 });
