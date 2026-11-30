@@ -40,3 +40,22 @@ test('V05VAL 提到预算的课程频率不被猜成金额，明确数字金额�
  for(const value of ['预算按每周2次课程安排','预算看孩子每周上2次能否接受','预算先不定，每周3次','预算一年能上40课时'])assert.equal(budgetCandidate(value),null,value);
  assert.equal(budgetCandidate('预算约3万元').budget.amount,30000);assert.equal(budgetCandidate('总预算不超过2万元').budget_cap,20000);
 });
+
+for(const [mode,key] of [['per_unit','units'],['per_term','terms'],['per_semester','semesters'],['per_month','months'],['package','packages']]){
+ test(`V05VAL #57 ${mode} 数量原样保存并可再次编辑，错误键数仍拒绝`,()=>school(async s=>{
+  const d=manualDoc(s),line=d.modules.courses.lines[0];
+  Object.assign(line,{billing_mode:mode,qty:{[key]:2},units_per_package:mode==='package'?8:null});
+  const p=await createV2(s,d);assert.deepEqual(p.modules.courses.lines[0].qty,{[key]:2});assert.equal(p.computed.total.amount,400);
+  const edit=writeDoc(p);edit.modules.courses.lines[0].qty[key]=3;
+  const saved=ok(await call(s,'plans/'+p.id,'PUT',{version:p.version,doc:edit}));assert.deepEqual(saved.modules.courses.lines[0].qty,{[key]:3});assert.equal(saved.computed.total.amount,600);
+  for(const qty of [{},{[key]:1,[key==='units'?'terms':'units']:null}]){
+   const invalid=writeDoc(saved);invalid.modules.courses.lines[0].qty=qty;
+   ok(await call(s,'plans/'+p.id,'PUT',{version:saved.version,doc:invalid}),422);
+  }
+  assert.equal(ok(await call(s,'plans/'+p.id)).version,saved.version);
+ }));
+}
+test('V05VAL #57 per_unit 缺失数量仍默认空值',()=>school(async s=>{
+ const d=manualDoc(s);delete d.modules.courses.lines[0].qty;
+ const p=await createV2(s,d);assert.deepEqual(p.modules.courses.lines[0].qty,{units:null});assert.equal(p.computed.total.amount,null);
+}));
