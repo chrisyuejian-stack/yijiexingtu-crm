@@ -8,6 +8,11 @@ const YXG_MSG = [["learned", "今天学了"], ["good", "做得好"], ["attention
 function yxIsTeacher() {
   return me.user.roles.includes("teacher") && !!me.user.teacher_id;
 }
+// 页眉日期与同页「今天 N 节课」一样用中文。
+function yxgHeroDate(now = new Date()) {
+  const fmt = (opt) => new Intl.DateTimeFormat("zh-CN", { ...opt, timeZone: "Asia/Shanghai" }).format(now);
+  return fmt({ weekday: "long" }) + " · " + fmt({ month: "long", day: "numeric" });
+}
 function yxgDate(v) {
   return String(v || "").slice(0, 16).replace("T", " ");
 }
@@ -51,7 +56,7 @@ async function yxFeedbackPage(c) {
   const now = new Date();
   const hero = el("div", null, { class: "yxg-hero" });
   hero.append(
-    el("p", now.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Shanghai" }) + " · " + now.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Shanghai" }), { class: "yx-eyebrow" }),
+    el("p", yxgHeroDate(now), { class: "yx-eyebrow" }),
     el("h1", "今天 " + items.length + " 节课"),
     el("p", "下课后 48 小时内提交出勤和反馈", { class: "yxg-hero-sub" }),
   );
