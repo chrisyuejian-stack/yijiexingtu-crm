@@ -199,7 +199,7 @@
           const tr = n("tr");
           tr.append(n("th", label, { scope: "row" }));
           for (const {key:role} of roles) {
-            const td = n("td");
+            const td = n("td", null, { "data-role": roleLabel(role) });
             const cells = n("div", null, { class: "v-rg-cells" });
             for (const entry of actions) {
               const {action} = entry;
@@ -357,7 +357,7 @@
       if (b.consultant_qr) card.append(n("img", null, { src: b.consultant_qr, alt: "顾问二维码", class: "v-brand-qr" }));
       body.append(
         card,
-        n("p", "这些信息会出现在登录页、课表图和续费提醒图片上。机构品牌信息由管理员统一维护，如需修改请联系管理员。主色和咨询二维码可以在下面自己改。", { class: "v-muted v-fin-note" }),
+        n("p", "这些信息会出现在登录页、课表图和续费提醒图片上。机构名称、Logo 与登录背景由管理员统一维护，如需修改请联系管理员；主色和咨询二维码可以在下面自己改。", { class: "v-muted v-fin-note" }),
       );
       if (typeof yxsBrandEditor === "function") await yxsBrandEditor(body, () => institution(c, "brand"));
       return;

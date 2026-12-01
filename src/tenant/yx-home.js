@@ -264,7 +264,8 @@ function yxhPlanRow(p, again, names) {
   const line = el("button", null, { type: "button", class: "yxp-item" }),
     who = el("span", null, { class: "yxp-item-main" });
   const who2 = p.party_name || names?.get(p.student_id);
-  const strong = el("strong", (who2 ? who2 + " · " : "") + p.title);
+  const titleText = who2 && !String(p.title || "").startsWith(who2) ? who2 + " · " + p.title : p.title;
+  const strong = el("strong", titleText);
   if (p.party === "prospect" || p.party === "lead") strong.append(el("span", p.party === "lead" ? "线索" : "意向", { class: "yxh-party" }));
   who.append(strong, el("small", yxpMoney(p.total?.amount) + " · 更新于 " + String(p.updated_at || "").slice(0, 10), { class: "v-muted" }));
   line.append(who, V.chip(st[0], st[1]));

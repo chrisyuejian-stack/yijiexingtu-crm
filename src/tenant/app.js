@@ -1838,6 +1838,14 @@ async function devices(user) {
             }),
         ),
         button("强制下线", async () => {
+          if (
+            !(await UI.confirm({
+              title: "确认强制下线该设备？",
+              consequence: (item.ua ? item.ua + " · " : "") + item.ip + " 将立即退出登录，需要重新验证。",
+              danger: true,
+            }))
+          )
+            return;
           try {
             await api(
               (user ? "accounts/" + user + "/sessions/" : "sessions/") +
@@ -7087,7 +7095,14 @@ async function importWizard(c) {
             area.replaceChildren(
               card(
                 "4 · 导入完成",
-                "新增 " + imported + " 行，跳过 " + skipped + " 行。",
+                "新增 " +
+                  imported +
+                  " 行，跳过 " +
+                  skipped +
+                  " 行。" +
+                  (previewKind === "packages"
+                    ? "未填单价的课时包会进入“财务 › 收款 › 待核对”，补填价格后才计入待收金额。"
+                    : ""),
               ),
             );
           } finally {

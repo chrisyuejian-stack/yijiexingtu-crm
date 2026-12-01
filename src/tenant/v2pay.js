@@ -45,13 +45,14 @@
     addBtn.classList.add("v-pay-add");
     box.append(list, newBox);
     if (enabled("packages", "create")) box.append(addBtn);
-    function load(packs) {
+    function load(packs, { selected = true } = {}) {
       list.replaceChildren();
       for (const r of rows.splice(0)) r.el?.remove?.();
       newBox.replaceChildren();
       const items = (packs || []).filter((p) => p.status !== "deleted");
       items.sort((a, b) => (owed(b) || 0) - (owed(a) || 0));
-      if (!items.length) list.append(n("p", "这位学员还没有课时包，可以当场新建，或者不分配、整笔进预收余额。", { class: "v-muted" }));
+      if (!selected) list.append(n("p", "请先选择学员，再分配到已有课时包。", { class: "v-muted" }));
+      else if (!items.length) list.append(n("p", "这位学员还没有课时包，可以当场新建，或者不分配、整笔进预收余额。", { class: "v-muted" }));
       for (const p of items) {
         const due = owed(p),
           input = numInput("", { "aria-label": (p.course_name || "课时包") + " 本次分配金额", placeholder: "0.00" }),
@@ -308,7 +309,7 @@
     async function loadStudent() {
       const sid = student.value;
       if (!sid) {
-        alloc.load([]);
+        alloc.load([], { selected: false });
         return;
       }
       const [packs, stages, bal] = await Promise.all([

@@ -1012,7 +1012,7 @@
       for (const l of week.sort((a, b) => a.start_at.localeCompare(b.start_at))) {
         const r = n("button", null, { type: "button", class: "v-week-line" });
         const who = n("span", null, { class: "v-week-who" });
-        who.append(n("strong", V().person(l)), n("span", " · " + (l.location_name || "未指定教室"), { class: "v-muted" }));
+        who.append(n("strong", V().person(l)), n("span", " · " + (l.mode === "online" ? "线上课" : l.location_name || "线上课"), { class: "v-muted" }));
         const st =
           l.status === "completed"
             ? chip("已上", "ok")
@@ -1038,9 +1038,11 @@
       const current = rates.filter((r) => r.effective_from <= today && (!r.effective_to || r.effective_to >= today));
       for (const r of current) {
         const lineR = n("div", null, { class: "v-rate" });
+        const basisLabel = { unit: "按课时", lesson: "按课次", person: "按人次", legacy: "旧版按课时" }[r.rate_basis] || "按课时";
+        const unitLabel = me.labels.rate_units?.[r.rate_basis] || "课时";
         lineR.append(
-          n("span", (r.course_name || "全部课程") + (r.format === "group" && !/班/.test(r.course_name || "") ? " · 小班" : "") + " · 按节"),
-          n("strong", F.money(r.rate) + " / 节"),
+          n("span", (r.course_name || "全部课程") + (r.format === "group" && !/班/.test(r.course_name || "") ? " · 小班" : "") + " · " + basisLabel),
+          n("strong", F.money(r.rate) + " / " + unitLabel),
         );
         box.append(lineR);
       }

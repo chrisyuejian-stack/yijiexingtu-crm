@@ -496,13 +496,13 @@
             label: "应发",
             num: true,
             value: (r) => {
-              const s = n("span", cell(r.total_amount));
+              const s = n("span", money(r.total_amount));
               if (r.adjustment_amount) s.append(n("small", "调整 " + (r.adjustment_amount > 0 ? "+" : "") + F.money(r.adjustment_amount), { class: "v-fin-sub" }));
               return s;
             },
           },
-          { key: "paid", label: "已付", num: true, value: (r) => cell(r.paid_amount) },
-          { key: "unpaid", label: "未付", num: true, value: (r) => n("strong", cell(r.unpaid_amount)) },
+          { key: "paid", label: "已付", num: true, value: (r) => money(r.paid_amount) },
+          { key: "unpaid", label: "未付", num: true, value: (r) => n("strong", money(r.unpaid_amount)) },
           {
             key: "st",
             label: "状态",
@@ -679,7 +679,7 @@
     if ("tuition_amount" in data)
       kpis.push(
         P().kpi(
-          basis === "earned" ? "确认收入" : "实收学费",
+          basis === "earned" ? "确认收入" : "实收现金",
           earnedMissing ? "—" : money(income),
           basis === "earned"
             ? earnedMissing

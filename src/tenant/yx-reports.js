@@ -310,7 +310,7 @@ function yxrRender(shell, st, ctx, close, rerender) {
   if (doc.reason) mid.append(el("p", "退回原因：" + doc.reason, { class: "yxai-warn" }));
   const w = yxAiWarnings(doc.warnings);
   if (w) mid.append(w);
-  st.refreshCrm = () => act("refresh-crm", {}, "已重新读取 CRM 数字（你手改过的保留）");
+  st.refreshCrm = () => act("refresh-crm", {}, "已重新读取课表与销课数字（你手改过的保留）");
   yxrForm(mid, st, ro, mark, rerender);
   // 右：家长看到的报告
   const right = el("div", null, { class: "yxr-right", role: "complementary", "aria-label": "家长看到的报告" });
@@ -415,7 +415,7 @@ function yxrForm(left, st, ro, mark, rerender) {
   // 本期概况：数字来自课表和销课记录，可以手动改
   const keys = Object.keys(doc.stats || {});
   if (keys.length) {
-    const s = card("本期概况", "从课表和销课记录读取，可以手动改", ro ? null : [button("刷新 CRM 数字", () => st.refreshCrm?.())]);
+    const s = card("本期概况", "从课表和销课记录读取，可以手动改", ro ? null : [button("同步课表数字", () => st.refreshCrm?.())]);
     const g = el("div", null, { class: "yxe-stats" });
     for (const k of keys) {
       const v = doc.stats[k],
@@ -427,7 +427,7 @@ function yxrForm(left, st, ro, mark, rerender) {
       const tag = el("span", "", { class: "yxe-src" });
       const upd = () => {
         const manual = v.crm_value != null && v.value !== v.crm_value;
-        tag.textContent = YXR_FIXED.has(k) ? "自动计算" : manual ? "已手动改 · 原 " + v.crm_value : v.source === "crm" || v.crm_value != null ? "CRM" : "手填";
+        tag.textContent = YXR_FIXED.has(k) ? "自动计算" : manual ? "已手动改 · 原 " + v.crm_value : v.source === "crm" || v.crm_value != null ? "来自课表" : "手填";
         tag.classList.toggle("is-manual", manual);
         box.classList.toggle("is-manual", manual);
       };
@@ -672,7 +672,7 @@ function yxReportDocument(rd, manifest, mediaUrl) {
   const from = String(rd.period?.from || ""),
     to = String(rd.period?.to || "");
   const m = Number(from.slice(5, 7));
-  const term = !m ? "Growth Report" : (m >= 8 || m <= 1 ? "Autumn Term" : m <= 6 ? "Spring Term" : "Summer Term") + " · " + from.slice(0, 4);
+  const term = !m ? "阶段成长报告" : from.slice(0, 4) + " · " + (m >= 8 || m <= 1 ? "秋季学期" : m <= 6 ? "春季学期" : "暑期阶段");
   // 头部：有头图就用照片头图，否则用主色带
   const head = el("div", null, { class: "yxrd-head" });
   const img = rd.style?.header_image_id && mediaUrl ? el("img", null, { src: mediaUrl(rd.style.header_image_id), alt: "", class: "yxrd-photo" }) : null;
@@ -707,7 +707,7 @@ function yxReportDocument(rd, manifest, mediaUrl) {
   const scores = new Map((rd.scores || []).map((x) => [x.key, x]));
   const scored = (rd.dimensions_snapshot || []).filter((d) => scores.get(d.key)?.value);
   if (scored.length) {
-    const s = sec("Teacher's Rating", "老师打分");
+    const s = sec("教学评分", "老师打分");
     const cmp = rd.options?.compare_previous !== false;
     if (scored.length >= 3) {
       s.append(yxrRadar(scored, scores, cmp));
@@ -737,7 +737,7 @@ function yxReportDocument(rd, manifest, mediaUrl) {
   }
   // 模拟考：表格
   if (rd.mock_exams?.length) {
-    const s = sec("Mock Exams", "模拟考成绩");
+    const s = sec("模拟测验", "模拟考成绩");
     const subs = [...new Set(rd.mock_exams.flatMap((x) => x.items.map((i) => i.subject)))];
     const t = el("table", null, { class: "yxrd-table" });
     const hr = el("tr");
@@ -774,9 +774,9 @@ function yxReportDocument(rd, manifest, mediaUrl) {
     b.append(ul);
     s.append(b);
   };
-  textSec("progress", "Progress", "这学期的进步");
+  textSec("progress", "阶段进步", "这学期的进步");
   if (tx.focus) {
-    const s = sec("Next Focus", "还需要加强");
+    const s = sec("后续重点", "还需要加强");
     const parts = String(tx.focus).split(/\n+/).filter(Boolean);
     if (parts.length > 1) {
       const ul = el("ul", null, { class: "yxrd-list" });
@@ -785,18 +785,18 @@ function yxReportDocument(rd, manifest, mediaUrl) {
     } else s.append(el("p", tx.focus, { class: "yxrd-text" }));
   }
   if (rd.artwork_image_ids?.length && mediaUrl) {
-    const s = sec("Works", "本阶段作品与课堂照片");
+    const s = sec("课堂留影", "本阶段作品与课堂照片");
     const g = el("div", null, { class: "yxrd-imgs" });
     for (const id of rd.artwork_image_ids) g.append(el("img", null, { src: mediaUrl(id), alt: "作品", loading: "lazy" }));
     s.append(g);
   }
   if (tx.next_goals?.length || tx.home_practice?.length) {
-    const s = sec("Next Term", "下阶段目标与在家练习");
+    const s = sec("下期规划", "下阶段目标与在家练习");
     listSec(s, "next_goals", "下阶段目标");
     listSec(s, "home_practice", "在家怎么练");
   }
   if (tx.teacher_note) {
-    const s = sec("From the Teacher", "老师寄语");
+    const s = sec("教师寄语", "老师寄语");
     const q = el("blockquote", null, { class: "yxrd-quote" });
     q.append(el("p", tx.teacher_note));
     if (rd.teacher?.name) q.append(el("cite", "—— " + rd.teacher.name));

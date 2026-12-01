@@ -496,8 +496,8 @@ export async function seedDemoAcademy(f, origin = "http://localhost:4190") {
 
   // v2 课程方案 + 公开分享链接 + 机构模板 + 招生内容文稿
   const ws = await s.r.planWorkspace();
-  const dV2 = blankV2({ student_id: sids[1], subject: "music_interest", title: "林思远 2026 声乐与乐理双提升方案", style: { pack_id: "stp_folio" }, date: today });
-  dV2.modules.basic.student_name = "林思远";
+  const dV2 = blankV2({ student_id: sids[1], subject: "music_interest", title: "陈小星 2026 声乐与乐理双提升方案", style: { pack_id: "stp_folio" }, date: today });
+  dV2.modules.basic.student_name = "陈小星";
   dV2.modules.basic.grade = "四年级";
   dV2.modules.assessment.text = "气息支撑稳定，高音区可逐步扩展音域，建议一对一声乐为主并搭配视唱乐理小班。";
   dV2.modules.path.stages = [
