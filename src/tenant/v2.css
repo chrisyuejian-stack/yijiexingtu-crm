@@ -3715,6 +3715,10 @@ form.v-std-form {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.v-rg-swipe-hint { display: none; margin: 0 0 8px; font-size: 12px; }
+@media (max-width: 760px) {
+  .v-rg-swipe-hint { display: block; }
+}
 .v-rg-table tbody tr:not(.v-rg-group) th {
   background: var(--ui-panel);
 }

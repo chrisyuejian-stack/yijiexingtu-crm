@@ -376,6 +376,7 @@
       ],
       rows,
       {
+        empty: "还没有合作升学推荐。经家长明确同意后，点上方“推荐学员”提交。",
         more: (r) =>
           r.status === "submitted" && enabled("referrals", "update")
             ? [

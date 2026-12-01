@@ -525,9 +525,9 @@ test("QA-01/02/03 前端：待确认出勤提交的课不能走普通销课；�
   assert.match(con, /names\.get\(item\.tenant_id\)/);
   assert.match(css, /\.log-full\{[^}]*overflow-wrap:anywhere/);
   assert.doesNotMatch(con.slice(con.indexOf("async function logs"), con.indexOf("async function boot")), /item\.action \+ " · "/);
-  // 机构设置：中性文案。
+  // 机构设置：中性文案，并区分平台维护字段与机构可改字段。
   assert.doesNotMatch(v2a, /由枫琴在平台后台统一设置/);
-  assert.match(v2a, /机构品牌信息由管理员统一维护，如需修改请联系管理员。/);
+  assert.match(v2a, /机构名称、Logo 与登录背景由管理员统一维护，如需修改请联系管理员；主色和咨询二维码可以在下面自己改。/);
 });
 
 test("B1 前端：登记缴费可分多个课时包、剩余进预收、其他收入；待核对逐条处理；预收兑换；欠课时显示与超限只拦本人", async () => {
@@ -660,4 +660,36 @@ test("G-04/G-05/G-07：报表课时列名、待收说明与未知地址不跳走
   assert.match(app, /el\("h1", "没有这一页"\)/);
   assert.match(app, /button\("回到今天"/);
   assert.doesNotMatch(app, /if \(!route\) \{\s*navigate\(groups\[0\]/);
+});
+
+test("UI 复审收口批次1：结算零元/未选学员提示/强制下线确认/导入补价说明/实收现金/成长报告中文/权限手机两列", async () => {
+  const [v2f, v2pay, v2p, v2a, v2css, app, rep, set, c2, c3, yxh] = await Promise.all([
+    readFile("src/tenant/v2f.js", "utf8"),
+    readFile("src/tenant/v2pay.js", "utf8"),
+    readFile("src/tenant/v2p.js", "utf8"),
+    readFile("src/tenant/v2a.js", "utf8"),
+    readFile("src/tenant/v2.css", "utf8"),
+    readFile("src/tenant/app.js", "utf8"),
+    readFile("src/tenant/yx-reports.js", "utf8"),
+    readFile("src/tenant/yx-settings.js", "utf8"),
+    readFile("src/tenant/c2.js", "utf8"),
+    readFile("src/tenant/c3.js", "utf8"),
+    readFile("src/tenant/yx-home.js", "utf8"),
+  ]);
+  assert.match(v2f, /paid.*money\(r\.paid_amount\)/);
+  assert.match(v2f, /basis === "earned" \? "确认收入" : "实收现金"/);
+  assert.match(v2pay, /请先选择学员，再分配到已有课时包。/);
+  assert.match(v2pay, /alloc\.load\(\[\], \{ selected: false \}\)/);
+  assert.match(app, /confirmDialog\(\{\s*title:\s*"确认强制下线该设备？"/);
+  assert.match(app, /未填单价的课时包会进入“财务 › 收款 › 待核对”/);
+  assert.match(v2a, /v-rg-swipe-hint/);
+  assert.match(v2css, /\.v-rg-swipe-hint\s*\{\s*display:\s*block;\s*\}/);
+  assert.doesNotMatch(v2p, /未指定教室/);
+  assert.doesNotMatch(v2p, /F\.money\(r\.rate\) \+ " \/ 节"/);
+  assert.doesNotMatch(rep, /Autumn Term|Teacher's Rating|Growth Report|刷新 CRM/);
+  assert.match(rep, /来自课表/);
+  assert.match(set, /"来自课表"/);
+  assert.match(c2, /还没有已安排的补课/);
+  assert.match(c3, /还没有合作升学推荐/);
+  assert.match(yxh, /!String\(p\.title \|\| ""\)\.startsWith\(who2\)/);
 });

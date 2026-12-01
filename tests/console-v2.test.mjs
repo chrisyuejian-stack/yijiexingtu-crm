@@ -89,3 +89,14 @@ test("G-08/G-09/G-10：推荐空状态、去掉过时公告、未选机构有提
   assert.match(js, /tenants\.length === 1/);
 });
 
+test("G-18/G-19/G15：初始化超管 404 收起、中文安全提醒与审计动作、学科模板包手机换行", async () => {
+  const [js, css] = await source();
+  assert.match(js, /平台已完成初始化，请直接登录/);
+  assert.doesNotMatch(js, /请到 Cloudflare 后台补齐设置/);
+  assert.match(js, /create_tenant:\s*"开通机构"/);
+  assert.match(js, /publish_subject:\s*"发布学科模板包"/);
+  const mobile = css.slice(css.indexOf("@media (max-width: 760px)"));
+  assert.match(mobile, /\.yxo-erow\s*\{[^}]*min-width:\s*0/);
+  assert.match(mobile, /\.yxo-class\s*\{[^}]*minmax\(0,\s*1fr\)/);
+});
+
