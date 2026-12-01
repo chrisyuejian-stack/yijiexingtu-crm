@@ -680,10 +680,10 @@ test("UI 复审收口批次1：结算零元/未选学员提示/强制下线确�
   assert.match(v2f, /basis === "earned" \? "确认收入" : "实收现金"/);
   assert.match(v2pay, /请先选择学员，再分配到已有课时包。/);
   assert.match(v2pay, /alloc\.load\(\[\], \{ selected: false \}\)/);
-  assert.match(app, /title: "确认强制下线该设备？"/);
+  assert.match(app, /confirmDialog\(\{\s*title:\s*"确认强制下线该设备？"/);
   assert.match(app, /未填单价的课时包会进入“财务 › 收款 › 待核对”/);
-  assert.match(v2a, /"data-role": roleLabel\(role\)/);
-  assert.match(v2css, /\.v-rg-table tr \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}/);
+  assert.match(v2a, /v-rg-swipe-hint/);
+  assert.match(v2css, /\.v-rg-swipe-hint\s*\{\s*display:\s*block;\s*\}/);
   assert.doesNotMatch(v2p, /未指定教室/);
   assert.doesNotMatch(v2p, /F\.money\(r\.rate\) \+ " \/ 节"/);
   assert.doesNotMatch(rep, /Autumn Term|Teacher's Rating|Growth Report|刷新 CRM/);

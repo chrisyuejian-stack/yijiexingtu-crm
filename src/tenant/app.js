@@ -1839,9 +1839,10 @@ async function devices(user) {
         ),
         button("强制下线", async () => {
           if (
-            !(await UI.confirm({
+            !(await UI.confirmDialog({
               title: "确认强制下线该设备？",
-              consequence: (item.ua ? item.ua + " · " : "") + item.ip + " 将立即退出登录，需要重新验证。",
+              message: (item.ua ? item.ua + " · " : "") + item.ip + " 将立即退出登录，需要重新验证。",
+              confirmLabel: "强制下线",
               danger: true,
             }))
           )

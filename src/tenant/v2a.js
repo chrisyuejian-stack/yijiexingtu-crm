@@ -249,7 +249,8 @@
         p.append(n("p", "保存后本机构所有在线账号会重新登录。", { class: "v-muted v-small" }));
         side.append(p);
       }
-      grid.append(wrap, side);
+      const hint = n("p", "左右滑动表格可查看并修改“财务”列权限。", { class: "v-muted v-rg-swipe-hint" });
+      grid.append(hint, wrap, side);
       c.append(grid);
     };
     draw();
