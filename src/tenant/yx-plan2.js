@@ -5,7 +5,7 @@ const YXP2_TL = { grade_exam: "考级", competition: "比赛", art_exam: "艺考
 const YXP2_BILL = { per_unit: ["units", "课时"], per_term: ["terms", "期"], per_semester: ["semesters", "学期"], per_month: ["months", "个月"], package: ["packages", "包"] };
 const YXP2_DOCKEYS = ["doc_version", "student_id", "source_lead_id", "subject", "title", "style", "meta", "module_order", "modules"];
 const YXP2_READONLY = ["id", "version", "status", "current_revision_id", "sent_revision_id", "signed_revision_id", "updated_at", "updated_by", "party", "party_name", "stored_doc_version", "converted_from", "brief", "warnings", "reference", "id_map", "computed", "applied_suggestion_ids"];
-const yxp2Money = (v) => (v == null ? "—" : "¥" + Number(v).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
+const yxp2Money = (v) => (v == null ? "—" : "¥" + Number(v).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const yxp2Tmp = (p) => "tmp_" + p + "_" + Math.random().toString(36).slice(2, 9);
 const yxp2Media = (id) => (id ? base + "api/gallery/" + encodeURIComponent(id) + "/file" : null);
 

@@ -37,7 +37,7 @@ test('SCN-005 预收存入、兑换已有及新包、超额退款拦截与分位
       await fresh.getByLabel('课时数',{exact:true}).fill('2');
       await fresh.getByLabel('课时包金额（元）',{exact:true}).fill('200');
       await expect(fresh.getByLabel('本次兑换（元）',{exact:true})).toHaveValue('200');
-      await expect(d.locator('.v-pay-sum')).toContainText('兑换 ¥300，兑换后剩余 ¥200.50');
+      await expect(d.locator('.v-pay-sum')).toContainText('兑换 ¥300.00，兑换后剩余 ¥200.50');
       await h.shot('finance','已有与新包兑换前');
     });
     await test.step('03 确认兑换300元，已有包已收100，新建2课时包已收200，仅扣一次余额', async () => {

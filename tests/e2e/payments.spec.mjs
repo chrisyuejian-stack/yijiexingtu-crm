@@ -117,7 +117,7 @@ test('SCN-004 多包分配、超收转预收、响应丢失重试与缴费冲正
       expect(alive(f.allocations)).toHaveLength(0); expect(f.balancesCents).toEqual([0,0]);
       expect(f.activeCashCents).toBe(0); expect(f.packages.every(x=>x.paidCents===0)).toBeTruthy();
       expect(s.balances).toEqual([10,8]);
-      const p = await balanceTab(h); await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥0');
+      const p = await balanceTab(h); await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥0.00');
       await h.shot('finance','冲正后余额归零');
       const student = await h.go('student'); await student.getByRole('button',{name:'课时缴费',exact:true}).click();
       await expect(student.getByText('¥1,600.50',{exact:true})).toHaveCount(0);

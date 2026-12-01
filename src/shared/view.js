@@ -16,7 +16,7 @@ export const viewFormat = {
     return (
       (n < 0 ? "-¥" : "¥") +
       new Intl.NumberFormat("zh-CN", {
-        minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+        minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       }).format(Math.abs(n))
     );

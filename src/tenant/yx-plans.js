@@ -8,7 +8,7 @@ const YXP_QTY = { per_unit: ["units", "课时"], per_term: ["terms", "期"], per
 const YXP_MODULES = [["cover", "封面"], ["assessment", "评估"], ["path", "学习路径"], ["courses", "课程安排"], ["fees", "费用"], ["teachers", "老师介绍"], ["about", "关于机构"]];
 
 function yxpMoney(v) {
-  return "¥" + Number(v || 0).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return "¥" + Number(v || 0).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 function yxpTmp(p) {
   return "tmp_" + p + "_" + Math.random().toString(36).slice(2, 9);

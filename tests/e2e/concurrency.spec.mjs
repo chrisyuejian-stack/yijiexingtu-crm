@@ -16,7 +16,7 @@ test('SCN-006 两位财务同时兑换同一预收，单笔生效及失败后恢
       expect(r.status()).toBe(200); await expect(form.drawer).toHaveCount(0);
       for (const role of ['finance', 'finance2']) {
         const p = await balanceTab(h, role);
-        await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥300');
+        await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥300.00');
         await p.getByRole('button',{name:'兑换课时包',exact:true}).click();
         const d = p.getByRole('dialog',{name:'用预收余额兑换课时包',exact:true});
         await d.getByRole('button',{name:'＋ 新建课时包并分配',exact:true}).click();
@@ -24,7 +24,7 @@ test('SCN-006 两位财务同时兑换同一预收，单笔生效及失败后恢
         await fresh.getByRole('combobox',{name:/^适用课程/}).selectOption(m.courseId);
         await fresh.getByLabel('课时数',{exact:true}).fill('2');
         await fresh.getByLabel('课时包金额（元）',{exact:true}).fill('200');
-        await expect(d.locator('.v-pay-sum')).toContainText('兑换 ¥200，兑换后剩余 ¥100');
+        await expect(d.locator('.v-pay-sum')).toContainText('兑换 ¥200.00，兑换后剩余 ¥100.00');
         forms[role] = { p, d, save: d.getByRole('button',{name:'确认兑换',exact:true}) };
         await h.shot(role,'并发兑换前');
       }
@@ -59,8 +59,8 @@ test('SCN-006 两位财务同时兑换同一预收，单笔生效及失败后恢
       expect(f.packages.filter(x=>!m.packageIds.includes(x.id))[0]).toMatchObject({units_total:2,paidCents:20000,unitsBalance:2});
       const {p,d} = forms[loser];
       await exposed(p.getByRole('alert'),info,'并发失败原因未被遮挡');
-      await expect(p.getByRole('alert')).toContainText('当前可用 ¥100');
-      await expect(d.locator(':scope > .ui-sheet .ui-muted').first()).toContainText('预收余额 ¥100');
+      await expect(p.getByRole('alert')).toContainText('当前可用 ¥100.00');
+      await expect(d.locator(':scope > .ui-sheet .ui-muted').first()).toContainText('预收余额 ¥100.00');
       await expect(d.locator('.v-pay-new').getByLabel('本次兑换（元）',{exact:true})).toHaveValue('200');
       await h.shot(loser,'并发失败保留输入');
     });
@@ -73,12 +73,12 @@ test('SCN-006 两位财务同时兑换同一预收，单笔生效及失败后恢
         next.getByRole('button',{name:'确认兑换',exact:true}).click(),
       ]);
       expect(r.status()).toBe(200); await expect(next).toHaveCount(0);
-      await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥50');
+      await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥50.00');
       await h.shot(loser,'并发失败后恢复');
     });
     await test.step('05 两位财务刷新结果一致，资金去向和课时不重复', async () => {
       for(const role of ['finance','finance2']){
-        const p=await balanceTab(h,role);await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥50');
+        const p=await balanceTab(h,role);await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥50.00');
       }
       const f=(await h.state()).financial;
       expect(f.packages).toHaveLength(3); expect(alive(f.allocations)).toHaveLength(2);
