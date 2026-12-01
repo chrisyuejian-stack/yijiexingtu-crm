@@ -153,80 +153,16 @@
       c.append(button("下一页", () => accountsV(c, data.next_offset)));
   }
   // ---------- 账号与权限 · 角色权限（整张表一眼看清，勾选后一次保存） ----------
-  // 默认权限与服务端 permissions.js 的 defaults 一致（测试逐项比对）；机构自定义项来自 me.policy.rights。
-  const RIGHT_DEFAULTS = {
-    academic: {
-      classes: ["read", "create", "update", "delete"],
-      leads: ["read", "create", "update", "delete"],
-      referrals: ["read", "create", "update"],
-      imports: ["read", "create"],
-      home: ["read"],
-      schedule: ["read", "create", "update", "export"],
-      templates: ["read", "create", "update", "export"],
-      lessons: ["read", "create", "update", "export"],
-      attendance: ["read", "create", "update", "export"],
-      students: ["read", "create", "update", "export"],
-      followup: ["read", "create", "update", "export"],
-      packages: ["read", "create", "update", "export"],
-      reports: ["read"],
-      exports: ["read", "export"],
-      settings: ["read"],
-      comments: ["read", "update"],
-      promo: ["read", "create", "update"],
-    },
-    finance: {
-      home: ["read"],
-      schedule: ["read"],
-      templates: ["read"],
-      lessons: ["read"],
-      attendance: ["read"],
-      students: ["read"],
-      packages: ["read", "create", "update", "approve", "adjust", "transfer"],
-      tuition: ["read", "create", "update", "approve", "export"],
-      teacher_pay: ["read", "create", "update", "approve", "export"],
-      settlements: ["read", "create", "update", "submit"],
-      reports: ["read"],
-      exports: ["read", "export"],
-      settings: ["read", "rates_update"],
-    },
-  };
-  const STD = ["read", "create", "update", "delete"];
-  const RIGHT_ROWS = [
-    ["日常教务", [
-      ["schedule", "课表与排课", STD],
-      ["templates", "固定排课", STD],
-      ["attendance", "点名销课", STD],
-      ["students", "学员档案", STD],
-      ["followup", "跟进任务", STD],
-      ["classes", "班级", STD],
-      ["comments", "课后点评", ["read", "update"]],
-    ]],
-    ["招生", [
-      ["leads", "招生线索", STD],
-      ["promo", "推广中心", ["read", "create", "update"]],
-    ]],
-    ["财务", [
-      ["packages", "课时包", [...STD, "adjust", "transfer"]],
-      ["tuition", "收款", [...STD, "export"]],
-      ["teacher_pay", "课酬与结算", [...STD, "export"]],
-      ["settlements", "其他成本", STD],
-      ["reports", "报表", ["read"]],
-    ]],
-    ["机构管理", [
-      ["settings", "课程、教室与设置", STD],
-      ["imports", "数据导入", ["read", "create"]],
-      ["exports", "导出文件", ["read", "export"]],
-    ]],
-  ];
-  const ACT = { read: "查看", create: "新增", update: "修改", delete: "删除", export: "导出", adjust: "调课时", transfer: "转课时" };
+  // 权限矩阵来自服务器 can() 与 defaults，不在浏览器复制授权规则。
+  const ACT = { read: "查看", create: "新增", update: "修改", delete: "删除", export: "导出", approve: "批准", submit: "提交", reject: "退回", unlock: "解锁", adjust: "调课时", transfer: "转课时", write: "编辑", share: "分享", publish: "发布", unpublish: "撤回", propose: "建议", confirm: "确认", return: "退回", correct: "更正", read_finance: "财务记录" };
   const rgState = { pending: new Map() };
   const rightKey = (role, module, action) => role + "|" + module + "|" + action;
-  const baseRight = (role, module, action) => {
-    const custom = (me.policy.rights || []).find((r) => r.role === role && r.module === module && r.action === action);
-    return custom ? !!custom.allowed : !!RIGHT_DEFAULTS[role]?.[module]?.includes(action);
-  };
   function rightsPage(c) {
     vHead?.sub("机构主管拥有全部权限，不在表里");
+    const matrix = me.rights_matrix;
+    if (!matrix) throw Error("权限定义未加载，请刷新重试");
+    const roles = matrix.roles;
+    const roleLabel = role => roles.find(x => x.key === role)?.label || role;
     const draw = () => {
       const pending = rgState.pending;
       vHead?.actions(
@@ -249,34 +185,34 @@
       const wrap = n("div", null, { class: "v-rg-table panel" });
       const table = n("table");
       const head = n("tr");
-      head.append(n("th", "功能"), n("th", "教务"), n("th", "财务"));
+      head.append(n("th", "功能"), ...roles.map(r => n("th", r.label)));
       const thead = n("thead");
       thead.append(head);
       table.append(thead);
       const tbody = n("tbody");
-      for (const [group, rows] of RIGHT_ROWS) {
+      for (const [group, rows] of matrix.rows) {
         const gr = n("tr", null, { class: "v-rg-group" });
-        gr.append(n("th", group, { colspan: "3", scope: "colgroup" }));
+        gr.append(n("th", group, { colspan: String(roles.length + 1), scope: "colgroup" }));
         tbody.append(gr);
-        for (const [module, label, actions] of rows) {
+        for (const {module, label, actions} of rows) {
           if (me.policy.modules?.[module] === false) continue;
           const tr = n("tr");
           tr.append(n("th", label, { scope: "row" }));
-          for (const role of ["academic", "finance"]) {
+          for (const {key:role} of roles) {
             const td = n("td");
-            // 推广中心只对主管和教务开放（服务端固定规则），财务一栏不给勾选。
-            if (module === "promo" && role === "finance") {
-              td.append(n("span", "不适用", { class: "v-muted v-small" }));
-              tr.append(td);
-              continue;
-            }
             const cells = n("div", null, { class: "v-rg-cells" });
-            for (const action of actions) {
+            for (const entry of actions) {
+              const {action} = entry;
+              const cell = entry.cells[role];
               const key = rightKey(role, module, action);
-              const base0 = baseRight(role, module, action);
+              const base0 = cell.allowed;
+              if (!cell.configurable) {
+                cells.append(n("span", ACT[action] + "：" + (base0 ? "允许" : "禁止") + "（系统固定）", { class: "v-rg-fixed v-small", title: cell.reason }));
+                continue;
+              }
               const value = pending.has(key) ? pending.get(key).allowed : base0;
               const box = n("label", null, { class: "v-rg-cell" + (pending.has(key) ? " is-changed" : "") });
-              const input = n("input", null, { type: "checkbox", "aria-label": (role === "academic" ? "教务" : "财务") + " · " + label + " · " + ACT[action] });
+              const input = n("input", null, { type: "checkbox", "aria-label": roleLabel(role) + " · " + label + " · " + ACT[action] });
               input.checked = value;
               input.addEventListener("change", () => {
                 if (input.checked === base0) pending.delete(key);
@@ -298,16 +234,18 @@
       const side = n("aside", null, { class: "v-rg-side" });
       const legend = V().panel("怎么看");
       legend.append(
-        n("p", "勾上＝这个角色可以做；不勾＝不能做。改过的格子会变成浅黄色，点“保存”才生效。", { class: "v-ac-note" }),
+        n("p", "可勾选项由机构配置；“系统固定”不能在这里修改。权限同时受模块开关及业务归属约束。改过的格子会变成浅黄色，点“保存”才生效。", { class: "v-ac-note" }),
+        n("p", "月结批准、退回、解锁固定归主管。顾问权限为系统固定。工具设置的查看和建议按角色固定，只有主管可以批准修改。", { class: "v-ac-note" }),
+        n("p", "新增、修改排课在“课程”行设置；“课表查看”只控制查看。所有文件导出统一在“导出文件”行设置，同时需要对应资料的查看权限。", { class: "v-ac-note" }),
         n("p", "教师账号：默认只能看到自己的学生和自己的课（包括做助教的课），不能看别人的。这一条是固定的，不在表里调整。", { class: "v-ac-note" }),
         n("p", "学员账号：只能看到自己的课表、点评；课时余额和缴费记录在“机构设置 › 教师与学员端”里开关。", { class: "v-ac-note" }),
       );
       side.append(legend);
       if (pending.size) {
         const p = V().panel("未保存的修改 · " + pending.size + " 项");
-        const labelOf = (m) => RIGHT_ROWS.flatMap((g) => g[1]).find((r) => r[0] === m)?.[1] || m;
+        const labelOf = (m) => matrix.rows.flatMap((g) => g[1]).find((r) => r.module === m)?.label || m;
         for (const ch of pending.values())
-          p.append(n("p", (ch.role === "academic" ? "教务" : "财务") + " · " + labelOf(ch.module) + "：" + (ch.allowed ? "允许" : "取消") + "“" + ACT[ch.action] + "”", { class: "v-rg-change" }));
+          p.append(n("p", roleLabel(ch.role) + " · " + labelOf(ch.module) + "：" + (ch.allowed ? "允许" : "取消") + "“" + ACT[ch.action] + "”", { class: "v-rg-change" }));
         p.append(n("p", "保存后本机构所有在线账号会重新登录。", { class: "v-muted v-small" }));
         side.append(p);
       }

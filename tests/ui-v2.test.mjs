@@ -455,20 +455,15 @@ test("二级页面改版·角色权限：整张表勾选、一次保存；默认
   const v2a = await readFile("src/tenant/v2a.js", "utf8"),
     server = await readFile("src/server/permissions.js", "utf8"),
     app = await readFile("src/tenant/app.js", "utf8");
-  // 前端默认值逐项对照服务端 defaults（账号模块不可委派，不在表里）。
-  const pick = (src, role) => {
-    const block = src.slice(src.indexOf(role + ": {"), src.indexOf("}", src.indexOf(role + ": {")));
-    return Object.fromEntries(
-      [...block.matchAll(/(\w+): \[([^\]]*)\]/g)]
-        .filter((m) => !["accounts", "logs", "profile"].includes(m[1]))
-        .map((m) => [m[1], m[2].replace(/\s/g, "")]),
-    );
-  };
-  for (const role of ["academic", "finance"]) assert.deepEqual(pick(v2a, role), pick(server, role), role);
+  // 默认值和动作由服务器同一个 can/defaults 定义提供，浏览器仅绘制。
+  assert.match(v2a, /const matrix = me\.rights_matrix;/);
+  assert.doesNotMatch(v2a, /const RIGHT_DEFAULTS/);
+  assert.match(server, /export const defaults/);
+  assert.match(v2a, /if \(!cell\.configurable\)/);
   assert.match(app, /roles\.includes\("supervisor"\)\s*\? register\("settings-rights", "角色权限", "accounts"/);
   assert.match(v2a, /if \(changes\.length === 1\) await api\("rights", "PUT", changes\[0\]\);\s*else await api\("rights", "PUT", \{ changes \}\);/);
   assert.match(v2a, /教师账号：默认只能看到自己的学生和自己的课/);
-  assert.match(v2a, /if \(module === "promo" && role === "finance"\) \{/);
+  assert.match(v2a, /系统固定/);
   assert.doesNotMatch(v2a, /rightsDrawer/);
 });
 

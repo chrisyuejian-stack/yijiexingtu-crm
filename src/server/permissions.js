@@ -24,7 +24,7 @@ export const modules = [
   "promo",
   "content", "plans", "growth_reports", "school_db", "prices", "feedback", "parents", "ai", "usage",
 ];
-const defaults = {
+export const defaults = {
   consultant: {
     home: ["read"], students: ["read"], schedule: ["read"], lessons: ["read"], templates: ["read"],
     leads: ["read", "create", "update", "delete"], settings: ["read"], profile: ["read", "update"],
@@ -63,7 +63,8 @@ const defaults = {
     settlements: ["read", "create", "update", "submit"],
     reports: ["read"],
     exports: ["read", "export"],
-    settings: ["read", "rates_update"],
+    settings: ["read"],
+    plans: ["read"],
     logs: ["read_finance"],
     profile: ["read", "update"],
   },
@@ -150,8 +151,6 @@ export function can(user, policy, module, action, record) {
     ["approve", "unlock", "reject"].includes(action)
   )
     return roles.includes("supervisor");
-  if (module === "settlements" && action === "submit")
-    return roles.includes("finance");
   if (module === "settings" && action === "configure_absence")
     return roles.includes("supervisor");
   // 不可委派的账号安全边界优先于任何自定义授权。
@@ -303,7 +302,11 @@ function identityPermission(user, policy, module, action, record) {
     if (module === 'plans') {
       if (['write','share'].includes(action)) return supervisor || academic || consultant;
       if (action !== 'read') return false;
-      if (supervisor || academic || consultant || roles.includes('finance')) return true;
+      if (supervisor || academic || consultant) return true;
+      if (roles.includes('finance')) {
+        const custom=policy.rights.find(r=>r.role==='finance'&&r.module==='plans'&&r.action==='read');
+        return custom ? !!custom.allowed : defaults.finance.plans.includes('read');
+      }
       return (student || parent) && ['sent','signed'].includes(record?.status) && ownsChild(user, record?.student_id);
     }
     if (module === 'growth_reports') {

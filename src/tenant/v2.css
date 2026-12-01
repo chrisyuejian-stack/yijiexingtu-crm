@@ -3622,17 +3622,22 @@ form.v-std-form {
 
 /* ===== 账号与权限 · 角色权限矩阵 ===== */
 .v-rg {
+  min-width: 0;
+  max-width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   gap: 20px;
   align-items: start;
 }
 .v-rg-table {
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   padding: 0;
 }
 .v-rg-table table {
   width: 100%;
+  min-width: 760px;
   border-collapse: collapse;
 }
 .v-rg-table thead th {
@@ -5095,3 +5100,5 @@ aside.v-rg-side {
 /* 同页内换内容（换学员、筛选列表、换分页）：新内容淡入，等待时旧内容变淡。 */
 .v-split > .v-detail, .v-list-rows, .v-tab-body { animation: ui-fade var(--ui-duration-micro) var(--ui-ease-enter); }
 .v-pr-poster-img > img, .v-pr-long, .v-pr-thumb > img { animation: ui-fade var(--ui-duration-page) var(--ui-ease-enter); }
+
+.v-rg-fixed { display: block; color: var(--ui-muted); }
