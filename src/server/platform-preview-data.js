@@ -12,7 +12,7 @@ export const planPreview = {
             y: .5
         },
         show_unit_price: false,
-        show_latin_eyebrow: true,
+        show_latin_eyebrow: false,
         show_consultant: true
     },
     meta: {
