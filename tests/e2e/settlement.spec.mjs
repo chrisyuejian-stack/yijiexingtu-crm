@@ -28,7 +28,7 @@ test('SCN-007 月结拦截、财务提交、主管锁月、旧页面拒绝与解
   };
   const teacherPay=async locked=>{
     const p=await h.go('teacher'); await p.getByRole('button',{name:'课酬',exact:true}).click();
-    await expect(p.locator('.v-m-hero .v-m-big')).toHaveText('¥120');
+    await expect(p.locator('.v-m-hero .v-m-big')).toHaveText('¥120.00');
     await expect(p.locator('.v-m-hero .v-m-badge')).toHaveText(locked?'已确认':'未确认');
   };
   try {
