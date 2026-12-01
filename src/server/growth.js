@@ -133,7 +133,7 @@ async function editedReport(r, row, d, u, ctx, data) {
                 value: s.value
             };
         });
-        if (!u.roles.includes("academic") && !teacher(u) && JSON.stringify(doc.scores) !== JSON.stringify(old.scores.map(({key: key, value: value}) => ({
+        if (!staff(u) && !teacher(u) && JSON.stringify(doc.scores) !== JSON.stringify(old.scores.map(({key: key, value: value}) => ({
             key: key,
             value: value
         })))) fail(403, "评分仅由本人老师或教务填写", "forbidden");
@@ -157,7 +157,7 @@ async function editedReport(r, row, d, u, ctx, data) {
                 image_ids: ids(m.image_ids ?? [], "image_ids", 30)
             };
         });
-        if (!u.roles.includes("academic") && !teacher(u) && JSON.stringify(doc.mock_exams) !== JSON.stringify(old.mock_exams)) fail(403, "模拟考仅由本人老师或教务填写", "forbidden");
+        if (!staff(u) && !teacher(u) && JSON.stringify(doc.mock_exams) !== JSON.stringify(old.mock_exams)) fail(403, "模拟考仅由本人老师或教务填写", "forbidden");
     }
     if (d.texts !== undefined) {
         object(d.texts, "texts");
@@ -445,16 +445,16 @@ export async function growthApi(req, env, resolved, u, p, url) {
     }
     if (!p.modules.growth_reports) fail(404, "不存在", "not_found");
     if (path === "/api/feedback/today" && req.method === "GET") {
-        if (!teacher(u)) fail(403, "仅老师可用", "forbidden");
+        if (!teacher(u) && !u.roles.includes("supervisor")) fail(403, "仅老师或主管可用", "forbidden");
         const day = new Date(now()).toLocaleDateString("sv-SE", {
             timeZone: "Asia/Shanghai"
         }), to = new Date(Date.parse(day + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
         return json({
-            items: (await r.growthToday(u.teacher_id, day, to)).map(x => ({
+            items: (await r.growthToday(u.roles.includes("supervisor") ? null : u.teacher_id, day, to)).map(x => ({
                 ...x,
                 status: x.submission_status || "not_submitted",
-                can_submit: x.teacher_id === u.teacher_id && lessonWindow(x, now()).open && !x.locked && x.lesson_status === "planned" && can(u, p, "attendance", "submit", x),
-                can_submit_comments: x.teacher_id === u.teacher_id && lessonWindow(x, now()).open && !x.locked && x.lesson_status !== "planned" && can(u, p, "comments", "create", x)
+                can_submit: (u.roles.includes("supervisor") || x.teacher_id === u.teacher_id) && lessonWindow(x, now()).open && !x.locked && x.lesson_status === "planned" && can(u, p, "attendance", "submit", x),
+                can_submit_comments: (u.roles.includes("supervisor") || x.teacher_id === u.teacher_id) && lessonWindow(x, now()).open && !x.locked && x.lesson_status !== "planned" && can(u, p, "comments", "create", x)
             }))
         });
     }

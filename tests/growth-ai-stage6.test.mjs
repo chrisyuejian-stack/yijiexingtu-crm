@@ -541,7 +541,7 @@ test("YX6AI compose拒绝非主讲、别的学生曲目和48小时窗口外请�
         student_id: s.students[0],
         note: "节奏稳定"
     };
-    ok(await ai(s, "feedback/compose", input, crypto.randomUUID(), s.token), 403);
+    ok(await ai(s, "feedback/compose", input, crypto.randomUUID(), s.academic.token), 403);
     const other = ok(await call(s, "students/" + s.students[1] + "/repertoire", "POST", {
         name: "另一个学生的曲目"
     }, s.academic.token), 201);

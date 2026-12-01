@@ -395,8 +395,8 @@ export async function reviewApi(
           record,
         );
         if (
-          !user.roles.includes("teacher") ||
-          record.teacher_id !== user.teacher_id
+          !user.roles.includes("supervisor") &&
+          (!user.roles.includes("teacher") || record.teacher_id !== user.teacher_id)
         )
           fail(403, "仅主讲教师可提交");
         if (!lessonWindow(record, receivedAt).open)

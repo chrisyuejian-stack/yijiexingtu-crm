@@ -45,7 +45,7 @@ export async function growthAiContext(r, tool, action, d, u, p, loaded = null) {
     if (tool === "feedback") {
         const lessonId = text(d.lesson_id, "lesson_id", 100, false), studentId = text(d.student_id, "student_id", 100, false), view = await r.reviewContext(lessonId, null, false, u.teacher_id), lesson = view.lessons[0];
         if (!lesson || !view.participants.some(x => x.student_id === studentId)) fail(404, "不存在", "not_found");
-        if (!u.roles.includes("teacher") || lesson.teacher_id !== u.teacher_id) fail(403, "仅主讲老师可用", "forbidden");
+        if (!u.roles.includes("supervisor") && (!u.roles.includes("teacher") || lesson.teacher_id !== u.teacher_id)) fail(403, "仅主讲老师可用", "forbidden");
         if (!lessonWindow(lesson, now()).open || view.settlements[0]?.locked) fail(403, "不在可提交窗口", "forbidden");
         const student = await r.growthStudent(studentId, u.teacher_id);
         if (!student) fail(404, "不存在", "not_found");

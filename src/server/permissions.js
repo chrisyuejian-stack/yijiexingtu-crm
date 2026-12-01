@@ -97,6 +97,10 @@ export function can(user, policy, module, action, record) {
   if (!user || !modules.includes(module) || !policy.modules[module])
     return false;
   const roles = user.roles;
+  if (module === "students" && action === "read_balance" && !policy.modules.packages) return false;
+  // Supervisor is the tenant-role superset; module gates and self-account safety remain above role grants.
+  if (roles.includes("supervisor"))
+    return !(module === "accounts" && action === "update" && record?.id === user.id);
   const identity = identityPermission(user, policy, module, action, record);
   if (identity !== undefined) return identity;
   if (

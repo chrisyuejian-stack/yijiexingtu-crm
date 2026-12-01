@@ -4562,7 +4562,7 @@ async function financePage(c) {
       "p",
       data.locked
         ? "本月已确认；应计已锁定，付款记录可继续登记。"
-        : "本月未确认；由财务提交、主管批准后锁定。",
+        : "本月未确认；财务或主管提交，主管批准后锁定。",
       { class: "impact-note" },
     ),
   );
@@ -4716,9 +4716,11 @@ async function settlementForm(c) {
     await financePage(c);
   };
   if (enabled("settlements", "submit") && !record.locked)
-    panel.append(button("财务提交审批", () => run("submit"), "primary"));
+    panel.append(button("提交审批", () => run("submit"), "primary"));
   if (enabled("settlements", "approve") && record.status === "pending")
     panel.append(button("主管批准并锁月", () => run("approve"), "primary"));
+  if (enabled("settlements", "approve") && record.status === "pending" && record.submitted_by === me.user.id)
+    panel.append(el("p", "本次由你提交并批准，操作记录会标明同一人提交并批准；两人分开审批可增加复核。", { class: "muted" }));
   if (
     me.user.roles.includes("supervisor") &&
     (record.locked || record.status === "pending")
@@ -4737,7 +4739,7 @@ async function settlementForm(c) {
   panel.append(
     el(
       "p",
-      "提交后本月结算数据或缺勤规则变化需要财务重新提交；其他月份、档案和课酬付款不影响审批。解锁后教师课酬回到未确认，再次锁定仍走提交和批准。",
+      "提交后本月结算数据或缺勤规则变化需要重新提交；其他月份、档案和课酬付款不影响审批。解锁后教师课酬回到未确认，再次锁定仍走提交和批准。",
       { class: "muted" },
     ),
   );
