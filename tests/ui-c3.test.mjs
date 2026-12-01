@@ -921,3 +921,99 @@ test("C3预览查询预算：30个模板×30人×一个月，预览无写入，�
     f.restore();
   }
 });
+test("#50 报表课时口径：4人小组课授课1/消耗各1/确认收入4×单价；45分钟×2课时按2课时计酬", async () => {
+  const f = await fixture();
+  try {
+    const todayStr = new Date().toLocaleDateString("sv-SE", {
+      timeZone: "Asia/Shanghai",
+    });
+    const month = todayStr.slice(0, 7);
+    const startAt = month + "-01T00:00";
+
+    const g = { ...(await setup(f, 4, "g")), f };
+    for (const student of g.students) {
+      ok(
+        await mutate(g, "credits/packages", {
+          student_id: student,
+          course_type_id: g.type,
+          units_total: 10,
+          unit_price: 100,
+          purchase_date: month + "-01",
+        }),
+      );
+    }
+    ok(
+      await mutate(g, "finance/rates", {
+        teacher_id: g.teacher,
+        course_type_id: g.type,
+        rate: 120,
+        rate_basis: "unit",
+        effective_from: "2020-01-01",
+        effective_to: "2099-12-31",
+      }),
+    );
+    const groupLesson = ok(
+      await mutate(g, "data/lessons", {
+        teacher_id: g.teacher,
+        course_type_id: g.type,
+        location_id: g.room,
+        start_at: startAt,
+        unit_minutes: 60,
+        units: 1,
+        student_ids: g.students,
+      }),
+    );
+    assert.equal(groupLesson.committed, true);
+    ok(await status(g, groupLesson.id, "completed"));
+    const groupReport = ok(await request(g, "c3/report?month=" + month));
+    assert.equal(groupReport.teachers[0].units, 1);
+    assert.equal(groupReport.teachers[0].teacher_pay_amount, 120);
+    assert.equal(groupReport.courses[0].units, 1);
+    assert.equal(groupReport.students.length, 4);
+    for (const st of groupReport.students) assert.equal(st.units, 1);
+    assert.equal(groupReport.earned_amount, 400);
+
+    const d = { ...(await setup(f, 1, "d")), f };
+    ok(
+      await mutate(d, "credits/packages", {
+        student_id: d.students[0],
+        course_type_id: d.type,
+        units_total: 10,
+        unit_price: 100,
+        purchase_date: month + "-01",
+      }),
+    );
+    ok(
+      await mutate(d, "finance/rates", {
+        teacher_id: d.teacher,
+        course_type_id: d.type,
+        rate: 120,
+        rate_basis: "unit",
+        effective_from: "2020-01-01",
+        effective_to: "2099-12-31",
+      }),
+    );
+    const doubled = ok(
+      await mutate(d, "data/lessons", {
+        teacher_id: d.teacher,
+        course_type_id: d.type,
+        location_id: d.room,
+        start_at: startAt,
+        unit_minutes: 45,
+        units: 2,
+        student_ids: [d.students[0]],
+      }),
+    );
+    assert.equal(doubled.committed, true);
+    ok(await status(d, doubled.id, "completed"));
+    const doubledReport = ok(await request(d, "c3/report?month=" + month));
+    assert.equal(doubledReport.teachers[0].units, 2);
+    assert.equal(doubledReport.teachers[0].teacher_pay_amount, 240);
+    assert.equal(doubledReport.courses[0].units, 2);
+    assert.equal(doubledReport.students[0].units, 2);
+    assert.equal(doubledReport.earned_amount, 200);
+  } finally {
+    f.restore();
+  }
+});
+
