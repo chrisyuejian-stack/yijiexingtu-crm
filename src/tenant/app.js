@@ -7871,3 +7871,24 @@ async function financialToday(c, data) {
     );
   c.append(lessons);
 }
+
+// PWA：安全上下文下自动注册 Service Worker，并在离线/恢复联网时轻提示。
+if (
+  typeof window !== "undefined" &&
+  typeof navigator !== "undefined" &&
+  "serviceWorker" in navigator &&
+  (location.protocol === "https:" ||
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1")
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+  window.addEventListener("offline", () => {
+    notice("当前已离线，网络恢复后将自动同步");
+  });
+  window.addEventListener("online", () => {
+    notice("网络已恢复", "success");
+  });
+}
+

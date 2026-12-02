@@ -225,8 +225,14 @@ export async function fixture({ migrateIncome = true, migrateSettings = true, mi
         "/tenant.html": "src/tenant/index.html",
         "/share/index.html": "src/share/index.html",
         "/console.html": "src/console/index.html",
+        "/manifest.webmanifest": "src/tenant/pwa/manifest.webmanifest",
+        "/sw.js": "src/tenant/pwa/sw.js",
         "/assets/tenant.js": "src/tenant/app.js",
         "/assets/tenant.css": "src/tenant/app.css",
+        "/assets/icon-192.png": "src/tenant/pwa/icon-192.png",
+        "/assets/icon-512.png": "src/tenant/pwa/icon-512.png",
+        "/assets/icon-maskable-512.png": "src/tenant/pwa/icon-maskable-512.png",
+        "/assets/apple-touch-icon.png": "src/tenant/pwa/apple-touch-icon.png",
         "/console-assets/pinyin-pro.js": "src/console/vendor/pinyin-pro.js",
         "/console-assets/console.js": "src/console/app.js",
         "/console-assets/console.css": "src/console/app.css",
@@ -245,17 +251,22 @@ export async function fixture({ migrateIncome = true, migrateSettings = true, mi
           },
         });
       }
+      const contentType = pathname.endsWith(".js")
+        ? "text/javascript; charset=utf-8"
+        : pathname.endsWith(".css")
+          ? "text/css; charset=utf-8"
+          : pathname.endsWith(".webmanifest")
+            ? "application/manifest+json; charset=utf-8"
+            : pathname.endsWith(".png")
+              ? "image/png"
+              : "text/html; charset=utf-8";
       return new Response(
         await readFile(
           process.env.TEST_BUNDLE === "1" ? "dist" + pathname : map[pathname],
         ),
         {
           headers: {
-            "Content-Type": pathname.endsWith(".js")
-              ? "text/javascript"
-              : pathname.endsWith(".css")
-                ? "text/css"
-                : "text/html",
+            "Content-Type": contentType,
           },
         },
       );

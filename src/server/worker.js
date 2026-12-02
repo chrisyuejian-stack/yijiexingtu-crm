@@ -80,7 +80,15 @@ import {
 } from "./accounts.js";
 import { encrypt, decrypt } from "./crypto.js";
 import { randomId } from "./core.js";
-const staticTenant = new Set(["/assets/tenant.js", "/assets/tenant.css"]);
+const staticTenant = new Set([
+  "/assets/tenant.js",
+  "/assets/tenant.css",
+  "/assets/icon-192.png",
+  "/assets/icon-512.png",
+  "/assets/icon-maskable-512.png",
+  "/assets/apple-touch-icon.png",
+]);
+const pwaRoot = new Set(["/manifest.webmanifest", "/sw.js"]);
 const staticConsole = new Set([
   "/console-assets/console.js",
   "/console-assets/console.css",
@@ -179,6 +187,17 @@ async function serveStatic(env, req, url) {
       versions.length === 1 && /^[a-f0-9]{8,64}$/.test(versions[0])
         ? "public, max-age=31536000, immutable"
         : "no-cache";
+  }
+  return response;
+}
+async function servePwa(env, req, url) {
+  const response = await serve(env, req, url.pathname);
+  if (!response.ok) return response;
+  env.__cacheControl = "no-cache";
+  if (url.pathname === "/sw.js") {
+    const headers = new Headers(response.headers);
+    headers.set("Service-Worker-Allowed", "/");
+    return new Response(response.body, { status: response.status, headers });
   }
   return response;
 }
@@ -1022,6 +1041,12 @@ async function dispatch(req, env, url) {
   )
     return neutral404();
   if (
+    pwaRoot.has(url.pathname) &&
+    ["GET", "HEAD"].includes(req.method) &&
+    url.hostname === env.TENANT_HOST
+  )
+    return servePwa(env, req, url);
+  if (
     staticTenant.has(url.pathname) &&
     ["GET", "HEAD"].includes(req.method) &&
     url.hostname === env.TENANT_HOST
@@ -1066,6 +1091,8 @@ async function dispatch(req, env, url) {
   );
   env.__tenantResolved = resolved;
   if (!resolved) return neutral404();
+  if (pwaRoot.has(url.pathname) && ["GET", "HEAD"].includes(req.method))
+    return servePwa(env, req, url);
   if (staticTenant.has(url.pathname) && ["GET", "HEAD"].includes(req.method))
     return serveStatic(env, req, url);
   if (resolved.alias) {
