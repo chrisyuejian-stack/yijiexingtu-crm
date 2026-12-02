@@ -33,10 +33,16 @@ async function yxReportsPage(c) {
   const data = await api("report-batches?limit=100");
   c.replaceChildren();
   c.classList.add("yx-page");
-  const bar = el("div", null, { class: "yxs-bar" });
-  bar.append(el("span", null, { class: "v-spacer" }));
-  if (yxrCanWrite()) bar.append(button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary"));
-  c.append(bar, el("p", "按学期或阶段建一个批次，系统为每位学员建好报告；AI 可以按已确认的课后反馈批量起草文字，分数由老师打。", { class: "v-muted" }));
+  const inPage = !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
+  if (inPage) {
+    vHead.bar(el("span", "按学期或阶段建批次；AI 按已确认反馈起草文字，评分由老师填写。", { class: "v-muted v-bar-hint" }));
+    vHead.actions(yxrCanWrite() ? button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary") : null);
+  } else {
+    const bar = el("div", null, { class: "yxs-bar" });
+    bar.append(el("span", null, { class: "v-spacer" }));
+    if (yxrCanWrite()) bar.append(button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary"));
+    c.append(bar, el("p", "按学期或阶段建一个批次，系统为每位学员建好报告；AI 可以按已确认的课后反馈批量起草文字，分数由老师打。", { class: "v-muted" }));
+  }
   if (!data.items?.length) return c.append(UI.empty({ text: "还没有报告批次。" }));
   for (const b of data.items) {
     const box = V.panel(b.name + " · " + b.from + " – " + b.to);
@@ -98,32 +104,45 @@ async function yxReportBatch(c, batchId) {
   const st = (yxrBatchState[batchId] ||= { sugs: {}, result: null });
   const again = () => yxReportBatch(c, batchId);
   c.classList.add("yx-page");
-  const backRow = el("div");
-  backRow.append(button("‹ 全部批次", () => yxReportsPage(c)));
-  c.replaceChildren(backRow, el("h1", b.name), el("p", b.from + " – " + b.to + " · " + b.reports.length + " 位学员", { class: "v-muted" }));
-  const acts = el("div", null, { class: "yxai-acts" });
+  const inPage = !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
   const fresh = b.reports.filter((r) => r.progress === "not_started");
-  if (fresh.length && yxrCanWrite())
-    acts.append(
-      yxAiButton("AI 批量起草（未开始的 " + fresh.length + " 位）", async () => {
-        const res = await yxAi("report/batch-draft", { batch_id: batchId, student_ids: fresh.slice(0, 100).map((r) => r.student_id) });
-        for (const sg of res.suggestions) st.sugs[sg.target.report_id] = sg;
-        st.result = res;
-        await again();
-      }, "primary"),
-    );
   const ready = b.reports.filter((r) => r.progress === "ready");
-  if (ready.length && yxrCanPublish())
-    acts.append(
-      button("发布完成待发的 " + ready.length + " 份", async () => {
-        if (!(await UI.confirm({ title: "发布 " + ready.length + " 份报告？", consequence: "发布后家长端立即可以看到。" }))) return;
-        const r = await api("report-batches/" + encodeURIComponent(batchId) + "/publish", "POST", { report_ids: ready.map((x) => x.id) });
-        notice("已发布 " + (r.published || []).length + " 份" + (r.skipped?.length ? "，" + r.skipped.length + " 份没发布" : ""), "success");
-        await again();
-      }),
+  const aiBtn =
+    fresh.length && yxrCanWrite()
+      ? yxAiButton("AI 批量起草（未开始的 " + fresh.length + " 位）", async () => {
+          const res = await yxAi("report/batch-draft", { batch_id: batchId, student_ids: fresh.slice(0, 100).map((r) => r.student_id) });
+          for (const sg of res.suggestions) st.sugs[sg.target.report_id] = sg;
+          st.result = res;
+          await again();
+        }, "primary")
+      : null;
+  const pubBtn =
+    ready.length && yxrCanPublish()
+      ? button("发布完成待发的 " + ready.length + " 份", async () => {
+          if (!(await UI.confirm({ title: "发布 " + ready.length + " 份报告？", consequence: "发布后家长端立即可以看到。" }))) return;
+          const r = await api("report-batches/" + encodeURIComponent(batchId) + "/publish", "POST", { report_ids: ready.map((x) => x.id) });
+          notice("已发布 " + (r.published || []).length + " 份" + (r.skipped?.length ? "，" + r.skipped.length + " 份没发布" : ""), "success");
+          await again();
+        })
+      : null;
+  if (inPage) {
+    vHead.bar(
+      button("‹ 全部批次", () => yxReportsPage(c)),
+      el("strong", b.name),
+      el("span", b.from + " – " + b.to + " · " + b.reports.length + " 位学员", { class: "v-muted v-bar-hint" }),
     );
-  acts.append(yxAiUsageChip());
-  c.append(acts);
+    vHead.actions(yxAiUsageChip(), pubBtn, aiBtn);
+    c.replaceChildren();
+  } else {
+    const backRow = el("div");
+    backRow.append(button("‹ 全部批次", () => yxReportsPage(c)));
+    c.replaceChildren(backRow, el("h1", b.name), el("p", b.from + " – " + b.to + " · " + b.reports.length + " 位学员", { class: "v-muted" }));
+    const acts = el("div", null, { class: "yxai-acts" });
+    if (aiBtn) acts.append(aiBtn);
+    if (pubBtn) acts.append(pubBtn);
+    acts.append(yxAiUsageChip());
+    c.append(acts);
+  }
   if (st.result) {
     const r = st.result;
     const box = el("div", null, { class: "yxai-card" });

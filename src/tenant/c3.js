@@ -340,11 +340,17 @@
         (studentId ? "?student_id=" + encodeURIComponent(studentId) : ""),
     );
     clear(c);
-    c.append(
-      n("p", "仅在家长明确同意后提交姓名、年级、方向、意向和家长联系方式。"),
-    );
-    if (enabled("referrals", "create"))
-      c.append(b("推荐学员", () => referralForm(c, studentId), "primary"));
+    const inPage = !studentId && !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
+    if (inPage) {
+      vHead.bar(n("span", "仅在家长明确同意后提交姓名、年级、方向、意向和家长联系方式。", { class: "v-muted v-bar-hint" }));
+      vHead.actions(enabled("referrals", "create") ? b("推荐学员", () => referralForm(c, studentId), "primary") : null);
+    } else {
+      c.append(
+        n("p", "仅在家长明确同意后提交姓名、年级、方向、意向和家长联系方式。"),
+      );
+      if (enabled("referrals", "create"))
+        c.append(b("推荐学员", () => referralForm(c, studentId), "primary"));
+    }
     table(
       c,
       [

@@ -408,11 +408,22 @@
     const trials = rows.filter((r) => r.stage === "trial"),
       booked = trials.filter((r) => r.trial_at).length;
 
+    vHead?.bar(
+      innerTabs(
+        "视图",
+        [
+          ["board", "看板视图"],
+          ["table", "列表视图"],
+        ],
+        lState.view,
+        (v) => {
+          lState.view = v;
+          return leads(c);
+        },
+      ),
+      n("span", "共 " + rows.length + " 条 · 本月转正 " + summary.converted + "（" + summary.conversion_rate + "%）", { class: "v-muted v-bar-hint" }),
+    );
     vHead?.actions(
-      button(lState.view === "board" ? "列表视图" : "看板视图", () => {
-        lState.view = lState.view === "board" ? "table" : "board";
-        void leads(c);
-      }),
       enabled("leads", "create") ? button("＋ 登记线索", () => leadForm(c), "primary") : null,
     );
     c.replaceChildren();
