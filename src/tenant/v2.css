@@ -3147,6 +3147,18 @@ header.v-head {
 }
 
 /* ===== 表单侧边栏统一规范 ===== */
+.ui-c1-drawer .ui-sheet-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--ui-divider);
+}
+.ui-c1-drawer .ui-sheet-title {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.ui-c1-drawer .ui-sheet-body {
+  padding: 14px 24px 0;
+}
 .v-std-form {
   display: flex;
   flex-direction: column;
@@ -3156,20 +3168,27 @@ header.v-head {
 .v-fgroup {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  padding: 16px 0;
+  gap: 12px 14px;
+  padding: 13px 0;
   border-bottom: 1px solid var(--ui-divider);
 }
 .v-fgroup:first-child {
-  padding-top: 4px;
+  padding-top: 2px;
+}
+.v-fgroup:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 8px;
 }
 .v-fgroup > h3 {
   grid-column: 1 / -1;
-  margin: 0;
-  font-size: 13px;
+  margin: 0 0 2px;
+  padding-left: 8px;
+  border-left: 3px solid var(--ui-primary);
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--ui-primary);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
 }
 .v-fgroup > .is-wide {
   grid-column: 1 / -1;
@@ -3179,8 +3198,31 @@ header.v-head {
   margin: 0;
   min-width: 0;
 }
+.v-fgroup > .ui-field.is-dimmed {
+  opacity: 0.55;
+}
+.v-dur-pill {
+  margin: -2px 0 0;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ui-primary) 7%, var(--ui-panel));
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 16%, transparent);
+  color: var(--ui-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.v-lesson-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.v-lesson-status:empty {
+  display: none;
+}
 .v-std-form .ui-field > label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--ui-secondary);
 }
@@ -3189,7 +3231,7 @@ header.v-head {
   color: var(--ui-error);
 }
 .v-fadv {
-  padding: 12px 0;
+  padding: 10px 0;
 }
 .v-fadv > summary {
   cursor: pointer;
@@ -3208,10 +3250,11 @@ header.v-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: auto;
   padding: 12px 0;
   border-top: 1px solid var(--ui-border);
   background: var(--ui-panel);
+  box-shadow: 0 -6px 16px -10px rgba(24, 18, 36, 0.08);
 }
 .v-form-foot > :first-child {
   flex: 1;
@@ -3223,6 +3266,9 @@ header.v-head {
 }
 .v-form-foot > .ui-button {
   margin: 0;
+}
+.v-form-foot .ui-button-face {
+  border-radius: 9px;
 }
 .v-color-field .v-swatches {
   display: flex;
@@ -3270,7 +3316,7 @@ form.v-std-form {
   gap: 0;
 }
 .v-std-form > :not(.v-form-foot):last-of-type {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 .v-std-form .ui-date > .ui-date-row,
 .v-std-form .ui-date > .ui-control,

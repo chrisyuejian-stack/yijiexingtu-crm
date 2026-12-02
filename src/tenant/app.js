@@ -2677,10 +2677,18 @@ const FORM_LAYOUT = {
   locations: { groups: [["", ["name", "campus", "capacity", "offsite", "active"]]], advanced: ["sort_order"] },
   schedule_templates: {
     groups: [
-      ["时间", ["weekday", "start_time", "unit_minutes"]],
+      ["时间与课时", ["weekday", "start_time", "unit_minutes", "units"]],
+      ["课程与地点", ["course_type_id", "teacher_id", "mode", "location_id", "assistant_id"]],
       ["有效期", ["date_from", "date_to"]],
-      ["课程", ["course_type_id", "teacher_id", "assistant_id", "location_id", "mode", "units"]],
     ],
+  },
+  lessons: {
+    groups: [
+      ["时间与地点", ["start_at", "mode", "location_id"]],
+      ["课程与师资", ["course_type_id", "teacher_id", "unit_minutes", "units", "assistant_id", "note"]],
+      ["", []],
+    ],
+    wide: ["start_at"],
   },
   schedule_enrollments: { groups: [["", ["student_id", "template_id", "date_from", "date_to"]]] },
   student_schedule_blocks: { groups: [["", ["student_id", "weekday", "start_time", "end_time", "label", "active"]]] },
@@ -2784,6 +2792,7 @@ async function courseFields(form, row = {}) {
   const syncMode = () => {
     location.disabled = mode.value === "online";
     location.required = mode.value !== "online";
+    location.closest(".ui-field, .field")?.classList.toggle("is-dimmed", mode.value === "online");
   };
   syncMode();
   mode.addEventListener("change", syncMode);
@@ -2805,7 +2814,7 @@ async function courseFields(form, row = {}) {
   const units = field(form, "课时数", "units", "number", row.units ?? types.find(x=>x.id===course.value)?.units_per_lesson ?? 1);
   units.step = "0.5";
   units.min = "1";
-  const total = el("p", "", {class:"muted", "data-duration-summary":""});
+  const total = el("p", "", {class:"muted v-dur-pill is-wide", "data-duration-summary":""});
   form.append(total);
   const updateDuration = () => {
     const exactMinutes = Number(form.elements.unit_minutes.value) * Number(form.elements.units.value);
@@ -2813,7 +2822,7 @@ async function courseFields(form, row = {}) {
     const start = form.elements.start_time?.value || form.elements.start_at?.value?.slice(11,16) || form.querySelector('[name=time]')?.value;
     const from = start ? Number(start.slice(0,2))*60+Number(start.slice(3,5)) : null;
     const end = from === null ? "" : String(Math.floor((from+minutes)/60)).padStart(2,"0")+":"+String((from+minutes)%60).padStart(2,"0");
-    total.textContent = "共 " + minutes + " 分钟" + (start ? "，"+start+"–"+end : "") + (Number.isInteger(exactMinutes) ? "" : "（按分钟取整）");
+    total.textContent = "共 " + minutes + " 分钟" + (start ? " · "+start+"–"+end : "") + (Number.isInteger(exactMinutes) ? "" : "（按分钟取整）");
   };
   form.addEventListener("input", updateDuration);
   form.addEventListener("change", updateDuration);
@@ -3219,6 +3228,14 @@ async function lessonForm(c, row = {}) {
     close();
     await schedulePage(c);
   });
+  standardForm(form, FORM_LAYOUT.lessons, close);
+  const totalSummary = form.querySelector("[data-duration-summary]");
+  const unitsField = form.elements.units?.closest?.(".ui-field, .field");
+  if (totalSummary && unitsField) unitsField.after(totalSummary);
+  const statusDock = el("div", null, { class: "v-lesson-status" });
+  statusDock.append(live, conflictNotice, forceBox);
+  const formFoot = form.querySelector(":scope > .v-form-foot");
+  if (formFoot) formFoot.before(statusDock);
   panel.append(form);
 }
 // ---------- 实时冲突预查（只在页面里算，帮助挑时间；保存时仍以服务器检查为准） ----------
