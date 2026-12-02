@@ -113,12 +113,12 @@ jobs:
           failed_steps=$(gh run view "$RUN_ID" --json jobs --jq '[.jobs[] | select(.conclusion == "failure") | "\(.name): \(([.steps[] | select(.conclusion == "failure") | .name] | join(", ")))"] | join("; ")')
           last_ok=$(gh run list --workflow deploy.yml --branch main --status success --limit 1 --json headSha,url --jq '.[0] | if . then "\(.headSha[0:7]) (\(.url))" else "暂无成功记录" end')
           body=$(cat <<EOF
-部署或冒烟检查失败，请值班 AI 按 \`docs/agents/ops.md\` 处理：
+          部署或冒烟检查失败，请值班 AI 按 \`docs/agents/ops.md\` 处理：
 
-- 运行链接：${RUN_URL}
-- 失败步骤：${failed_steps:-未知}
-- 触发提交：\`${SHORT_SHA}\`
-- 最近一次成功部署：${last_ok}
-EOF
-)
+          - 运行链接：${RUN_URL}
+          - 失败步骤：${failed_steps:-未知}
+          - 触发提交：\`${SHORT_SHA}\`
+          - 最近一次成功部署：${last_ok}
+          EOF
+          )
           gh issue create --title "$title" --label task --body "$body"
