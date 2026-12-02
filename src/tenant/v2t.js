@@ -393,7 +393,7 @@
   // ---------- 招生线索看板 ----------
   // 阶段固定：新咨询 / 跟进中 / 已试听 / 已转正 / 已流失（标签取服务器 lead_stages）。
   const STAGES = ["new", "contacted", "trial", "enrolled", "lost"];
-  const lState = { view: "board" };
+  const lState = { view: "board", source: "", q: "", showAllLost: false };
   const stageLabel = (s) => me.labels.lead_stages?.[s] || s;
   async function leads(c) {
     const [rows, summary] = await Promise.all([R().take("tools/leads"), api("c3/leads-summary")]);
@@ -405,6 +405,11 @@
     const sources = new Map();
     for (const r of rows.filter((x) => x.created_at >= monthStart)) sources.set(r.source || "未填来源", (sources.get(r.source || "未填来源") || 0) + 1);
     const srcText = [...sources].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => k + " " + v).join(" · ");
+    const allSources = new Map();
+    for (const r of rows) {
+      const key = r.source || "未填来源";
+      allSources.set(key, (allSources.get(key) || 0) + 1);
+    }
     const trials = rows.filter((r) => r.stage === "trial"),
       booked = trials.filter((r) => r.trial_at).length;
 
@@ -436,24 +441,50 @@
         K("今天要跟进", String(dueToday), late ? "已逾期 " + late : "没有逾期", late || dueToday ? "warn" : ""),
       ]),
     );
-    if (lState.view === "table") {
-      const host = n("div", null, { class: "panel v-lead-table" });
-      R().table(
-        host,
-        [
-          { key: "name", label: "姓名" },
-          { key: "stage", label: "阶段", render: (r) => stageLabel(r.stage) },
-          { key: "grade", label: "年级", render: (r) => r.grade || "—" },
-          { key: "source", label: "来源", render: (r) => r.source || "未填来源" },
-          { key: "direction", label: "意向方向", render: (r) => r.direction || "待补充" },
-          { key: "next_followup", label: "下次回访", render: (r) => (r.next_followup ? P().dayLabel(r.next_followup) : "—") },
-        ],
-        rows,
-        { rowAction: (r) => globalThis.ChannelC3.leadDetail(c, r), empty: "登记的咨询会显示在这里。" },
-      );
-      c.append(host);
-      return;
-    }
+    const filterBar = n("div", null, { class: "v-lead-filter" });
+    const pills = n("div", null, { class: "v-lead-pills", role: "group", "aria-label": "按来源筛选" });
+    const contentHost = n("div", null, { class: "v-lead-body" });
+    const searchInput = n("input", null, {
+      type: "search",
+      class: "ui-control v-lead-search",
+      placeholder: "搜姓名、年级、方向或备注…",
+      "aria-label": "搜索线索",
+      value: lState.q,
+    });
+    filterBar.append(pills, searchInput);
+    c.append(filterBar, contentHost);
+
+    const filterRows = () => {
+      const q = lState.q.trim().toLowerCase();
+      return rows.filter((r) => {
+        if (lState.source && (r.source || "未填来源") !== lState.source) return false;
+        if (!q) return true;
+        return [r.name, r.grade, r.direction, r.source, r.note].some((v) => String(v || "").toLowerCase().includes(q));
+      });
+    };
+
+    const renderPills = () => {
+      pills.replaceChildren();
+      const mkPill = (label, val, count) => {
+        const b = n("button", null, {
+          type: "button",
+          class: "v-lead-pill" + (lState.source === val ? " is-on" : ""),
+          "aria-pressed": String(lState.source === val),
+        });
+        b.append(n("span", label), n("em", String(count)));
+        b.addEventListener("click", () => {
+          lState.source = val;
+          renderPills();
+          renderBody();
+        });
+        return b;
+      };
+      pills.append(mkPill("全部来源", "", rows.length));
+      for (const [k, cnt] of [...allSources].sort((a, b) => b[1] - a[1])) {
+        pills.append(mkPill(k, k, cnt));
+      }
+    };
+
     const moveLead = async (row, stage) => {
       if (!row || !UI.leadMoveAllowed(row.stage, stage) || !enabled("leads", "update")) return;
       try {
@@ -464,36 +495,82 @@
       }
     };
     const ADJ = ["new", "contacted", "trial", "lost"];
-    const board = n("div", null, { class: "v-lead-board" });
-    let dragging = null;
-    for (const stage of STAGES) {
-      const items = rows.filter((r) => r.stage === stage);
-      const col = n("section", null, { class: "v-lead-col v-stage-" + stage, "data-stage": stage });
-      const h = n("header");
-      h.append(n("h3", stageLabel(stage)), n("span", String(items.length), { class: "v-lead-count" }));
-      col.append(h);
-      const drop = (on) => col.classList.toggle("is-over", on);
-      col.addEventListener("dragover", (e) => {
-        if (dragging && UI.leadMoveAllowed(dragging.stage, stage)) {
+
+    const renderBody = () => {
+      const visible = filterRows();
+      contentHost.replaceChildren();
+      if (lState.view === "table") {
+        const host = n("div", null, { class: "panel v-lead-table" });
+        R().table(
+          host,
+          [
+            { key: "name", label: "姓名" },
+            { key: "stage", label: "阶段", render: (r) => stageLabel(r.stage) },
+            { key: "grade", label: "年级", render: (r) => r.grade || "—" },
+            { key: "source", label: "来源", render: (r) => r.source || "未填来源" },
+            { key: "direction", label: "意向方向", render: (r) => r.direction || "待补充" },
+            { key: "next_followup", label: "下次回访", render: (r) => (r.next_followup ? P().dayLabel(r.next_followup) : "—") },
+          ],
+          visible,
+          { rowAction: (r) => globalThis.ChannelC3.leadDetail(c, r), empty: "没有匹配的线索。" },
+        );
+        contentHost.append(host);
+        return;
+      }
+      const board = n("div", null, { class: "v-lead-board" });
+      let dragging = null;
+      const buildCol = (stage) => {
+        const items = visible.filter((r) => r.stage === stage);
+        const col = n("section", null, { class: "v-lead-col v-stage-" + stage, "data-stage": stage });
+        const h = n("header");
+        h.append(n("h3", stageLabel(stage)), n("span", String(items.length), { class: "v-lead-count" }));
+        col.append(h);
+        const drop = (on) => col.classList.toggle("is-over", on);
+        col.addEventListener("dragover", (e) => {
+          if (dragging && UI.leadMoveAllowed(dragging.stage, stage)) {
+            e.preventDefault();
+            drop(true);
+          }
+        });
+        col.addEventListener("dragleave", (e) => {
+          if (!col.contains(e.relatedTarget)) drop(false);
+        });
+        col.addEventListener("drop", async (e) => {
           e.preventDefault();
-          drop(true);
+          drop(false);
+          await moveLead(dragging, stage);
+        });
+        const list = n("div", null, { class: "v-lead-list" });
+        const shown = stage === "lost" && !lState.showAllLost ? items.slice(0, 2) : items;
+        for (const r of shown) list.append(leadCard(c, r, stage, (x) => (dragging = x), moveLead, ADJ));
+        if (!items.length) list.append(n("p", stage === "enrolled" ? "试听后转为学员的会出现在这里。" : "暂无", { class: "v-lead-empty" }));
+        col.append(list);
+        if (stage === "lost" && items.length > 2) {
+          const toggle = n("button", lState.showAllLost ? "收起已流失" : "展开全部 " + items.length + " 条", {
+            type: "button",
+            class: "v-lead-more",
+          });
+          toggle.addEventListener("click", () => {
+            lState.showAllLost = !lState.showAllLost;
+            renderBody();
+          });
+          col.append(toggle);
         }
-      });
-      col.addEventListener("dragleave", (e) => {
-        if (!col.contains(e.relatedTarget)) drop(false);
-      });
-      col.addEventListener("drop", async (e) => {
-        e.preventDefault();
-        drop(false);
-        await moveLead(dragging, stage);
-      });
-      const list = n("div", null, { class: "v-lead-list" });
-      for (const r of items) list.append(leadCard(c, r, stage, (x) => (dragging = x), moveLead, ADJ));
-      if (!items.length) list.append(n("p", stage === "enrolled" ? "试听后转为学员的会出现在这里。" : "暂无", { class: "v-lead-empty" }));
-      col.append(list);
-      board.append(col);
-    }
-    c.append(board, n("p", "拖动卡片或点击阶段切换按钮可在相邻阶段间移动；“已转正”需在已试听卡片上点“转为正式学员”。", { class: "v-muted v-lead-hint" }));
+        return col;
+      };
+      for (const stage of ["new", "contacted", "trial"]) board.append(buildCol(stage));
+      const endStack = n("div", null, { class: "v-lead-end-col" });
+      endStack.append(buildCol("enrolled"), buildCol("lost"));
+      board.append(endStack);
+      contentHost.append(board, n("p", "拖动卡片或点击阶段切换按钮可在相邻阶段间移动；“已转正”需在已试听卡片上点“转为正式学员”。", { class: "v-muted v-lead-hint" }));
+    };
+
+    searchInput.addEventListener("input", () => {
+      lState.q = searchInput.value;
+      renderBody();
+    });
+    renderPills();
+    renderBody();
   }
   function leadCard(c, r, stage, setDrag, moveLead, adj = ["new", "contacted", "trial", "lost"]) {
     const today = todayBJ();
@@ -1358,9 +1435,27 @@
         );
     next.append(nextRow);
     view.body.append(next);
-    // 跟进备注：直接改
+    // 跟进备注：时间线解析 + 直接编辑
     const noteSec = n("section", null, { class: "v-ld-sec" });
-    noteSec.append(n("h4", "跟进备注"));
+    noteSec.append(n("h4", "回访记录与备注"));
+    const noteLines = String(row.note || "")
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (noteLines.length) {
+      const tl = n("ol", null, { class: "v-ld-timeline", "aria-label": "回访记录时间线" });
+      for (const raw of noteLines) {
+        const m = raw.match(/^((?:20\d{2}[-/.])?\d{1,2}[-/.]\d{1,2})\s*(?:回访[:：]?\s*)?(.*)$/);
+        const li = n("li", null, { class: "v-ld-tl-item" });
+        if (m) {
+          li.append(n("time", m[1]), n("span", m[2] || raw));
+        } else {
+          li.append(n("span", raw));
+        }
+        tl.append(li);
+      }
+      noteSec.append(tl);
+    }
     if (canEdit) {
       const area = n("textarea", null, { class: "ui-control", rows: "4", maxlength: "6000", "aria-label": "跟进备注", placeholder: "家长关心什么、上次聊到哪、下一步做什么" });
       area.value = row.note || "";
@@ -1372,7 +1467,7 @@
           await refresh();
         }),
       );
-    } else noteSec.append(n("p", row.note || "没有备注。", { class: "preserve-text" }));
+    } else if (!noteLines.length) noteSec.append(n("p", "没有备注。", { class: "preserve-text" }));
     view.body.append(noteSec);
     // 操作
     const ops = n("div", null, { class: "v-ld-ops" });
