@@ -2789,10 +2789,40 @@ async function courseFields(form, row = {}) {
     ],
     row.mode || "offline",
   );
+  const modeWrap = mode.closest(".ui-field, .field");
+  const modeSeg = el("div", null, { class: "v-seg", role: "radiogroup", "aria-label": "上课方式" });
+  const modeBtns = [
+    { id: "offline", name: "线下" },
+    { id: "online", name: "线上" },
+  ].map((opt) => {
+    const b = el("button", opt.name, {
+      type: "button",
+      class: "v-seg-btn",
+      role: "radio",
+      "aria-checked": String((row.mode || "offline") === opt.id),
+      "data-seg": opt.id,
+    });
+    b.addEventListener("click", () => {
+      if (mode.value === opt.id) return;
+      mode.value = opt.id;
+      mode.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    modeSeg.append(b);
+    return b;
+  });
+  if (modeWrap) {
+    modeWrap.classList.add("v-seg-field");
+    modeWrap.append(modeSeg);
+  }
   const syncMode = () => {
     location.disabled = mode.value === "online";
     location.required = mode.value !== "online";
     location.closest(".ui-field, .field")?.classList.toggle("is-dimmed", mode.value === "online");
+    for (const b of modeBtns) {
+      const on = b.dataset.seg === mode.value;
+      b.setAttribute("aria-checked", String(on));
+      b.classList.toggle("is-on", on);
+    }
   };
   syncMode();
   mode.addEventListener("change", syncMode);
@@ -2814,15 +2844,40 @@ async function courseFields(form, row = {}) {
   const units = field(form, "课时数", "units", "number", row.units ?? types.find(x=>x.id===course.value)?.units_per_lesson ?? 1);
   units.step = "0.5";
   units.min = "1";
-  const total = el("p", "", {class:"muted v-dur-pill is-wide", "data-duration-summary":""});
-  form.append(total);
+  const durBar = el("div", null, { class: "v-dur-bar v-dur-pill is-wide" });
+  const total = el("span", "", { class: "v-dur-text", "data-duration-summary": "" });
+  const presets = el("span", null, { class: "v-dur-presets", "aria-label": "常用时长" });
+  const presetDefs = [
+    { label: "45分", unit: 45, units: 1 },
+    { label: "60分", unit: 60, units: 1 },
+    { label: "90分", unit: 45, units: 2 },
+    { label: "120分", unit: 60, units: 2 },
+  ];
+  const presetBtns = presetDefs.map((p) => {
+    const b = el("button", p.label, { type: "button", class: "v-dur-chip" });
+    b.addEventListener("click", () => {
+      form.elements.unit_minutes.value = String(p.unit);
+      form.elements.units.value = String(p.units);
+      form.elements.units.dispatchEvent(new Event("input", { bubbles: true }));
+      form.elements.unit_minutes.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    presets.append(b);
+    return { b, p };
+  });
+  durBar.append(total, presets);
+  form.append(durBar);
   const updateDuration = () => {
-    const exactMinutes = Number(form.elements.unit_minutes.value) * Number(form.elements.units.value);
+    const curUnit = Number(form.elements.unit_minutes.value);
+    const curUnits = Number(form.elements.units.value);
+    const exactMinutes = curUnit * curUnits;
     const minutes = Math.round(exactMinutes);
     const start = form.elements.start_time?.value || form.elements.start_at?.value?.slice(11,16) || form.querySelector('[name=time]')?.value;
     const from = start ? Number(start.slice(0,2))*60+Number(start.slice(3,5)) : null;
     const end = from === null ? "" : String(Math.floor((from+minutes)/60)).padStart(2,"0")+":"+String((from+minutes)%60).padStart(2,"0");
     total.textContent = "共 " + minutes + " 分钟" + (start ? " · "+start+"–"+end : "") + (Number.isInteger(exactMinutes) ? "" : "（按分钟取整）");
+    for (const { b, p } of presetBtns) {
+      b.classList.toggle("is-on", curUnit === p.unit && curUnits === p.units);
+    }
   };
   form.addEventListener("input", updateDuration);
   form.addEventListener("change", updateDuration);
@@ -3229,7 +3284,7 @@ async function lessonForm(c, row = {}) {
     await schedulePage(c);
   });
   standardForm(form, FORM_LAYOUT.lessons, close);
-  const totalSummary = form.querySelector("[data-duration-summary]");
+  const totalSummary = form.querySelector(".v-dur-bar, [data-duration-summary]");
   const unitsField = form.elements.units?.closest?.(".ui-field, .field");
   if (totalSummary && unitsField) unitsField.after(totalSummary);
   const statusDock = el("div", null, { class: "v-lesson-status" });
