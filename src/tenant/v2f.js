@@ -128,9 +128,10 @@
     return box;
   }
   const keepFocus = async (c, sel, fn) => {
-    const pos = c.querySelector(sel)?.selectionStart;
+    const root = document.querySelector(".v-main") || c;
+    const pos = root.querySelector(sel)?.selectionStart;
     await fn();
-    const again = c.querySelector(sel);
+    const again = root.querySelector(sel);
     if (again && pos !== undefined) {
       again.focus();
       again.setSelectionRange(pos, pos);
@@ -324,7 +325,8 @@
         void keepFocus(c, ".v-fin-search input", () => packages(c));
       }),
     );
-    c.append(bar);
+    if (vHead?.bar && inPage(c)) vHead.bar(bar);
+    else c.append(bar);
     const q = fState.pkQ.toLowerCase();
     const shown = rows.filter(
       (r) =>

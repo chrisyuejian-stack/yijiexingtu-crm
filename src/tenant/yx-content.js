@@ -31,15 +31,25 @@ async function yxContentPage(c) {
   if (me.user?.id) people.set(me.user.id, me.user.name);
   c.replaceChildren();
   c.classList.add("yx-page", "yxv-content");
-  // 顶部：说明 + 今日 AI + 新建
-  const top = el("div", null, { class: "yxv-top" });
-  const intro = el("div");
-  intro.append(el("p", "招生内容工坊", { class: "yx-eyebrow" }), el("p", "公众号、朋友圈、小红书、海报文字、家长群通知。事实只取机构档案和你勾选的资料。", { class: "v-muted" }));
-  const right = el("div", null, { class: "yxv-top-right" });
-  if (enabled("ai", "use")) right.append(yxvUsageMeter());
-  if (enabled("content", "write")) right.append(button("＋ 新建内容", () => yxContentEditor(null, () => yxContentPage(c)), "primary"));
-  top.append(intro, right);
-  c.append(top);
+  const inPage = !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
+  if (inPage) {
+    vHead.bar(
+      el("span", "招生内容工坊", { class: "yx-eyebrow v-bar-eyebrow" }),
+      enabled("ai", "use") ? yxvUsageMeter() : null,
+      el("span", "事实只取机构档案与勾选资料", { class: "v-muted v-bar-hint" }),
+    );
+    vHead.actions(enabled("content", "write") ? button("＋ 新建内容", () => yxContentEditor(null, () => yxContentPage(c)), "primary") : null);
+  } else {
+    // 顶部：说明 + 今日 AI + 新建
+    const top = el("div", null, { class: "yxv-top" });
+    const intro = el("div");
+    intro.append(el("p", "招生内容工坊", { class: "yx-eyebrow" }), el("p", "公众号、朋友圈、小红书、海报文字、家长群通知。事实只取机构档案和你勾选的资料。", { class: "v-muted" }));
+    const right = el("div", null, { class: "yxv-top-right" });
+    if (enabled("ai", "use")) right.append(yxvUsageMeter());
+    if (enabled("content", "write")) right.append(button("＋ 新建内容", () => yxContentEditor(null, () => yxContentPage(c)), "primary"));
+    top.append(intro, right);
+    c.append(top);
+  }
   // 从场景开始
   const list = (scenes.items || []).filter((x) => x.months?.length || x.subject).slice(0, 4);
   if (list.length && enabled("content", "write")) {
