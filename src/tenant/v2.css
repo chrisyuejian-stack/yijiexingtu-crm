@@ -1936,11 +1936,11 @@ header.v-head {
 }
 .v-week-line {
   display: grid;
-  grid-template-columns: 96px 56px minmax(0, 1fr) auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 10px 0;
+  padding: 10px 8px;
   border: 0;
   border-bottom: 1px solid var(--ui-divider);
   background: none;
@@ -2006,7 +2006,7 @@ header.v-head {
   .v-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .v-kpi { padding: 12px 14px; }
   .v-kpi-value { font-size: 18px; }
-  .v-week-line { grid-template-columns: 84px 48px minmax(0, 1fr) auto; font-size: 13px; }
+  .v-week-line { grid-template-columns: 50px minmax(0, 1fr) auto; font-size: 13px; }
 }
 .v-back {
   display: flex;
@@ -2587,9 +2587,91 @@ header.v-head {
 .v-pick-row[hidden] { display: none; }
 
 /* ===== 第 6 组：固定排课按周看板 ===== */
-.v-tp-sum { margin: 0; font-size: 13px; }
+.v-tp-sum { margin: 0 0 10px; font-size: 13px; }
+.v-tp-remind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(253, 240, 223, 0.86);
+  border: 1px solid rgba(232, 145, 58, 0.28);
+  color: var(--ui-warning);
+  font-size: 13px;
+  font-weight: 500;
+}
+.v-tp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+.v-tp-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.v-tp-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(75, 56, 105, 0.08);
+  border: 1px solid var(--ui-border);
+}
+.v-tp-seg-btn {
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 4px 11px;
+  cursor: pointer;
+}
+.v-tp-seg-btn.is-on {
+  background: #ffffff;
+  color: var(--ui-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(30, 22, 48, 0.1);
+}
 .v-tp-board { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 4px; }
-.v-tp-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border-radius: var(--ui-radius-panel); background: var(--ui-neutral-bg); }
+.v-tp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--ui-radius-panel);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(75, 56, 105, 0.1);
+}
+.v-tp-col.is-today {
+  background: rgba(240, 235, 247, 0.78);
+  border-color: rgba(75, 56, 105, 0.24);
+}
+.v-tp-day-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.v-tp-today-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ui-primary);
+  color: #ffffff;
+  line-height: 1.4;
+}
 .v-tp-col > header { display: flex; justify-content: space-between; align-items: center; height: auto; min-height: 0; padding: 2px 4px; border: 0; background: none; position: static; }
 .v-tp-col h3 { margin: 0; font-size: 14px; }
 .v-tp-card {
@@ -2598,7 +2680,7 @@ header.v-head {
   gap: 3px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--ui-panel);
+  background: rgba(255, 255, 255, 0.88);
   box-shadow: inset 3px 0 0 var(--v-cat, var(--ui-primary));
   border: 1px solid var(--ui-border);
   cursor: pointer;
@@ -2606,11 +2688,87 @@ header.v-head {
 }
 .v-tp-card strong { font-size: 14px; color: var(--v-cat-text, var(--ui-text)); }
 .v-tp-card .v-muted { font-size: 12px; }
-.v-tp-card.is-off { opacity: 0.6; }
+.v-tp-card.is-off { opacity: 0.58; border-style: dashed; }
 .v-tp-time { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ui-secondary); }
 .v-tp-foot { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--ui-secondary); white-space: nowrap; }
 .v-tp-card:focus-visible, .v-cl-card:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
 .v-tp-ops { margin-top: 16px; }
+.v-tp-list { padding: 0; }
+.v-week-day {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-muted);
+  background: rgba(75, 56, 105, 0.035);
+  border-top: 1px solid var(--ui-divider);
+}
+.v-week-day.is-today {
+  color: var(--ui-primary);
+  background: rgba(75, 56, 105, 0.08);
+}
+.v-week-day em {
+  font-style: normal;
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ui-primary);
+  color: #ffffff;
+}
+.v-week-line.is-overdue {
+  background: rgba(251, 233, 235, 0.52);
+}
+.v-pay-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #271e3a 0%, #3c2d5c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f6f3fb;
+  box-shadow: 0 10px 24px -14px rgba(27, 21, 40, 0.5);
+}
+.v-pay-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: rgba(236, 229, 250, 0.84);
+}
+.v-pay-hero-tag {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.v-pay-hero-num {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.v-pay-hero-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(236, 229, 250, 0.82);
+}
+.v-pay-hero-link {
+  align-self: flex-start;
+  margin-top: 4px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #f8be78;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
 
 /* ===== 第 6 组：课程与教室 ===== */
 .v-set-body { min-width: 0; display: flex; flex-direction: column; gap: 12px; }

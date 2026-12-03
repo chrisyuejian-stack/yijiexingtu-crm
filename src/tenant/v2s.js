@@ -306,14 +306,25 @@
   }
 
   // ---------- 固定排课：按周看板 ----------
+  const tpState = { view: "board", teacherId: "", hideOff: false };
   async function templates(c) {
     // 五份数据一起取（教师、教室、课程名单多半已在缓存里）。
-    const [rows, enrollments, look, teachers, rooms] = await Promise.all([
+    const bjToday = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(new Date());
+    const todayWd = (new Date(bjToday + "T12:00:00Z").getUTCDay() + 6) % 7;
+    const [yr, mo, dy] = bjToday.split("-").map(Number);
+    const checkDate = dy >= 20 ? new Date(Date.UTC(yr, mo, 1)) : new Date(Date.UTC(yr, mo - 1, 1));
+    const checkY = checkDate.getUTCFullYear(),
+      checkM = checkDate.getUTCMonth() + 1;
+    const mFrom = `${checkY}-${String(checkM).padStart(2, "0")}-01`;
+    const mLast = new Date(Date.UTC(checkY, checkM, 0)).getUTCDate();
+    const mTo = `${checkY}-${String(checkM).padStart(2, "0")}-${String(mLast).padStart(2, "0")}`;
+    const [rows, enrollments, look, teachers, rooms, allLessons] = await Promise.all([
       R().take("data/schedule_templates"),
       R().take("data/schedule_enrollments"),
       lookups(),
       R().take("data/teachers"),
       R().take("data/locations"),
+      enabled("schedule") ? R().take("data/lessons").catch(() => null) : Promise.resolve(null),
     ]);
     const again = () => templates(c);
     // 原“学员报名”页并入这里：每节固定课的详情里直接看、加、退学员。
@@ -324,7 +335,7 @@
     c.replaceChildren();
     const live = rows.filter((r) => r.active !== 0);
     const students = new Set(enrollments.map((e) => e.student_id)).size;
-    const ends = live.map((r) => r.date_to).sort();
+    const ends = live.map((r) => r.date_to).filter((d) => !isOpenEnd(d)).sort();
     c.append(
       n(
         "p",
@@ -341,41 +352,155 @@
       );
       return;
     }
-    const board = n("div", null, { class: "v-tp-board" });
-    for (let i = 0; i < 7; i++) {
-      const col = n("section", null, { class: "v-tp-col" });
-      const list = rows.filter((r) => r.weekday === i).sort((a, b) => a.start_time.localeCompare(b.start_time));
-      const h = n("header");
-      h.append(n("h3", WD[i]), n("span", list.length ? String(list.length) : "", { class: "v-lead-count" }));
-      col.append(h);
-      for (const r of list) {
-        const who = enrollments.filter((e) => e.template_id === r.id);
-        const card = n("article", null, { class: "v-tp-card " + look.colorOf(r.course_type_id) + (r.active === 0 ? " is-off" : ""), tabindex: "0", role: "button" });
-        card.append(
-          n("span", r.start_time + "–" + endTime(r.start_time, r.duration), { class: "v-tp-time" }),
-          n("strong", r.course_name || "未设置课程"),
-          n("span", (r.teacher_name || "未设老师") + " · " + (r.location_name || "未定教室"), { class: "v-muted" }),
-        );
-        const foot = n("span", null, { class: "v-tp-foot" });
-        foot.append(n("span", r.class_id ? "班级名单" : who.length + " 位学员"), n("span", untilText(r.date_to), { class: "v-muted" }));
-        card.append(foot);
-        if (r.active === 0) card.append(chip("已停用", "muted"));
-        card.title = who.map((e) => e.student_name).join("、");
-        const openIt = () => details(c, r, who, again);
-        card.addEventListener("click", openIt);
-        card.addEventListener("keydown", (e) => e.key === "Enter" && openIt());
-        col.append(card);
-      }
-      if (!list.length) col.append(n("p", "—", { class: "v-lead-empty" }));
-      // 每天一列，列底部可快速在这一天新建固定课（星期已填好）。
-      if (enabled("templates", "create")) {
-        const add = n("button", "＋ 在" + WD[i] + "添加", { type: "button", class: "v-tp-add" });
-        add.addEventListener("click", () => recordForm(P().sink(again), "schedule_templates", { weekday: i }));
-        col.append(add);
-      }
-      board.append(col);
+    const generatedCount = (allLessons || []).filter((l) => l.template_id && l.start_at >= mFrom && l.start_at <= mTo + "T23:59").length;
+    if (live.length && allLessons && generatedCount === 0 && enabled("templates", "create")) {
+      const remind = n("div", null, { class: "v-tp-remind", role: "status" });
+      remind.append(
+        n("span", `${checkM} 月固定课程尚未生成（当前有 ${live.length} 个有效固定课模板）`),
+        button("立即生成 →", () => generate(c, look, teachers, rooms)),
+      );
+      c.append(remind);
     }
-    c.append(board);
+
+    const tpBar = n("div", null, { class: "v-tp-bar" });
+    const teacherPills = n("div", null, { class: "v-lead-pills", role: "group", "aria-label": "按教师筛选固定课" });
+    const rightCtrl = n("div", null, { class: "v-tp-ctrl" });
+    const host = n("div", null, { class: "v-tp-host" });
+    tpBar.append(teacherPills, rightCtrl);
+    c.append(tpBar, host);
+
+    const teacherCounts = new Map();
+    for (const r of rows) {
+      if (!r.teacher_id) continue;
+      const cur = teacherCounts.get(r.teacher_id) || { id: r.teacher_id, name: r.teacher_name || "未设老师", count: 0 };
+      cur.count++;
+      teacherCounts.set(r.teacher_id, cur);
+    }
+    const offCount = rows.filter((r) => r.active === 0).length;
+
+    const renderBar = () => {
+      teacherPills.replaceChildren();
+      const mkPill = (label, id, cnt) => {
+        const b = n("button", null, {
+          type: "button",
+          class: "v-lead-pill" + (tpState.teacherId === id ? " is-on" : ""),
+          "aria-pressed": String(tpState.teacherId === id),
+        });
+        b.append(n("span", label), n("em", String(cnt)));
+        b.addEventListener("click", () => {
+          tpState.teacherId = id;
+          renderBar();
+          renderBody();
+        });
+        return b;
+      };
+      teacherPills.append(mkPill("全部老师", "", rows.length));
+      for (const t of [...teacherCounts.values()].sort((a, b) => b.count - a.count)) {
+        teacherPills.append(mkPill(t.name, t.id, t.count));
+      }
+      rightCtrl.replaceChildren();
+      if (offCount) {
+        const hideBtn = n("button", tpState.hideOff ? "显示已停用 (" + offCount + ")" : "隐藏已停用", {
+          type: "button",
+          class: "v-lead-pill" + (tpState.hideOff ? " is-on" : ""),
+        });
+        hideBtn.addEventListener("click", () => {
+          tpState.hideOff = !tpState.hideOff;
+          renderBar();
+          renderBody();
+        });
+        rightCtrl.append(hideBtn);
+      }
+      const viewSeg = n("div", null, { class: "v-tp-seg", role: "group", "aria-label": "展示方式" });
+      for (const [k, label] of [["board", "周看板"], ["list", "列表"]]) {
+        const b = n("button", label, {
+          type: "button",
+          class: "v-tp-seg-btn" + (tpState.view === k ? " is-on" : ""),
+          "aria-pressed": String(tpState.view === k),
+        });
+        b.addEventListener("click", () => {
+          tpState.view = k;
+          renderBar();
+          renderBody();
+        });
+        viewSeg.append(b);
+      }
+      rightCtrl.append(viewSeg);
+    };
+
+    const renderBody = () => {
+      const visible = rows.filter((r) => {
+        if (tpState.teacherId && r.teacher_id !== tpState.teacherId) return false;
+        if (tpState.hideOff && r.active === 0) return false;
+        return true;
+      });
+      host.replaceChildren();
+      if (tpState.view === "list") {
+        const listWrap = n("div", null, { class: "panel v-tp-list" });
+        const sorted = visible.slice().sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
+        R().table(
+          listWrap,
+          [
+            { key: "weekday", label: "星期", render: (r) => WD[r.weekday] || "" },
+            { key: "start_time", label: "时间", render: (r) => r.start_time + "–" + endTime(r.start_time, r.duration) },
+            { key: "course_name", label: "课程", render: (r) => r.course_name || "未设置课程" },
+            { key: "teacher_name", label: "教师", render: (r) => r.teacher_name || "未设老师" },
+            { key: "location_name", label: "教室", render: (r) => r.location_name || "线上" },
+            {
+              key: "enrolled",
+              label: "学员",
+              render: (r) => (r.class_id ? "班级名单" : enrollments.filter((e) => e.template_id === r.id).length + " 人"),
+            },
+            { key: "date_to", label: "有效期", render: (r) => untilText(r.date_to) + (r.active === 0 ? " · 已停用" : "") },
+          ],
+          sorted,
+          { rowAction: (r) => details(c, r, enrollments.filter((e) => e.template_id === r.id), again), empty: "没有匹配的固定排课。" },
+        );
+        host.append(listWrap);
+        return;
+      }
+      const board = n("div", null, { class: "v-tp-board" });
+      for (let i = 0; i < 7; i++) {
+        const col = n("section", null, { class: "v-tp-col" + (i === todayWd ? " is-today" : "") });
+        const list = visible.filter((r) => r.weekday === i).sort((a, b) => a.start_time.localeCompare(b.start_time));
+        const h = n("header");
+        const titleWrap = n("span", null, { class: "v-tp-day-title" });
+        titleWrap.append(n("h3", WD[i]));
+        if (i === todayWd) titleWrap.append(n("span", "今天", { class: "v-tp-today-tag" }));
+        h.append(titleWrap, n("span", list.length ? String(list.length) : "", { class: "v-lead-count" }));
+        col.append(h);
+        for (const r of list) {
+          const who = enrollments.filter((e) => e.template_id === r.id);
+          const card = n("article", null, { class: "v-tp-card " + look.colorOf(r.course_type_id) + (r.active === 0 ? " is-off" : ""), tabindex: "0", role: "button" });
+          card.append(
+            n("span", r.start_time + "–" + endTime(r.start_time, r.duration), { class: "v-tp-time" }),
+            n("strong", r.course_name || "未设置课程"),
+            n("span", (r.teacher_name || "未设老师") + " · " + (r.location_name || "未定教室"), { class: "v-muted" }),
+          );
+          const foot = n("span", null, { class: "v-tp-foot" });
+          foot.append(n("span", r.class_id ? "班级名单" : who.length + " 位学员"), n("span", untilText(r.date_to), { class: "v-muted" }));
+          card.append(foot);
+          if (r.active === 0) card.append(chip("已停用", "muted"));
+          card.title = who.map((e) => e.student_name).join("、");
+          const openIt = () => details(c, r, who, again);
+          card.addEventListener("click", openIt);
+          card.addEventListener("keydown", (e) => e.key === "Enter" && openIt());
+          col.append(card);
+        }
+        if (!list.length) col.append(n("p", "—", { class: "v-lead-empty" }));
+        // 每天一列，列底部可快速在这一天新建固定课（星期已填好）。
+        if (enabled("templates", "create")) {
+          const add = n("button", "＋ 在" + WD[i] + "添加", { type: "button", class: "v-tp-add" });
+          add.addEventListener("click", () => recordForm(P().sink(again), "schedule_templates", { weekday: i }));
+          col.append(add);
+        }
+        board.append(col);
+      }
+      host.append(board);
+    };
+
+    renderBar();
+    renderBody();
   }
   // “不限”日期（1900 起 / 2099 止）一律写“长期”，不显示占位日期。
   const isOpenEnd = (d) => !d || d >= "2099-01-01";
