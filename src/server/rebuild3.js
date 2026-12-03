@@ -1,3 +1,4 @@
+import {earnedDetails,reportCutoff} from './earned-report.js';
 import { generateTemplates } from "./scheduling.js";
 import { repo } from "./repo.js";
 import { can, projectRecord } from "./permissions.js";
@@ -173,6 +174,13 @@ export async function rebuild3Api(req, env, t, user, policy, path, url, body) {
         .toISOString()
         .slice(0, 10);
     return { items: await r.c3Teachers(from, to) };
+  }
+  if(path==='/api/c3/report/earned'){
+    requireCan(user,policy,'reports','read');
+    const month=viewMonth(url,day),cutoff=reportCutoff(month,day),at=now(),ctx=await r.financeContext(month);
+    const policies=effectivePolicies({absence_policies:JSON.parse(ctx.absence_settings?.[0]?.value||'{}')});
+    const report=occurredReport(ctx,policies,cutoff,at);
+    return moneyOut({...earnedDetails(month,ctx,await r.earnedEntries(month,cutoff),policies,report,at),month});
   }
   if (path === "/api/c3/report") {
     requireCan(user, policy, "reports", "read");

@@ -32,6 +32,8 @@ const fields = new Set([
   "deposit_amount",
   "overflow",
   "other_income_amount",
+  "lesson_amount",
+  "reversal_amount",
   "suggested_price",
   "unit_price",
   "amount",
