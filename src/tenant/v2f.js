@@ -652,8 +652,148 @@
     box.append(legend, svg);
     return box;
   }
+  async function loadEarned(month) {
+    try {
+      const res = await api("c3/report/earned?month=" + encodeURIComponent(month));
+      if (res && typeof res === "object" && Array.isArray(res.items)) return res;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  const EARNED_CATS = [
+    ["all", "全部"],
+    ["lesson", "课程消课"],
+    ["other", "其他收入"],
+    ["reversal", "撤回冲红"],
+    ["unpriced", "无单价"],
+  ];
+  function renderEarnedDetails(host, earned, { filter = "all", query = "", onFixPrice } = {}) {
+    host.replaceChildren();
+    if (!earned) {
+      host.append(
+        n(
+          "p",
+          "确认收入来源明细接口正在接入中（#92），后端合入后可在此查看逐笔消课、其他收入、冲红撤回与无单价待补录明细。",
+          { class: "v-muted v-fin-note" },
+        ),
+      );
+      return;
+    }
+    let cat = filter,
+      q = query;
+    const sum = earned.summary || {};
+    const bar = n("div", null, { class: "v-earned-strip" });
+    bar.append(
+      n("span", "课程消课 " + money(sum.lesson_amount || 0)),
+      n("span", "+ 其他收入 " + money(sum.other_income_amount || 0)),
+      n("span", "冲红撤回 " + money(sum.reversal_amount || 0)),
+    );
+    if (earned.unpriced_units > 0 && onFixPrice) {
+      const fix = button("待补单价 " + earned.unpriced_units + " 课时 →", onFixPrice);
+      fix.classList.add("v-link");
+      bar.append(fix);
+    }
+    const ctrl = n("div", null, { class: "v-lead-filter" });
+    const pills = n("div", null, { class: "v-lead-pills", role: "group", "aria-label": "明细分类" });
+    const search = n("input", null, {
+      type: "search",
+      class: "ui-control v-lead-search",
+      placeholder: "搜学员、课程、老师或说明…",
+      "aria-label": "搜索确认收入明细",
+      value: q,
+    });
+    const sub = n("p", "", { class: "v-muted v-fin-note" });
+    const tableHost = n("div");
+    ctrl.append(pills, search);
+    host.append(bar, ctrl, sub, tableHost);
+
+    const draw = () => {
+      pills.replaceChildren();
+      const cntOf = {
+        all: earned.items.length,
+        lesson: earned.items.filter((x) => x.category === "lesson").length,
+        other: earned.items.filter((x) => x.category === "other").length,
+        reversal: earned.items.filter((x) => x.category === "reversal").length,
+        unpriced: earned.items.filter((x) => x.category === "unpriced").length,
+      };
+      for (const [k, label] of EARNED_CATS) {
+        const b = n("button", null, {
+          type: "button",
+          class: "v-lead-pill" + (cat === k ? " is-on" : ""),
+          "aria-pressed": String(cat === k),
+        });
+        b.append(n("span", label), n("em", String(cntOf[k] || 0)));
+        b.addEventListener("click", () => {
+          cat = k;
+          draw();
+        });
+        pills.append(b);
+      }
+      const key = q.trim().toLowerCase();
+      const items = earned.items.filter((x) => {
+        if (cat !== "all" && x.category !== cat) return false;
+        if (!key) return true;
+        return [x.student_name, x.course_name, x.teacher_name, x.package_name, x.source_label, x.note].some((v) =>
+          String(v || "").toLowerCase().includes(key),
+        );
+      });
+      const total = items.reduce((s, x) => s + Number(x.amount || 0), 0);
+      sub.textContent = "筛选结果 " + items.length + " 笔 · 合计 " + money(total);
+      tableHost.replaceChildren(
+        vtable(
+          [
+            { label: "入账日", value: (x) => String(x.date || "").slice(5) || "—" },
+            { label: "来源", value: (x) => x.source_label || x.category },
+            { label: "学员", value: (x) => x.student_name || "—" },
+            { label: "课程 / 说明", value: (x) => x.course_name || x.note || "—" },
+            { label: "老师", value: (x) => x.teacher_name || "—" },
+            {
+              label: "课时",
+              num: true,
+              value: (x) => (x.units === null || x.units === undefined ? "—" : String(x.units)),
+            },
+            {
+              label: "确认金额",
+              num: true,
+              value: (x) => (x.category === "unpriced" ? "待补单价" : money(x.amount)),
+            },
+          ],
+          items,
+          { empty: "没有匹配的确认收入明细。", cls: "is-flat" },
+        ),
+      );
+    };
+    search.addEventListener("input", () => {
+      q = search.value;
+      draw();
+    });
+    draw();
+  }
+  async function openEarnedDrawer(c, month, opts = {}) {
+    const view = UI.drawer({
+      title: "确认收入来源明细",
+      subtitle: month + " · 课程消课 + 其他收入 − 冲红撤回",
+    });
+    const host = n("div", null, { class: "v-earned-drawer-body" });
+    host.append(n("p", "正在读取明细…", { class: "v-muted" }));
+    view.body.append(host);
+    const earned = opts.earned || (await loadEarned(month));
+    renderEarnedDetails(host, earned, {
+      filter: opts.filter || "all",
+      query: opts.query || "",
+      onFixPrice: async () => {
+        await view.close();
+        fState.pkStatus = "pending_price";
+        return packages(c);
+      },
+    });
+  }
   async function reports(c) {
-    const data = await api("c3/report?month=" + financeMonth);
+    const [data, earned] = await Promise.all([
+      api("c3/report?month=" + financeMonth),
+      loadEarned(financeMonth),
+    ]);
     const hasEarned = "earned_amount" in data,
       basis = hasEarned ? fState.basis : "cash",
       earnedMissing = basis === "earned" && data.earned_amount === null;
@@ -678,19 +818,26 @@
     const income = basis === "earned" ? data.earned_amount : data.tuition_amount,
       profit = basis === "earned" ? data.profit_earned : "profit_cash" in data ? data.profit_cash : data.profit_amount;
     const kpis = [];
-    if ("tuition_amount" in data)
-      kpis.push(
-        P().kpi(
-          basis === "earned" ? "确认收入" : "实收现金",
-          earnedMissing ? "—" : money(income),
-          basis === "earned"
-            ? earnedMissing
-              ? "该月在新口径上线前已锁定，只有实收口径"
-              : "已消耗课时 × 课时包单价" + (data.unpriced_units ? " · 另有 " + data.unpriced_units + " 课时无单价未计入" : "")
-            : "按收款日期",
-          "money",
-        ),
+    if ("tuition_amount" in data) {
+      const incomeCard = P().kpi(
+        basis === "earned" ? "确认收入" : "实收现金",
+        earnedMissing ? "—" : money(income),
+        basis === "earned"
+          ? earnedMissing
+            ? "该月在新口径上线前已锁定，只有实收口径"
+            : (earned ? "点击查看来源明细 →" : "已消耗课时 × 课时包单价") + (data.unpriced_units ? " · 另有 " + data.unpriced_units + " 课时无单价未计入" : "")
+          : "按收款日期",
+        "money",
       );
+      if (basis === "earned" && !earnedMissing) {
+        incomeCard.classList.add("is-click");
+        incomeCard.tabIndex = 0;
+        incomeCard.setAttribute("role", "button");
+        incomeCard.addEventListener("click", () => openEarnedDrawer(c, financeMonth, { earned }));
+        incomeCard.addEventListener("keydown", (e) => e.key === "Enter" && openEarnedDrawer(c, financeMonth, { earned }));
+      }
+      kpis.push(incomeCard);
+    }
     if ("teacher_pay_amount" in data) kpis.push(P().kpi("教师课酬", money(data.teacher_pay_amount), "已发生的课及计酬缺勤"));
     if ("cost_amount" in data) kpis.push(P().kpi("其他成本", money(data.cost_amount), "不含今天之后的成本"));
     if (profit !== undefined)
@@ -703,6 +850,18 @@
         ),
       );
     if (kpis.length) c.append(P().kpis(kpis));
+    if (basis === "earned" && earned?.summary && !earnedMissing) {
+      const sumStrip = n("div", null, { class: "v-earned-strip is-banner" });
+      sumStrip.append(
+        n("strong", "本月确认收入构成"),
+        n("span", "课程消课 " + money(earned.summary.lesson_amount || 0)),
+        n("span", "+ 其他收入 " + money(earned.summary.other_income_amount || 0)),
+        n("span", "冲红撤回 " + money(earned.summary.reversal_amount || 0)),
+        n("span", null, { class: "v-spacer" }),
+        button("查看逐笔明细 →", () => openEarnedDrawer(c, financeMonth, { earned })),
+      );
+      c.append(sumStrip);
+    }
     const ops = n("div", null, { class: "v-fin-ops" });
     for (const [label, v, hint] of [
       ["已发生课次", data.lesson_count, "已销课及计费缺勤"],
@@ -726,33 +885,70 @@
       ["teachers", "按教师"],
       ["courses", "按课程"],
       ["students", "按学员"],
+      ["earned", "收入明细"],
     ];
     const box = V().panel("明细");
     const nav = n("nav", null, { class: "v-ptabs", "aria-label": "报表明细" });
     for (const [k, t] of tabs) {
-      const b = n("button", t + " · " + (data[k]?.length || 0), { type: "button", class: "v-ptab" + (fState.repTab === k ? " is-on" : "") });
+      const countText = k === "earned" ? (earned ? String(earned.items.length) : "待接入") : String(data[k]?.length || 0);
+      const b = n("button", t + " · " + countText, { type: "button", class: "v-ptab" + (fState.repTab === k ? " is-on" : "") });
       b.addEventListener("click", () => {
         fState.repTab = k;
         void reports(c);
       });
       nav.append(b);
     }
-    const rows = [...(data[fState.repTab] || [])].sort((a, b) => (b.teacher_pay_amount ?? b.units) - (a.teacher_pay_amount ?? a.units));
-    const pay = rows.some((r) => "teacher_pay_amount" in r);
     box.append(
       n("p", "授课课时用于计算课酬；确认收入按学员消耗课时 × 课时包单价计算，二者口径不同，不能直接相加对比。", { class: "v-muted v-fin-note" }),
       nav,
-      vtable(
-        [
-          { label: fState.repTab === "courses" ? "课程" : "姓名", value: (r) => r.name },
-          { label: "已发生课次", num: true, value: (r) => String(r.lesson_count) },
-          { label: fState.repTab === "students" ? "消耗课时" : "授课课时", num: true, value: (r) => String(r.units) },
-          ...(pay ? [{ label: "课酬分摊", num: true, value: (r) => cell(r.teacher_pay_amount) }] : []),
-        ],
-        rows,
-        { empty: "这个月还没有已发生的课。", cls: "is-flat" },
-      ),
     );
+    if (fState.repTab === "earned") {
+      const detHost = n("div");
+      renderEarnedDetails(detHost, earned, {
+        onFixPrice: () => {
+          fState.pkStatus = "pending_price";
+          return packages(c);
+        },
+      });
+      box.append(detHost);
+    } else {
+      const dimList = earned?.dimensions?.[fState.repTab] || [];
+      const dimMap = new Map(dimList.map((d) => [d.id || d.name, d]));
+      const rows = [...(data[fState.repTab] || [])].sort((a, b) => (b.teacher_pay_amount ?? b.units) - (a.teacher_pay_amount ?? a.units));
+      const pay = rows.some((r) => "teacher_pay_amount" in r);
+      const hasEarnedDim = dimList.length > 0;
+      const earnedOf = (r) => dimMap.get(r.id) || dimMap.get(r.name);
+      box.append(
+        vtable(
+          [
+            { label: fState.repTab === "courses" ? "课程" : "姓名", value: (r) => r.name },
+            { label: "已发生课次", num: true, value: (r) => String(r.lesson_count) },
+            { label: fState.repTab === "students" ? "消耗课时" : "授课课时", num: true, value: (r) => String(r.units) },
+            ...(pay ? [{ label: "课酬分摊", num: true, value: (r) => cell(r.teacher_pay_amount) }] : []),
+            ...(hasEarnedDim
+              ? [
+                  { label: "确认收入", num: true, value: (r) => money(earnedOf(r)?.earned_amount ?? 0) },
+                  ...(pay
+                    ? [
+                        {
+                          label: "课酬后毛利",
+                          num: true,
+                          value: (r) => money(Number(earnedOf(r)?.earned_amount ?? 0) - Number(r.teacher_pay_amount || 0)),
+                        },
+                      ]
+                    : []),
+                ]
+              : []),
+          ],
+          rows,
+          {
+            rowAction: earned ? (r) => openEarnedDrawer(c, financeMonth, { earned, query: r.name || "" }) : undefined,
+            empty: "这个月还没有已发生的课。",
+            cls: "is-flat",
+          },
+        ),
+      );
+    }
     c.append(box);
   }
 

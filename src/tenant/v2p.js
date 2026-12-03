@@ -572,12 +572,12 @@
       body.append(funds);
       jobs.push(globalThis.ChannelV2Pay.studentFunds(funds, id, row.name, () => render(c, true)).catch(() => {}));
       if (enabled("packages")) {
-        const a = n("div");
+        const a = n("div", null, { class: "v-st-credit-box" });
         body.append(n("h3", "课时包", { class: "v-section-title" }), a);
         jobs.push(creditPage(a, "packages", id));
       }
       if (enabled("tuition")) {
-        const b = n("div");
+        const b = n("div", null, { class: "v-st-credit-box" });
         body.append(n("h3", "缴费记录", { class: "v-section-title" }), b);
         jobs.push(creditPage(b, "payments", id));
       }
