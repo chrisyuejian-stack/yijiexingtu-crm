@@ -5097,6 +5097,35 @@ export function repo(env, tenantId) {
         offset,
       );
     },
+    async earnedEntries(month,cutoff) {
+      scoped();
+      const queries=[
+        `SELECT e.id,e.booked_on date,e.amount,e.unpriced_units,e.source,e.reversed_by,x.type transaction_type,
+          -x.delta units,x.student_id,s.name student_name,x.package_id,pc.name||'课时包' package_name,
+          p.unit_price,p.deleted_at package_deleted,l.id lesson_id,l.start_at,l.course_type_id,c.name course_name,
+          l.teacher_id,t.name teacher_name,x.note
+         FROM credit_income_entries e JOIN package_transactions x ON x.tenant_id=e.tenant_id AND x.id=e.id
+         LEFT JOIN packages p ON p.tenant_id=x.tenant_id AND p.id=x.package_id
+         LEFT JOIN course_types pc ON pc.tenant_id=p.tenant_id AND pc.id=p.course_type_id
+         LEFT JOIN students s ON s.tenant_id=x.tenant_id AND s.id=x.student_id
+         LEFT JOIN lesson_participants lp ON lp.tenant_id=x.tenant_id AND lp.id=x.participant_id
+         LEFT JOIN lessons l ON l.tenant_id=lp.tenant_id AND l.id=lp.lesson_id
+         LEFT JOIN course_types c ON c.tenant_id=l.tenant_id AND c.id=l.course_type_id
+         LEFT JOIN teachers t ON t.tenant_id=l.tenant_id AND t.id=l.teacher_id
+         WHERE e.tenant_id=? AND e.deleted_at IS NULL AND e.booked_on>=? AND e.booked_on<=? LIMIT 50001`,
+        `SELECT r.id,r.recognized_date date,p.amount,0 unpriced_units,'other_income' source,
+          NULL transaction_type,NULL reversed_by,NULL package_deleted,NULL units,r.student_id,s.name student_name,
+          NULL package_id,NULL package_name,NULL unit_price,NULL lesson_id,NULL start_at,
+          NULL course_type_id,NULL course_name,NULL teacher_id,NULL teacher_name,
+          r.other_category||CASE WHEN r.other_note<>'' THEN '：'||r.other_note ELSE '' END note
+         FROM student_payment_resolutions r JOIN student_payments p ON p.tenant_id=r.tenant_id AND p.id=r.id AND p.deleted_at IS NULL
+         LEFT JOIN students s ON s.tenant_id=r.tenant_id AND s.id=r.student_id
+         WHERE r.tenant_id=? AND r.kind='other_income' AND r.deleted_at IS NULL AND r.recognized_date>=? AND r.recognized_date<=? LIMIT 10001`
+      ];
+      const results=await db.batch(queries.map(q=>sql(q,tenantId,month+'-01',cutoff)));
+      if(results[0].results.length>50000||results[1].results.length>10000)fail(400,'月份明细过多，请分期归档');
+      return results.flatMap(r=>r.results||[]);
+    },
     async financeContext(month, teacherId = null, includeDebt = false, checkCheckout = false) {
       scoped();
       const from = month + "-01",
