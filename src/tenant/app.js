@@ -197,7 +197,7 @@ const BATCH_EXACT = new Set([
   "finance/receivable-summary", "c2/renewals", "system-messages", "c2/followups",
   "c2/students", "c2/students/counts", "credits/packages", "schedule-templates",
   "data/schedule_templates", "data/schedule_enrollments", "data/teachers", "data/locations",
-  "data/course_types", "data/course_categories", "data/students", "promo/recommend", "todo/summary",
+  "data/course_types", "data/course_categories", "data/students", "promo/recommend", "todo/summary", "c3/report/earned",
 ]);
 const batchable = (path) => {
   const name = path.split("?")[0];
@@ -2427,16 +2427,65 @@ async function recordForm(c, resource, row = {}) {
       );
     return input;
   };
+  const attachSeg = (selectEl, label, opts, onSwitch) => {
+    const wrap = selectEl.closest(".ui-field, .field");
+    if (!wrap) return;
+    const seg = el("div", null, { class: "v-seg", role: "radiogroup", "aria-label": label });
+    const btns = opts.map((opt) => {
+      const b = el("button", opt.name, {
+        type: "button",
+        class: "v-seg-btn",
+        role: "radio",
+        "aria-checked": String(selectEl.value === opt.id),
+        "data-seg": opt.id,
+      });
+      b.addEventListener("click", () => {
+        if (selectEl.value === opt.id) return;
+        selectEl.value = opt.id;
+        selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      seg.append(b);
+      return b;
+    });
+    wrap.classList.add("v-seg-field");
+    wrap.append(seg);
+    const sync = () => {
+      for (const b of btns) {
+        const on = b.dataset.seg === selectEl.value;
+        b.setAttribute("aria-checked", String(on));
+        b.classList.toggle("is-on", on);
+      }
+      onSwitch?.(selectEl.value, wrap);
+    };
+    sync();
+    selectEl.addEventListener("change", sync);
+  };
   if (["students", "teachers"].includes(resource)) {
     keepHint(text(resource === "students" ? "学员手机" : "手机号", "phone", "tel")).required = false;
-    select("状态", "status", [
+    const statusSel = select("状态", "status", [
       { id: "active", name: UI.personStatus({ status: "active" }, resource) },
       { id: "paused", name: UI.personStatus({ status: "paused" }, resource) },
       {
         id: "archived",
         name: resource === "teachers" ? "离职（归档）" : "归档",
       },
-    ]).value = row.status || "active";
+    ]);
+    statusSel.value = row.status || "active";
+    if (resource === "teachers") {
+      const offNote = el("p", "离职教师不出现在新建排课下拉中，历史课表与课酬结算记录完整保留。", { class: "v-seg-note", hidden: statusSel.value !== "archived" });
+      attachSeg(
+        statusSel,
+        "状态",
+        [
+          { id: "active", name: "在职" },
+          { id: "archived", name: "离职" },
+        ],
+        (val, wrap) => {
+          offNote.hidden = val !== "archived";
+          if (!offNote.isConnected) wrap.append(offNote);
+        },
+      );
+    }
     if (resource === "students") {
       for (const [label, key] of [
         ["学校", "school"],
@@ -2457,10 +2506,15 @@ async function recordForm(c, resource, row = {}) {
       consent.required = false;
       consent.checked = !!row.parent_consent_media;
     } else {
-      select("聘用类型", "employment", [
+      const empSel = select("聘用类型", "employment", [
         { id: "full_time", name: "全职" },
         { id: "part_time", name: "兼职" },
-      ]).value = row.employment || "part_time";
+      ]);
+      empSel.value = row.employment || "part_time";
+      attachSeg(empSel, "聘用类型", [
+        { id: "full_time", name: "全职" },
+        { id: "part_time", name: "兼职" },
+      ]);
       // B7：关掉后，这位老师的课不出现在发给家长的对外课表图里；普通课表不受影响。
       const shown = text("对外课表图显示这位老师的课", "show_in_timetable", "checkbox", "1");
       shown.required = false;
@@ -2505,11 +2559,17 @@ async function recordForm(c, resource, row = {}) {
         "#8C9D62",
       ].map((id) => ({ id, name: id })),
     ).value = row.color || "#8B7BB5";
-  if (resource === "students")
-    select("收费模式", "billing_mode", [
+  if (resource === "students") {
+    const billSel = select("收费模式", "billing_mode", [
       { id: "package", name: "课时包扣课" },
       { id: "overall", name: "整体收费（只记出勤课时）" },
-    ]).value = row.billing_mode || "package";
+    ]);
+    billSel.value = row.billing_mode || "package";
+    attachSeg(billSel, "收费模式", [
+      { id: "package", name: "课时包扣课" },
+      { id: "overall", name: "整体收费" },
+    ]);
+  }
   if (resource === "teachers")
     field(
       form,

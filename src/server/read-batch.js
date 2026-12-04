@@ -2,7 +2,7 @@ import { body, fail, json } from "./core.js";
 import { repo } from "./repo.js";
 import { readResponseCount } from "./security.js";
 const exact = new Set([
-  "c2/home", "schedule", "c2/unchecked", "submissions", "c2/makeups",
+  "c3/report/earned", "c2/home", "schedule", "c2/unchecked", "submissions", "c2/makeups",
   "finance/receivable-summary", "c2/renewals", "system-messages", "c2/followups",
   "c2/students", "c2/students/counts", "credits/packages", "schedule-templates",
   "data/schedule_templates", "data/schedule_enrollments", "data/teachers", "data/locations",
