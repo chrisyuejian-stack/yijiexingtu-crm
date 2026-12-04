@@ -1,4 +1,4 @@
-# 合并到 main 后自动部署到 Cloudflare Pages，并执行冒烟检查；部署或冒烟失败时自动开 Issue。
+# 合并到 main 后先核验/备份/迁移 D1，再部署 Pages 并冒烟；任一失败沿用自动开 Issue。
 # 腾讯云 CVM 迁移待域名备案完成后再接入，见 docs/automation/SETUP.md。
 name: Deploy
 on:
@@ -33,9 +33,32 @@ jobs:
       - run: npm run build && npm test
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist }
-  cloudflare:
+  migrate:
     if: github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true
     needs: build
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+      D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Verify ledger, back up and migrate D1
+        run: node scripts/d1-migrate.mjs
+      - name: Preserve migration backup and recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-migration-${{ github.run_id }}
+          path: work/d1-migrate
+          if-no-files-found: ignore
+          retention-days: 14
+  cloudflare:
+    if: github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true
+    needs: [build, migrate]
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -54,8 +77,8 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CF_PAGES_PROJECT == ''
         run: echo "未配置 CLOUDFLARE_API_TOKEN 或 CF_PAGES_PROJECT，跳过"
   smoke:
-    needs: [build, cloudflare]
-    if: ${{ !cancelled() && (needs.cloudflare.result == 'success' || needs.cloudflare.result == 'skipped') }}
+    needs: [build, migrate, cloudflare]
+    if: ${{ !cancelled() && (inputs.skip_deploy == true || (needs.migrate.result == 'success' && needs.cloudflare.result == 'success')) }}
     runs-on: ubuntu-latest
     env:
       BASE_URL: ${{ inputs.smoke_url || vars.PROD_URL }}
@@ -90,7 +113,7 @@ jobs:
           echo "::error::冒烟检查 3 次均未通过（${base}）"
           exit 1
   notify_failure:
-    needs: [build, cloudflare, smoke]
+    needs: [build, migrate, cloudflare, smoke]
     if: ${{ failure() }}
     runs-on: ubuntu-latest
     env:
