@@ -444,7 +444,7 @@ async function yxPlansPage(c) {
         action: hasFilter
           ? { label: "清空筛选", onSelect: () => ((st.status = ""), (st.q = ""), (st.party = ""), yxPlansPage(c)) }
           : enabled("plans", "write")
-            ? { label: "＋ 新建方案", onSelect: () => yxhNewPlan(() => yxPlansPage(c)) }
+            ? { label: "立即创建首份方案", onSelect: () => yxhNewPlan(() => yxPlansPage(c)) }
             : undefined,
       }),
     );

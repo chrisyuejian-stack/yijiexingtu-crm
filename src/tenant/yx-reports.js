@@ -59,7 +59,7 @@ async function yxReportsPage(c) {
     return c.append(
       UI.empty({
         text: "还没有成长报告批次，按学期或集训阶段创建后即可批量起草与打分。",
-        action: yxrCanWrite() ? { label: "＋ 新建报告批次", onSelect: () => yxrBatchForm(() => yxReportsPage(c)) } : undefined,
+        action: yxrCanWrite() ? { label: "创建首个报告批次", onSelect: () => yxrBatchForm(() => yxReportsPage(c)) } : undefined,
       }),
     );
   }
