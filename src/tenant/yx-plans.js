@@ -849,7 +849,8 @@ async function yxpExport(st, revisionId) {
   try {
     r = await api("plans/" + encodeURIComponent(st.doc.id) + "/export", "POST", body);
   } catch (e) {
-    if (e.code === "check_failed" && me.user.roles.includes("supervisor") && /预算/.test(JSON.stringify(e.details || e.message))) {
+    const canForceBudget = (me?.user?.roles || []).some((role) => ["supervisor", "consultant", "academic"].includes(role));
+    if (e.code === "check_failed" && canForceBudget && /预算|over_budget/.test(JSON.stringify(e.details || e.message))) {
       if (!(await UI.confirm({ title: "方案超出预算，仍然导出？", consequence: "会记录在操作日志里。" }))) return;
       r = await api("plans/" + encodeURIComponent(st.doc.id) + "/export", "POST", { ...body, force: ["over_budget"] });
     } else throw e;

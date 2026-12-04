@@ -695,12 +695,13 @@ function shell() {
             label: "招生",
             icon: "link",
             tabs: [
-              register("enrol-referrals", "合作升学", "referrals", (c) =>
-                referralsPage(c),
-              ),
               register("enrol-promo", "推广中心", "promo", (c) =>
                 promoCenter(c),
               ),
+              register("enrol-referrals", "合作升学", "referrals", async (c) => {
+                await referralsPage(c);
+                polishReferralsView(c);
+              }),
             ],
           },
         ]
@@ -6806,19 +6807,63 @@ async function leadForm(c, row = {}) {
   if (topOps.children.length) f.prepend(topOps);
   panel.append(f);
 }
+function buildReferralsKpis(total, pending, enrolled) {
+  const bar = el("div", null, { class: "v-ref-kpis", "aria-label": "合作升学概览" });
+  for (const [label, val, sub, cls] of [
+    ["累计升学推荐", total, "家长明确授权后登记归档", ""],
+    ["待确认接收", pending, "已提交待合作顾问对接", pending ? "is-warn" : ""],
+    ["已接收跟进", enrolled, "合作升学规划服务跟进中", enrolled ? "is-ok" : ""],
+  ]) {
+    const item = el("div", null, { class: "v-ref-kpi" + (cls ? " " + cls : "") });
+    const num = el("p", null, { class: "v-ref-kpi-val" });
+    num.append(el("strong", String(val)), el("span", "人"));
+    item.append(el("span", label, { class: "v-ref-kpi-label" }), num, el("small", sub));
+    bar.append(item);
+  }
+  return bar;
+}
+function polishReferralsView(c) {
+  if (!c || c.querySelector(".v-ref-kpis")) return;
+  const rows = [...c.querySelectorAll(".ui-data-table tbody tr")];
+  const pending = rows.filter((r) => r.textContent?.includes("已提交")).length;
+  const enrolled = rows.filter((r) => r.textContent?.includes("已接收")).length;
+  c.prepend(buildReferralsKpis(rows.length, pending, enrolled));
+}
 async function referralsPage(c, studentId = null, offset = 0) {
   const data = await toolPage("referrals", studentId, offset);
-  c.replaceChildren(
+  const head = el("div", null, { class: "v-ref-head" });
+  const copy = el("div", null, { class: "v-ref-head-copy" });
+  copy.append(
     el("h1", "合作升学服务"),
     el(
       "p",
       "仅在家长明确同意后登记推荐。提交资料仅包含姓名、年级、专业方向、升学意向及家长联系方式。",
+      { class: "v-muted" },
     ),
   );
+  head.append(copy);
   if (enabled("referrals", "create"))
-    c.append(
+    head.append(
       button("登记同意并提交", () => referralForm(c, studentId), "primary"),
     );
+  const pending = data.items.filter((x) => x.status === "submitted").length,
+    enrolled = data.items.filter((x) => x.status === "received").length;
+  c.replaceChildren(
+    head,
+    buildReferralsKpis(data.items.length, pending, enrolled),
+  );
+  if (!data.items.length) {
+    c.append(
+      UI.empty({
+        text: "还没有合作升学推荐。经家长明确同意后，可登记学员升学意向与家长授权信息。",
+        action: enabled("referrals", "create")
+          ? button("登记同意并提交", () => referralForm(c, studentId), "primary")
+          : null,
+      }),
+    );
+    return;
+  }
+  const list = el("div", null, { class: "v-ref-list" });
   for (const row of data.items) {
     const p = card(
       row.name,
@@ -6854,8 +6899,9 @@ async function referralsPage(c, studentId = null, offset = 0) {
           await referralsPage(c, studentId, offset);
         }),
       );
-    c.append(p);
+    list.append(p);
   }
+  c.append(list);
   pager(c, data.next_offset, offset, (n) => referralsPage(c, studentId, n));
 }
 async function referralForm(c, studentId) {

@@ -3,6 +3,7 @@
 const YXP2_MODS = { basic: "基本信息", assessment: "学员测评", strategy: "学习 / 申请策略", path: "学习路径", timeline: "关键节点时间线", courses: "课程计划", teachers: "师资", fees: "费用与缴费", goals: "目标院校 / 目标", photos: "附加照片页", about: "机构介绍" };
 const YXP2_TL = { grade_exam: "考级", competition: "比赛", art_exam: "艺考", application_deadline: "申请截止", performance: "演出", other: "其他" };
 const YXP2_BILL = { per_unit: ["units", "课时"], per_term: ["terms", "期"], per_semester: ["semesters", "学期"], per_month: ["months", "个月"], package: ["packages", "包"] };
+const YXP2_QTY = YXP2_BILL;
 const YXP2_DOCKEYS = ["doc_version", "student_id", "source_lead_id", "subject", "title", "style", "meta", "module_order", "modules"];
 const YXP2_READONLY = ["id", "version", "status", "current_revision_id", "sent_revision_id", "signed_revision_id", "updated_at", "updated_by", "party", "party_name", "stored_doc_version", "converted_from", "brief", "warnings", "reference", "id_map", "computed", "applied_suggestion_ids"];
 const yxp2Money = (v) => (v == null ? "—" : "¥" + Number(v).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -491,7 +492,16 @@ const yxp2Mod = {
           s.addEventListener("change", () => {
             const t = st.teachers.find((x) => x.id === s.value);
             if (!t) return;
-            g.members.push({ id: yxp2Tmp("tm"), teacher_id: t.id, name: t.name, title: t.title || "", introduction: t.bio || t.introduction || "", photo_image_id: null, proposed: false });
+            const profT = (st.profile?.teachers || []).find((pt) => pt.teacher_id === t.id || (pt.name && pt.name === t.name));
+            g.members.push({
+              id: yxp2Tmp("tm"),
+              teacher_id: t.id,
+              name: t.name,
+              title: t.title || profT?.title || "",
+              introduction: t.bio || t.introduction || profT?.introduction || profT?.bio || "",
+              photo_image_id: profT?.photo_image_id || null,
+              proposed: false,
+            });
             mark();
             rerender();
           });
@@ -571,6 +581,44 @@ const yxp2Mod = {
     });
     b.append(strip);
     if (!locked) b.append(button("＋ 从图库加图片", () => yxcPickImage({ gallery: st.gallery }, (id) => ((A.image_ids ||= []).push(id), mark(), rerender()))));
+
+    // 本单封底专属联系方式与二维码（契约对齐 #115 doc.meta.contact，不污染全局机构设置）
+    const cbox = el("div", null, { class: "yxp2-card" });
+    cbox.append(el("strong", "本方案封底顾问联系方式与二维码（可选）"), el("p", "留空则默认展示机构统一地址、电话与咨询二维码；填写后仅对本份方案生效。", { class: "v-muted" }));
+    const getC = () => st.doc.meta?.contact || {};
+    const setC = (patch) => {
+      const next = { ...getC(), ...patch };
+      const hasAny = ["name", "phone", "address", "qr_image_id"].some((k) => next[k] !== undefined && next[k] !== null);
+      if (hasAny) st.doc.meta.contact = next;
+      else delete st.doc.meta.contact;
+      mark();
+    };
+    const cg = K.grid(cbox);
+    K.inp(cg, "顾问 / 联系人称呼", getC().name ?? "", (v) => setC({ name: v === "" ? null : v }), "text", { maxlength: "100", placeholder: "默认使用经办顾问" });
+    K.inp(cg, "本单咨询电话 / 微信号", getC().phone ?? "", (v) => setC({ phone: v === "" ? null : v }), "text", { maxlength: "100", placeholder: st.profile?.contact_phone || "默认使用机构电话" });
+    K.inp(cbox, "本单校区地址", getC().address ?? "", (v) => setC({ address: v === "" ? null : v }), "text", { maxlength: "300", placeholder: st.profile?.address || "默认使用机构地址" });
+    if (!locked) {
+      const qrow = el("div", null, { class: "yxv-btnrow" });
+      const curQr = getC().qr_image_id || null;
+      qrow.append(
+        button(curQr ? "更换本单咨询二维码" : "上传 / 选择本单顾问二维码", () =>
+          yxcPickImage({ gallery: st.gallery }, (id) => {
+            setC({ qr_image_id: id });
+            rerender();
+          }),
+        ),
+        ...(curQr
+          ? [
+              button("恢复默认机构二维码", () => {
+                setC({ qr_image_id: null });
+                rerender();
+              }),
+            ]
+          : []),
+      );
+      cbox.append(qrow);
+    }
+    b.append(cbox);
   },
 };
 function yxp2AddMonth(m, n) {
@@ -631,12 +679,67 @@ function yxp2Courses(b, st, K, locked, mark, rerender, en) {
       const add = el("div", null, { class: "yxv-btnrow yxp2-add" });
       const pick = el("select", null, { "aria-label": "从课程库加课", class: "yxp2-mini" });
       pick.append(el("option", "＋ 从课程库加课…", { value: "" }));
-      for (const c of st.courses.filter((c) => c.active)) pick.append(el("option", (c.optional ? "[可选] " : "") + c.name + (c.pricing ? " · " + yxsPrice(c.pricing) : " · 未定价"), { value: c.id }));
+      for (const c of st.courses.filter((c) => c.active)) {
+        const hasPrice = !!(c.pricing && c.pricing.amount != null && c.price_cents !== null);
+        pick.append(
+          el("option", (c.optional ? "[可选] " : "") + c.name + (hasPrice ? " · " + yxsPrice(c.pricing) : "（未设基准价 · 选入后手填）"), { value: c.id }),
+        );
+      }
       pick.addEventListener("change", () => {
         const c = st.courses.find((x) => x.id === pick.value);
+        pick.value = "";
         if (!c) return;
+        const hasPrice = !!(c.pricing && c.pricing.amount != null && c.price_cents !== null);
         const mode = c.pricing?.mode || "per_unit";
-        Cm.lines.push({ line_id: yxp2Tmp("ln"), stage_key: key, group_id: groups[groups.length - 1]?.id || null, pricing_source: "catalog", course_id: c.id, origin_course_id: null, name: c.name, name_en: c.name_en || "", frequency_text: c.frequency_text || "", minutes: c.minutes || null, billing_mode: mode, qty: { [YXP2_BILL[mode][0]]: null }, teaching_units: null, manual_unit_price: null, price_tbd: false, units_per_package: null, optional: !!c.optional, note: "", includes: [], ai_filled: false });
+        const [qk] = YXP2_QTY[mode] || ["units"];
+        if (hasPrice) {
+          Cm.lines.push({
+            line_id: yxp2Tmp("ln"),
+            stage_key: key,
+            group_id: groups[groups.length - 1]?.id || null,
+            pricing_source: "catalog",
+            course_id: c.id,
+            origin_course_id: null,
+            name: c.name,
+            name_en: c.name_en || "",
+            frequency_text: c.frequency_text || "",
+            minutes: c.minutes || null,
+            billing_mode: mode,
+            qty: { [qk]: null },
+            teaching_units: null,
+            manual_unit_price: null,
+            price_tbd: false,
+            units_per_package: null,
+            optional: !!c.optional,
+            note: "",
+            includes: [],
+            ai_filled: false,
+          });
+        } else {
+          Cm.lines.push({
+            line_id: yxp2Tmp("ln"),
+            stage_key: key,
+            group_id: groups[groups.length - 1]?.id || null,
+            pricing_source: "manual",
+            course_id: null,
+            origin_course_id: c.id,
+            name: c.name,
+            name_en: c.name_en || "",
+            frequency_text: c.frequency_text || "",
+            minutes: c.minutes || null,
+            billing_mode: mode,
+            qty: { [qk]: 1 },
+            teaching_units: null,
+            manual_unit_price: 0,
+            price_tbd: false,
+            units_per_package: mode === "package" ? c.pricing?.units_per_package || 10 : null,
+            optional: !!c.optional,
+            note: "",
+            includes: [],
+            ai_filled: false,
+          });
+          notice("已选入未设基准价课程，请直接填写本方案单价与课时", "success");
+        }
         mark();
         rerender();
       });
@@ -655,7 +758,16 @@ function yxp2Courses(b, st, K, locked, mark, rerender, en) {
   }
   const t = doc.computed?.total;
   if (t) b.append(el("p", "合计 " + (t.units ?? t.known_units ?? 0) + " 课时 · " + (t.amount != null ? yxp2Money(t.amount) : "已确定 " + yxp2Money(t.known_amount) + (t.has_tbd ? " + 另议" : "（还有课程待报价）")), { class: "yxp2-total" }));
-  b.append(el("p", "课程库里的课按价目表算；自由课程可以手填单价，或标“价格另议”。金额都由系统计算。", { class: "v-muted" }));
+  if (!locked && Cm.lines.some((l) => l.pricing_source === "manual")) {
+    st.manualAcked = st.manualAcked !== false;
+    const ackRow = el("label", null, { class: "yxp2-check" });
+    const ackCb = el("input", null, { type: "checkbox" });
+    ackCb.checked = st.manualAcked;
+    ackCb.addEventListener("change", () => (st.manualAcked = ackCb.checked));
+    ackRow.append(ackCb, "已核对本方案自定义课程单价与另议项（导出或发送时一键放行）");
+    b.append(ackRow);
+  }
+  b.append(el("p", "课程库里的课按价目表算，也可点“转为本方案自定义调价”单独改价；自由课程可手填单价或标“价格另议”。", { class: "v-muted" }));
 }
 
 function yxp2Line(st, ln, K, locked, mark, rerender, en, cl, groups) {
@@ -669,12 +781,42 @@ function yxp2Line(st, ln, K, locked, mark, rerender, en, cl, groups) {
   top.append(el("span", amt, { class: "yxp2-amt" + (amt === "待报价" ? " is-warn" : "") }));
   if (ln.pricing_source === "manual") top.append(el("span", "非价目表", { class: "yxp2-tag" }));
   if (ln.optional) top.append(el("span", "可选", { class: "yxp2-tag is-soft" }));
+  if (ln.pricing_source === "catalog" && !locked) {
+    top.append(
+      button("转为本方案自定义调价", () => {
+        const catCourse = st.courses.find((x) => x.id === ln.course_id);
+        ln.line_id = yxp2Tmp("ln");
+        ln.origin_course_id = ln.course_id;
+        ln.course_id = null;
+        ln.pricing_source = "manual";
+        ln.manual_unit_price = ln.snapshot?.pricing?.amount_cents != null ? ln.snapshot.pricing.amount_cents / 100 : catCourse?.pricing?.amount != null ? Number(catCourse.pricing.amount) : 200;
+        ln.billing_mode = ln.billing_mode || ln.snapshot?.pricing?.mode || catCourse?.pricing?.mode || "per_unit";
+        if (ln.billing_mode === "package" && ln.units_per_package == null) {
+          ln.units_per_package = ln.snapshot?.pricing?.units_per_package || catCourse?.pricing?.units_per_package || 10;
+        }
+        const [qk0] = YXP2_QTY[ln.billing_mode] || ["units"];
+        const prevQty = ln.qty?.[qk0] ?? Object.values(ln.qty || {})[0] ?? null;
+        ln.qty = { [qk0]: prevQty != null && prevQty > 0 ? prevQty : null };
+        delete ln.snapshot;
+        mark();
+        rerender();
+        notice("已解锁为本方案自定义课程，可自由修改单价、计费方式与课时，不影响全局价目表", "success");
+      }),
+    );
+  }
   row.append(top);
   const g = K.grid(row);
   if (en) K.inp(g, "英文名", ln.name_en, (v) => (ln.name_en = v), "text", { maxlength: "200" });
   K.inp(g, "频率（如“每周 1 次 · 每次 1 课时”）", ln.frequency_text, (v) => (ln.frequency_text = v), "text", { maxlength: "500" });
   K.num(g, "每课时分钟", ln.minutes, (v) => (ln.minutes = v), { min: "1", max: "1440", step: "1" });
-  if (ln.pricing_source === "manual") K.sel(g, "计价方式", ln.billing_mode, Object.entries(YXP2_BILL).map(([k, [, u]]) => [k, "按" + u]), (v) => ((ln.billing_mode = v), (ln.qty = { [YXP2_BILL[v][0]]: null }), rerender()));
+  if (ln.pricing_source === "manual") {
+    K.sel(g, "计价方式", ln.billing_mode, Object.entries(YXP2_BILL).map(([k, [, u]]) => [k, "按" + u]), (v) => {
+      ln.billing_mode = v;
+      ln.qty = { [YXP2_QTY[v][0]]: null };
+      if (v === "package" && ln.units_per_package == null) ln.units_per_package = 10;
+      rerender();
+    });
+  }
   const [qk, unit] = YXP2_BILL[ln.billing_mode] || ["units", "课时"];
   K.num(g, "数量（" + unit + "）", ln.qty?.[qk], (v) => (ln.qty = { [qk]: v }));
   if (ln.billing_mode === "package" && ln.pricing_source === "manual") K.num(g, "每包课时", ln.units_per_package, (v) => (ln.units_per_package = v), { min: "1", step: "1" });
@@ -846,13 +988,16 @@ async function yxp2Save(st, rerender) {
   }
   rerender();
 }
-// 有自由课程时，发送 / 导出前请顾问确认一次价格（v0.5 §4.8）
+// 有自由课程时，默认已勾选核对（直接附带 manual_pricing: true）；若顾问取消勾选则一键弹窗确认（v0.5 §4.8）
 async function yxp2Ack(st) {
   if (!st.v2) return {};
   const manual = (st.doc.modules?.courses?.lines || []).filter((l) => l.pricing_source === "manual");
   if (!manual.length) return {};
+  if (st.manualAcked !== false) return { acknowledgements: { manual_pricing: true } };
   const ok = await UI.confirm({ title: "确认非价目表课程的价格", consequence: "这份方案里有 " + manual.length + " 门自由课程（" + manual.slice(0, 3).map((l) => l.name || "未命名").join("、") + (manual.length > 3 ? " 等" : "") + "），价格是手填或“另议”。确认无误后继续。" });
-  return ok ? { acknowledgements: { manual_pricing: true } } : null;
+  if (!ok) return null;
+  st.manualAcked = true;
+  return { acknowledgements: { manual_pricing: true } };
 }
 async function yxp2Shift(st, rerender) {
   if (st.dirty) return notice("先保存，再平移日期");
@@ -1482,13 +1627,18 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
       }
     }
   }
-  // 联系卡片
+  // 联系卡片（优先读取本单 doc.meta.contact 覆盖，与服务端 #115 契约一致）
   const contact = el("div", null, { class: "yxd-contact" });
   const tx = el("div");
+  const mc = rd.meta?.contact || {};
   tx.append(el("strong", rd.brand?.name || ""));
-  for (const x of [rd.profile?.address, rd.profile?.class_hours ? "上课时间：" + rd.profile.class_hours : "", rd.profile?.contact_phone || ""]) if (x) tx.append(el("p", x));
+  const cAddr = mc.address !== undefined && mc.address !== null ? mc.address : rd.profile?.address;
+  const cName = mc.name !== undefined && mc.name !== null ? mc.name : "";
+  const cPhone = mc.phone !== undefined && mc.phone !== null ? mc.phone : rd.profile?.contact_phone || "";
+  for (const x of [cAddr, rd.profile?.class_hours ? "上课时间：" + rd.profile.class_hours : "", [cName ? "咨询顾问：" + cName : "", cPhone].filter(Boolean).join(" · ")]) if (x) tx.append(el("p", x));
   contact.append(tx);
-  const qrUrl = rd.brand?.qr_url || (rd.brand?.qr_image_id && mediaUrl ? mediaUrl(rd.brand.qr_image_id) : null);
+  const customQrId = mc.qr_image_id !== undefined && mc.qr_image_id !== null ? mc.qr_image_id : null;
+  const qrUrl = customQrId && mediaUrl ? mediaUrl(customQrId) : rd.brand?.qr_url || (rd.brand?.qr_image_id && mediaUrl ? mediaUrl(rd.brand.qr_image_id) : null);
   if (qrUrl) {
     const qr = el("figure", null, { class: "yxd-qr" });
     qr.append(el("img", null, { src: qrUrl, alt: "咨询二维码" }), el("figcaption", "咨询二维码"));
