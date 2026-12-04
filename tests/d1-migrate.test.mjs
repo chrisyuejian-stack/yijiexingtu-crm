@@ -90,6 +90,6 @@ test('#40 工作流串行部署必须依赖迁移成功，迁移失败沿用通�
  assert.match(job('migrate'),/needs: build/);assert.match(job('migrate'),/node scripts\/d1-migrate\.mjs/);
  assert.match(job('migrate'),/D1_DATABASE_NAME:.*vars\.D1_DATABASE_NAME/);
  assert.match(job('cloudflare'),/needs: \[build, migrate\]/);assert.doesNotMatch(job('cloudflare'),/always\(\)/);
- assert.match(job('notify_failure'),/needs: \[build, migrate, cloudflare, smoke\]/);assert.match(job('notify_failure'),/failure\(\)/);
+ assert.match(job('notify_failure'),/needs: \[build, migrate, cloudflare, tencent, smoke\]/);assert.match(job('notify_failure'),/failure\(\)/);
  assert.match(job('smoke'),/needs\.migrate\.result == 'success'/);
 });
