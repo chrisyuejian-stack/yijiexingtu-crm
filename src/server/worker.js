@@ -201,6 +201,37 @@ async function servePwa(env, req, url) {
   }
   return response;
 }
+async function serveTenantManifest(env, req, resolved) {
+  const b = await repo(env, resolved.tenant.id).brandLite().catch(() => null);
+  const name = (b?.display_name || resolved.tenant.name || "艺界星途").trim();
+  const theme = /^#[0-9a-fA-F]{6}$/.test(b?.theme_color || "")
+    ? b.theme_color
+    : "#1b1528";
+  const payload = JSON.stringify({
+    name,
+    short_name: name.slice(0, 12),
+    description: name + " · 教务与学习中心",
+    lang: "zh-CN",
+    dir: "ltr",
+    id: resolved.base + "app/",
+    start_url: resolved.base + "app/",
+    scope: resolved.base,
+    display: "standalone",
+    orientation: "any",
+    theme_color: theme,
+    background_color: "#f3eff7",
+    icons: [
+      { src: "/assets/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/assets/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/assets/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  });
+  env.__cacheControl = "no-cache";
+  return new Response(req.method === "HEAD" ? null : payload, {
+    status: 200,
+    headers: { "Content-Type": "application/manifest+json; charset=utf-8" },
+  });
+}
 
 async function consoleApi(req, env, url) {
   const path = url.pathname,
@@ -1091,7 +1122,7 @@ async function dispatch(req, env, url) {
   );
   env.__tenantResolved = resolved;
   if (!resolved) return neutral404();
-  if (pwaRoot.has(url.pathname) && ["GET", "HEAD"].includes(req.method))
+  if (url.pathname === "/sw.js" && htmlMethod)
     return servePwa(env, req, url);
   if (staticTenant.has(url.pathname) && ["GET", "HEAD"].includes(req.method))
     return serveStatic(env, req, url);
@@ -1102,6 +1133,8 @@ async function dispatch(req, env, url) {
       headers: { Location: resolved.redirect },
     });
   }
+  if (resolved.relative === "/manifest.webmanifest" && htmlMethod)
+    return serveTenantManifest(env, req, resolved);
   if (resolved.relative.startsWith("/api/"))
     return tenantApi(req, env, resolved, url);
   if (
@@ -1235,14 +1268,17 @@ const worker = {
       const remaining = 200 - (now() - started);
       if (remaining > 0) await new Promise((r) => setTimeout(r, remaining));
     }
+    const isHtml200 =
+      response.status === 200 &&
+      (response.headers.get("content-type") || "").startsWith("text/html") &&
+      url.hostname !== env.CONSOLE_HOST;
     const secured = secureResponse(
       response,
-      response.status === 200 &&
-        (response.headers.get("content-type") || "").startsWith("text/html") &&
-        url.hostname !== env.CONSOLE_HOST &&
+      isHtml200 &&
         /\/login\/?$/.test(url.pathname) &&
         turnstileMode(env) === "on",
       response.status === 200 ? env.__cacheControl : undefined,
+      isHtml200 && !/\/login\/?$/.test(url.pathname),
     );
     if (env.__shareShell) secured.headers.set("X-Robots-Tag", "noindex");
     else if (env.__planPublic) secured.headers.set("X-Robots-Tag", "noindex, nofollow");

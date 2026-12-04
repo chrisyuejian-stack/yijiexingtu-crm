@@ -37,6 +37,12 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "CLEAR_PAGES") {
+    event.waitUntil(caches.delete(PAGE_CACHE).catch(() => {}));
+  }
+});
+
 const offlinePage = (retryHref = "/app/") =>
   new Response(
     '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#1b1528"><title>艺界星途</title><style>' +
@@ -60,7 +66,7 @@ const offlinePage = (retryHref = "/app/") =>
 function shellKey(pathname) {
   if (pathname === "/login") return "/login";
   if (pathname === "/app" || pathname.startsWith("/app/")) return "/app/";
-  const m = pathname.match(/^\/([a-z0-9][a-z0-9-]{1,39})\/(login|app(?:\/.*)?)$/);
+  const m = pathname.match(/^\/([a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9])\/(login|app(?:\/.*)?)$/);
   if (!m) return null;
   return m[2] === "login" ? `/${m[1]}/login` : `/${m[1]}/app/`;
 }
@@ -114,6 +120,7 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.includes("/api/") ||
+    url.pathname.endsWith("/manifest.webmanifest") ||
     url.pathname.startsWith("/console") ||
     url.pathname.startsWith("/s/") ||
     url.pathname.startsWith("/share") ||

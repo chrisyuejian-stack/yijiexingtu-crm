@@ -1,7 +1,7 @@
 import {readdir,readFile,realpath} from 'node:fs/promises';
 import {join,relative,sep,extname} from 'node:path';
 
-const mime = {'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8'};
+const mime = {'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png','.txt':'text/plain; charset=utf-8'};
 export async function loadAssets(directory) {
   const root = await realpath(directory), files = new Map();
   async function visit(dir) {
