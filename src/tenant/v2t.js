@@ -396,9 +396,9 @@
   const lState = { view: "board", source: "", channel: "", q: "", showAllLost: false };
   const stageLabel = (s) => me.labels.lead_stages?.[s] || s;
   async function leads(c) {
-    if (globalThis.__yxtLeadChannelFilter !== undefined) {
-      lState.channel = String(globalThis.__yxtLeadChannelFilter || "");
-      delete globalThis.__yxtLeadChannelFilter;
+    const pendingFilter = globalThis.__yxtLeadChannelFilter;
+    if (pendingFilter !== undefined) {
+      lState.channel = String(pendingFilter || "");
     }
     const [rows, summary, channels] = await Promise.all([
       R().take("tools/leads"),
@@ -407,6 +407,9 @@
         ? globalThis.ChannelV2Channels.loadChannelsSafe()
         : Promise.resolve([]),
     ]);
+    if (pendingFilter !== undefined && globalThis.__yxtLeadChannelFilter === pendingFilter) {
+      delete globalThis.__yxtLeadChannelFilter;
+    }
     const chNameById = new Map((channels || []).map((ch) => [ch.id, ch.name]));
     const today = todayBJ(),
       monthStart = Date.parse(today.slice(0, 7) + "-01T00:00:00+08:00");
@@ -424,6 +427,7 @@
     const trials = rows.filter((r) => r.stage === "trial"),
       booked = trials.filter((r) => r.trial_at).length;
 
+    vHead?.sub("");
     vHead?.bar(
       innerTabs(
         "视图",
@@ -455,32 +459,36 @@
     const filterBar = n("div", null, { class: "v-lead-filter" });
     const pills = n("div", null, { class: "v-lead-pills", role: "group", "aria-label": "按来源筛选" });
     const filterTools = n("div", null, { class: "v-lead-filter-tools" });
-    const channelSelect = n("select", null, {
-      class: "ui-control v-lead-ch-select",
-      "aria-label": "按渠道筛选",
-    });
-    channelSelect.append(
-      n("option", "全部渠道", { value: "" }),
-      n("option", "无渠道", { value: "none" }),
-    );
-    for (const ch of channels) {
-      channelSelect.append(
-        n("option", ch.name + (ch.status === "disabled" ? "（已停用）" : ""), { value: ch.id }),
-      );
-    }
     if (lState.channel && lState.channel !== "none" && !chNameById.has(lState.channel)) {
       lState.channel = "";
     }
-    channelSelect.value = lState.channel;
+    const chOptions = [
+      { value: "", label: "全部渠道" },
+      { value: "none", label: "无渠道" },
+      ...channels.map((ch) => ({
+        value: ch.id,
+        label: ch.name + (ch.status === "disabled" ? "（已停用）" : ""),
+      })),
+    ];
+    const channelPicker = UI.selectControl({
+      label: "按渠道筛选",
+      options: chOptions,
+      value: lState.channel,
+      onChange: (val) => {
+        lState.channel = val || "";
+        renderBody();
+      },
+    });
+    channelPicker.element.classList.add("v-lead-ch-picker");
     const contentHost = n("div", null, { class: "v-lead-body" });
     const searchInput = n("input", null, {
       type: "search",
       class: "ui-control v-lead-search",
-      placeholder: "搜姓名、年级、方向、渠道或备注…",
+      placeholder: "搜索姓名、方向、渠道或备注",
       "aria-label": "搜索线索",
       value: lState.q,
     });
-    filterTools.append(channelSelect, searchInput);
+    filterTools.append(channelPicker.element, searchInput);
     filterBar.append(pills, filterTools);
     c.append(filterBar, contentHost);
 
@@ -610,10 +618,6 @@
       contentHost.append(board, n("p", "拖动卡片或点击阶段切换按钮可在相邻阶段间移动；“已转正”需在已试听卡片上点“转为正式学员”。", { class: "v-muted v-lead-hint" }));
     };
 
-    channelSelect.addEventListener("change", () => {
-      lState.channel = channelSelect.value;
-      renderBody();
-    });
     searchInput.addEventListener("input", () => {
       lState.q = searchInput.value;
       renderBody();

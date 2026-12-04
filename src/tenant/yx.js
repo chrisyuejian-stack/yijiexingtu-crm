@@ -118,6 +118,7 @@ function yxLoginPage() {
   root.append(page);
   yxLoginForm(card);
 }
+globalThis.yxLoginPage = yxLoginPage;
 function yxLoginForm(card) {
   const isRoot = yxIsRoot();
   card.replaceChildren();
@@ -199,7 +200,10 @@ function yxTurnstile(node) {
         },
       });
     });
-  if (window.turnstile) return render();
+  const hasScript = Array.from(document.head?.children || []).some((s) =>
+    String(s.src || s.getAttribute?.("src") || s.attrs?.src || "").includes("challenges.cloudflare.com"),
+  );
+  if (window.turnstile && hasScript) return render();
   const script = el("script", null, {
     src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
     async: "",

@@ -69,7 +69,7 @@ test('YXF 根会话的 me 带机构代号，供前端取品牌；机构路径的
 });
 
 test('YXF 新增前端文件无 HTML 注入汇、内联事件或动态执行，并已进入机构端打包', async () => {
-  for (const file of ['src/tenant/yx.js', 'src/tenant/yx-settings.js', 'src/tenant/yx-plans.js', 'src/tenant/yx-plan2.js', 'src/tenant/yx-home.js', 'src/tenant/yx-ai.js', 'src/tenant/yx-content.js', 'src/tenant/yx-growth.js', 'src/tenant/yx-reports.js']) {
+  for (const file of ['src/tenant/yx.js', 'src/tenant/yx-settings.js', 'src/tenant/yx-plans.js', 'src/tenant/yx-plan2.js', 'src/tenant/yx-home.js', 'src/tenant/yx-ai.js', 'src/tenant/yx-content.js', 'src/tenant/yx-growth.js', 'src/tenant/yx-reports.js', 'src/tenant/v2ch.js']) {
     const source = await readFile(file, 'utf8');
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\s*\(|new\s+Function\s*\(/.test(source), file);
     assert.ok(!/style\s*=\s*["']/.test(source), file + ' 不写内联 style 属性（CSP 不允许）');
@@ -125,3 +125,40 @@ test('YXF 旧壳无 yx.js 时 hash 导航仍可渲染；有清理函数时先清
     assert.deepEqual(calls, withCleanup ? ['cleanup', 'yx-plans'] : ['yx-plans']);
   }
 });
+
+test('YXF 登录页钩子经 Terser 顶层混淆后仍可进入 yxLoginPage，且改密同样通知 SW 清页缓存', async () => {
+  const [appSource, yxSource, terserCode] = await Promise.all([
+    readFile('src/tenant/app.js', 'utf8'),
+    readFile('src/tenant/yx.js', 'utf8'),
+    readFile('scripts/vendor/terser-5.44.1.cjs', 'utf8'),
+  ]);
+  assert.ok(appSource.includes('if (typeof yxLoginPage === "function") return yxLoginPage();'));
+  assert.ok(!appSource.includes('if (globalThis.yxLoginPage)'));
+  assert.match(appSource, /\(path === "logout" \|\| path === "password"\)/);
+  assert.ok(yxSource.includes('globalThis.yxLoginPage = yxLoginPage;'));
+
+  const terserCtx = { console };
+  runInNewContext(terserCode, terserCtx);
+  const loginHead = appSource.slice(
+    appSource.indexOf('async function login() {'),
+    appSource.indexOf('  root.replaceChildren();', appSource.indexOf('async function login() {'))
+  ) + '  return "legacy";\n}\n';
+  const yxStub = 'function yxLoginPage() { return "yx-branded"; }\nglobalThis.yxLoginPage = yxLoginPage;\n';
+  const minified = await terserCtx.Terser.minify(loginHead + yxStub + 'globalThis.__testLogin = login;', {
+    module: true,
+    compress: { passes: 2 },
+    mangle: { toplevel: true },
+  });
+  const runtime = { globalThis: null };
+  runtime.globalThis = runtime;
+  runInNewContext(minified.code, runtime);
+  assert.equal(await runtime.__testLogin(), 'yx-branded');
+  assert.equal(typeof runtime.yxLoginPage, 'function');
+
+  const distBundle = await readFile('dist/assets/tenant.js', 'utf8').catch(() => null);
+  if (distBundle) {
+    assert.ok(distBundle.includes('yxLoginPage'), 'dist/assets/tenant.js 应保留 globalThis.yxLoginPage 导出');
+    assert.ok(!distBundle.includes('globalThis.yxLoginPage)return'), '不应残留未赋值的裸 globalThis.yxLoginPage 判断');
+  }
+});
+
