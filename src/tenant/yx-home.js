@@ -436,7 +436,19 @@ async function yxPlansPage(c) {
     c.append(bar);
   }
   const box = V.panel("课程方案 · " + (data.total ?? (data.items || []).length) + " 份");
-  if (!data.items?.length) box.append(el("p", "没有符合条件的方案。", { class: "v-muted v-pad" }));
+  if (!data.items?.length) {
+    const hasFilter = !!(st.status || st.q || st.party);
+    box.append(
+      UI.empty({
+        text: hasFilter ? "没有符合筛选条件的课程方案。" : "还没有课程方案，可从空白或学科模板快速创建。",
+        action: hasFilter
+          ? { label: "清空筛选", onSelect: () => ((st.status = ""), (st.q = ""), (st.party = ""), yxPlansPage(c)) }
+          : enabled("plans", "write")
+            ? { label: "立即创建首份方案", onSelect: () => yxhNewPlan(() => yxPlansPage(c)) }
+            : undefined,
+      }),
+    );
+  }
   for (const p of data.items || []) {
     box.append(yxhPlanRow(p, () => yxPlansPage(c), names));
   }

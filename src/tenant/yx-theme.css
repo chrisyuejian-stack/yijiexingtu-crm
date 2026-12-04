@@ -1117,3 +1117,107 @@ html .yxd2 .yxd-total b { color: var(--yxd-on-primary); }
 html .yxh-tpl { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--yx-line); }
 html .yxh-tpl small { display: block; margin-top: 2px; font-size: 12px; }
 html .yxh-tpl p { margin: 4px 0 0; font-size: 12px; }
+
+/* ---------- Batch 6：招生与成长模块紫灰半透明磨砂统一与报告批次卡片 ---------- */
+html .yxv-scene,
+html .yxv-usage,
+html .yxai-usage,
+html .yxv-table-box {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: rgba(75, 56, 105, 0.11);
+  box-shadow: 0 2px 10px rgba(34, 24, 56, 0.04);
+}
+html .yxv-scene {
+  border-radius: 12px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+@media (hover: hover) {
+  html .yxv-scene:hover {
+    transform: translateY(-1px);
+    border-color: rgba(106, 53, 184, 0.28);
+    box-shadow: 0 6px 18px rgba(34, 24, 56, 0.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .yxv-scene { transition: none; }
+  html .yxv-scene:hover { transform: none; }
+}
+html .yxv-bar {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html .yxv-left {
+  background: rgba(255, 255, 255, 0.78);
+}
+html .yxv-seg {
+  background: rgba(75, 56, 105, 0.07);
+}
+html .yxv-search {
+  height: 32px;
+  min-width: 150px;
+  max-width: 220px;
+  border: 1px solid var(--yx-line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--yx-text);
+}
+html .yxv-search:focus {
+  outline: 2px solid color-mix(in srgb, var(--yx-violet) 30%, transparent);
+  border-color: var(--yx-violet);
+}
+html .yxr-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+html .yxr-batch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(75, 56, 105, 0.11);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(34, 24, 56, 0.04);
+}
+html .yxr-batch-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+html .yxr-batch-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+html .yxr-batch-meta strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--yx-ink);
+  overflow-wrap: anywhere;
+}
+html .yxr-batch-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html .yxr-filter-bar {
+  margin: -4px -16px 8px;
+  padding: 10px 16px;
+}
+@media (max-width: 760px) {
+  html .yxr-batch-grid { grid-template-columns: minmax(0, 1fr); }
+  html .yxv-search { flex: 1 1 140px; max-width: none; }
+  html .yxr-batch-head { flex-wrap: wrap; }
+}
+

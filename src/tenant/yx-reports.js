@@ -28,31 +28,72 @@ function yxrCanPublish() {
 }
 
 // ---------- 批次列表 ----------
+const yxrPageState = { q: "" };
 async function yxReportsPage(c) {
-  const V = globalThis.ChannelV2;
+  const V = globalThis.ChannelV2,
+    st = yxrPageState;
   const data = await api("report-batches?limit=100");
+  const all = data.items || [];
   c.replaceChildren();
   c.classList.add("yx-page");
   const inPage = !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
+  const searchInput = all.length > 1 || st.q
+    ? el("input", null, { type: "search", placeholder: "搜批次名称", "aria-label": "搜索报告批次", class: "yxv-search", value: st.q })
+    : null;
+  searchInput?.addEventListener("change", () => ((st.q = searchInput.value.trim()), yxReportsPage(c)));
   if (inPage) {
-    vHead.bar(el("span", "按学期或阶段建批次；AI 按已确认反馈起草文字，评分由老师填写。", { class: "v-muted v-bar-hint" }));
+    vHead.bar(
+      el("span", "按学期或阶段建批次；AI 按已确认反馈起草文字，评分由老师填写。", { class: "v-muted v-bar-hint" }),
+      el("span", null, { class: "v-spacer" }),
+      searchInput,
+    );
     vHead.actions(yxrCanWrite() ? button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary") : null);
   } else {
     const bar = el("div", null, { class: "yxs-bar" });
+    if (searchInput) bar.append(searchInput);
     bar.append(el("span", null, { class: "v-spacer" }));
     if (yxrCanWrite()) bar.append(button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary"));
     c.append(bar, el("p", "按学期或阶段建一个批次，系统为每位学员建好报告；AI 可以按已确认的课后反馈批量起草文字，分数由老师打。", { class: "v-muted" }));
   }
-  if (!data.items?.length) return c.append(UI.empty({ text: "还没有报告批次。" }));
-  for (const b of data.items) {
-    const box = V.panel(b.name + " · " + b.from + " – " + b.to);
-    const count = {};
-    for (const r of b.reports || []) count[r.progress] = (count[r.progress] || 0) + 1;
+  if (!all.length) {
+    return c.append(
+      UI.empty({
+        text: "还没有成长报告批次，按学期或集训阶段创建后即可批量起草与打分。",
+        action: yxrCanWrite() ? { label: "创建首个报告批次", onSelect: () => yxrBatchForm(() => yxReportsPage(c)) } : undefined,
+      }),
+    );
+  }
+  const kw = st.q.toLowerCase();
+  const rows = kw ? all.filter((b) => String(b.name || "").toLowerCase().includes(kw)) : all;
+  if (!rows.length) return c.append(UI.empty({ text: "没有符合搜索条件的报告批次。", action: { label: "清空搜索", onSelect: () => ((st.q = ""), yxReportsPage(c)) } }));
+  const grid = el("div", null, { class: "yxr-batch-grid" });
+  for (const b of rows) {
+    const reports = b.reports || [],
+      total = reports.length,
+      count = {};
+    for (const r of reports) count[r.progress] = (count[r.progress] || 0) + 1;
+    const done = (count.published || 0) + (count.ready || 0),
+      pct = total ? Math.round((done / total) * 100) : 0;
+    const card = el("article", null, { class: "v-panel yxr-batch-card" });
+    const head = el("div", null, { class: "yxr-batch-head" });
+    const meta = el("div", null, { class: "yxr-batch-meta" });
+    meta.append(
+      el("strong", b.name),
+      el("small", b.from + " – " + b.to + " · 共 " + total + " 位学员", { class: "v-muted" }),
+    );
+    head.append(meta, button("进入批次 ›", () => yxReportBatch(c, b.id), "primary"));
+    const meter = el("div", null, { class: "yxr-batch-meter" });
+    const track = el("div", null, { class: "yxh-progress" }),
+      fill = el("span");
+    fill.style.setProperty("width", pct + "%");
+    track.append(fill);
+    meter.append(track, el("small", "完成进度 " + done + " / " + total + "（" + pct + "%）", { class: "v-muted" }));
     const sum = el("div", null, { class: "yxai-tags" });
     for (const [k, [t, tone]] of Object.entries(YXR_PROGRESS)) if (count[k]) sum.append(V.chip(t + " " + count[k], tone));
-    box.append(sum, button("打开", () => yxReportBatch(c, b.id), "primary"));
-    c.append(box);
+    card.append(head, meter, sum);
+    grid.append(card);
   }
+  c.append(grid);
 }
 async function yxrBatchForm(again) {
   const { panel, close } = drawer("新建报告批次"),
@@ -101,7 +142,7 @@ async function yxReportBatch(c, batchId) {
   const [list, names] = await Promise.all([api("report-batches?limit=200"), yxrNames()]);
   const b = (list.items || []).find((x) => x.id === batchId);
   if (!b) return yxReportsPage(c);
-  const st = (yxrBatchState[batchId] ||= { sugs: {}, result: null });
+  const st = (yxrBatchState[batchId] ||= { sugs: {}, result: null, progress: "", q: "" });
   const again = () => yxReportBatch(c, batchId);
   c.classList.add("yx-page");
   const inPage = !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
@@ -153,8 +194,24 @@ async function yxReportBatch(c, batchId) {
     if (w) box.append(w);
     c.append(box);
   }
-  const panel = V.panel("学员");
-  for (const r of b.reports) {
+  const panel = V.panel("学员报告 · " + b.reports.length + " 份");
+  const fbar = el("div", null, { class: "yxv-filter yxr-filter-bar" });
+  const seg = el("div", null, { class: "yxv-seg" });
+  for (const [k, t] of [["", "全部"], ...Object.entries(YXR_PROGRESS).map(([key, [label]]) => [key, label])]) {
+    const n = k ? b.reports.filter((x) => x.progress === k).length : b.reports.length;
+    const btn = el("button", null, { type: "button", "aria-pressed": String(st.progress === k) });
+    btn.append(t + " ", el("span", String(n), { class: "v-muted" }));
+    btn.addEventListener("click", () => ((st.progress = k), again()));
+    seg.append(btn);
+  }
+  const rq = el("input", null, { type: "search", placeholder: "搜学员姓名", "aria-label": "搜索学员报告", class: "yxv-search", value: st.q });
+  rq.addEventListener("change", () => ((st.q = rq.value.trim()), again()));
+  fbar.append(seg, el("span", null, { class: "v-spacer" }), rq);
+  panel.append(fbar);
+  const kw = st.q.toLowerCase();
+  const shown = b.reports.filter((r) => (!st.progress || r.progress === st.progress) && (!kw || String(names.get(r.student_id) || "").toLowerCase().includes(kw)));
+  if (!shown.length) panel.append(el("p", "没有符合筛选条件的学员报告。", { class: "v-muted v-pad" }));
+  for (const r of shown) {
     const s = YXR_PROGRESS[r.progress] || [r.progress, "muted"];
     const line = el("button", null, { type: "button", class: "yxp-item" }),
       who = el("span", null, { class: "yxp-item-main" });
