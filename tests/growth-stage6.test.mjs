@@ -8,18 +8,18 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 import { examples } from "./fixtures-plans.mjs";
 
-test("YX6G 批次普通创建占位、未开始与版本，未分配班型整批拒绝", () => growthSchool(async s => {
+test("YX6G 批次普通创建占位、未开始与版本，未分配班型回退本机构可用班型", () => growthSchool(async s => {
     ok(await call(s, "report-batches", "POST", {
         name: "未配置",
         from: "2026-11-01",
         to: "2026-11-30",
         student_ids: s.students
-    }), 422);
+    }), 201);
     const b = await batch(s);
     assert.equal(b.reports.length, 2);
     assert.equal(b.reports[0].progress, "not_started");
     assert.equal(b.reports[0].tenant_id, undefined);
-    assert.equal(ok(await call(s, "report-batches")).items.length, 1);
+    assert.equal(ok(await call(s, "report-batches")).items.length, 2);
     assert.equal(ok(await call(s, "report-batches")).items[0].reports.length, 2);
     let d = await readyDoc(s, b.reports[0]);
     assert.equal(d.progress, "draft");

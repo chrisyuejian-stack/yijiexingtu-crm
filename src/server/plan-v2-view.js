@@ -10,7 +10,7 @@ export function editorV2(row,prices=true){
 function visibleText(value){return value.replace(/\*\*/g,'').replace(/^\s*-\s+/gm,'');}
 export function checkV2(doc,ctx,manifest,sources,terms){
     const computed=computeV2(doc),blocking=[],warnings=[],passed=[],item=(code,text,module)=>({code,text,module,action:'review'});
-    if(computed.budget.over)blocking.push(item('over_budget','课程总费用超过预算上限','fees'));
+    if(computed.budget.over)warnings.push(item('over_budget','课程总费用超过预算上限','fees'));
     if(computed.issues.unpriced)blocking.push(item('unpriced','有未填写价格且未标为价格另议的课程或费用','fees'));
     if(computed.issues.discount_invalid)blocking.push(item('discount_invalid','优惠不能超过方案费用','fees'));
     if(computed.installment_status==='unbalanced')blocking.push(item('installment_unbalanced','分期合计与方案总额不一致','fees'));
@@ -53,7 +53,7 @@ export function renderV2(row,revision,context,mediaBase){
     const student=context.student||{},mask=planStudentMask(student,[source.modules.basic.student_name]),name=student.parent_consent_media?source.modules.basic.student_name:mask.safeName;
     out.student={nickname:student.parent_consent_media?(student.nickname||''):(mask.rawNick&&!mask.leaksLegal?mask.rawNick:(mask.rawNick?mask.safeName:'')),display_name:name};if(m.basic.visible)m.basic.student_name=name;
     out.brand={name:context.brand.name,logo:context.brand.logo,primary_color:context.brand.primary_color};
-    if(out.style.show_consultant){if(context.brand.qr_image_id)out.brand.qr_url=media(context.brand.qr_image_id);if(context.consultant)out.consultant={name:context.consultant.name};}
+    if(out.style.show_consultant){if(context.brand.qr_image_id)out.brand.qr_url=media(context.brand.qr_image_id);if(context.consultant)out.consultant={name:context.consultant.name,...context.consultant.phone!==undefined?{phone:context.consultant.phone}: {},...context.consultant.address!==undefined?{address:context.consultant.address}: {}};}
     const assetExtras=mediaBase.endsWith('/gallery')?{asset_base:mediaBase.slice(0,-8)+'/styles/'+encodeURIComponent(source.style.pack_id)+'/versions/'+encodeURIComponent(source.style.pack_version)+'/assets/'}:{};
     if(!student.parent_consent_media)return {render_data:mask.redactValue(out),manifest:JSON.parse(revision.manifest_json),...assetExtras,warnings:[]};
     return {render_data:out,manifest:JSON.parse(revision.manifest_json),...assetExtras,warnings:[]};

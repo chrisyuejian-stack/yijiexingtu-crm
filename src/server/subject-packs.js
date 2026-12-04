@@ -1,4 +1,4 @@
-// Structured translation of the user's 学科模版包 v0.1. No prices or factual claims are invented.
+// Built-in teaching references; prices are editable examples, never historical receipts or claims.
 export const stageRuleKeys = [ "exam_sprint_before_grade", "insert_holiday_camp", "art_exam_end_after_school_exam", "art_transition_stage", "mock_exam_schedule" ];
 
 const dims = names => names.split("·").map((name, i) => ({
@@ -195,7 +195,44 @@ export const subjectPacks = {
   }
 };
 
-for (const pack of Object.values(subjectPacks)) {
+const extras = {
+  dance_interest: {name:'少儿舞蹈形体', courses:['舞蹈启蒙','基础形体','舞台组合'], dimensions:'身体协调·节奏表现·基本姿态·动作记忆·舞台自信', tags:['姿态舒展','重心稳定','动作连贯']},
+  calligraphy_art: {name:'书法国画', courses:['硬笔书法','软笔书法','水墨国画'], dimensions:'执笔姿势·笔画控制·间架结构·章法布局·审美表达', tags:['运笔稳定','结构匀称','墨色有层次']},
+  vocal_host: {name:'声乐与语言主持', courses:['少儿声乐','朗诵表达','舞台主持'], dimensions:'气息控制·音准节奏·吐字归音·语言表达·舞台表现', tags:['吐字清晰','气息连贯','表达自然']},
+};
+for (const [key,x] of Object.entries(extras)) subjectPacks[key] = {
+  name:x.name, version:'0.2', courses:courses(x.courses.map(n=>['常规',n,'group',60])),
+  stages:[stage('兴趣与基础',1,2,'start'),stage('能力提升',3,5),stage('成果展示',1,2,'on_node','showcase')],
+  calendar:structuredClone(interestCalendar),rules:{...subjectPacks.music_interest.rules},
+  classes:[{name:x.name,dimensions:dims(x.dimensions),options:options()}],
+  content_types:content([['课程体验邀约','适合年龄、体验内容、报名方式','课堂照片'],['成果展示','本期学习主题、作品或节目、老师点评','家长反馈'],['家长群通知','活动时间、准备事项、反馈方式','学习建议']]),
+};
+const referencePrice = c => c.form==='camp' ? {mode:'per_term',amount_cents:180000}
+  : c.form==='package' ? {mode:c.name.includes('住宿')?'per_month':'per_term',amount_cents:c.name.includes('住宿')?60000:30000}
+  : {mode:'per_unit',amount_cents:c.form==='one_to_one'?20000:12000};
+for (const [key,pack] of Object.entries(subjectPacks)) {
+  const tags=extras[key]?.tags || (key.startsWith('art_')?['观察细致','构图完整','色彩协调']:['节奏稳定','练习认真','表达自信']);
+  pack.courses=pack.courses.map(c=>({...c,pricing:c.pricing||referencePrice(c)}));
+  for(const st of pack.stages)st.goals ||= ['掌握'+pack.name+'阶段基础方法','形成稳定练习习惯并完成阶段展示'];
+  for(const cls of pack.classes)for(const dim of cls.dimensions)dim.feedback_tags=[...tags];
+  pack.content_types.push(...content([['家长群学习通知','本周主题、课前准备、课后练习','反馈入口'],['教师风采','授课方向、教学方法、联系渠道','课堂作品（经同意）']]));
   pack.constraints = constraints;
-  pack.tone = pack.name.includes("艺考") ? "专业、务实" : "亲切、鼓励";
+  pack.tone = pack.name.includes('艺考') ? '专业、务实' : '亲切、鼓励';
+}
+// Published platform packs and tenant edits keep their own values. Only migration-seeded gaps get references.
+export function enrichBuiltinSubject(key, content) {
+  const builtin=subjectPacks[key];
+  if(!builtin)return content;
+  const next=structuredClone(content);
+  next.courses=next.courses.map(c=>({...c,pricing:c.pricing||builtin.courses.find(x=>x.name===c.name)?.pricing||null}));
+  next.stages=next.stages.map(st=>({...st,goals:st.goals?.length?st.goals:builtin.stages.find(x=>x.name===st.name)?.goals||['完成阶段目标']}));
+  next.classes=next.classes.map(cls=>({...cls,dimensions:cls.dimensions.map((d,i)=>({...d,feedback_tags:d.feedback_tags?.length?d.feedback_tags:builtin.classes.find(x=>x.name===cls.name)?.dimensions[i]?.feedback_tags||[]}))}));
+  next.content_types=builtin.content_types;
+  return next;
+}
+export function builtinSubjectVersion(key) {
+  const pack=subjectPacks[key];if(!pack)return null;
+  const content={...structuredClone(pack),course_rules:[]};
+  for(const kind of ['courses','stages','classes'])content[kind]=content[kind].map((x,i)=>({...x,key:'builtin_'+kind+'_'+(i+1)}));
+  return {name:pack.name,pack_version:pack.version,content_json:JSON.stringify(content),builtin:true};
 }

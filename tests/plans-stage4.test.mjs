@@ -735,7 +735,7 @@ test("YX4 根会话和机构路径会话均可访问新接口，api_base与路�
     assert.equal(ok(await call(s, "/api/me", "GET", undefined, token)).api_base, "/api");
 }));
 
-test("YX4 导出检查覆盖预算、旧价、档案、禁用词与主管强制审计", () => school(async s => {
+test("YX4 导出检查覆盖预算提示、旧价、档案、禁用词与导出审计", () => school(async s => {
     let p = await filled(s);
     p = ok(await call(s, "plans/" + p.id, "PUT", {
         ...p,
@@ -745,18 +745,18 @@ test("YX4 导出检查覆盖预算、旧价、档案、禁用词与主管强制�
         }
     }));
     const checks = ok(await call(s, "plans/" + p.id + "/check"));
-    assert.ok(checks.blocking.some(x => x.code === "over_budget"));
+    assert.ok(checks.warnings.some(x => x.code === "over_budget"));
     assert.ok(checks.warnings.some(x => x.code === "profile_placeholder"));
-    assert.equal(ok(await call(s, "plans/" + p.id + "/export", "POST", {}), 422).error, "check_failed");
+    ok(await call(s, "plans/" + p.id + "/export", "POST", {}));
     const consult = await accountToken(s, [ "consultant" ]);
     ok(await call(s, "plans/" + p.id + "/export", "POST", {
         force: [ "over_budget" ]
-    }, consult.token), 422);
+    }, consult.token));
     ok(await call(s, "plans/" + p.id + "/export", "POST", {
         force: [ "over_budget" ]
     }));
-    assert.ok(s.f.db.raw.prepare("SELECT after_json FROM audit_log WHERE tenant_id=? AND module='plans' AND action='export'").get(s.t.id).after_json.includes("over_budget"));
-    ok(await call(s, "plans/" + p.id + "/send", "POST", {}), 422);
+    assert.ok(s.f.db.raw.prepare("SELECT after_json FROM audit_log WHERE tenant_id=? AND module='plans' AND action='export'").all(s.t.id).some(row=>row.after_json.includes("over_budget")));
+    p=ok(await call(s, "plans/" + p.id + "/send", "POST", {}));
     p = ok(await call(s, "plans/" + p.id, "PUT", {
         ...p,
         title: "包过保证",

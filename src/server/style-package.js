@@ -110,7 +110,7 @@ export async function stylePackage(bytes) {
     const types = m.doc_types = ids(m.doc_types, "doc_types", 4);
     if (!types.length || types.some(x => !docTypes.includes(x))) invalid("文档类型不正确", "doc_types");
     m.subjects = ids(m.subjects, "subjects", 20);
-    if (!m.subjects.length || m.subjects.some(x => ![ "*", "music_interest", "music_exam", "art_interest", "art_exam" ].includes(x))) invalid("学科范围不正确", "subjects");
+    if (!m.subjects.length || m.subjects.some(x => ![ "*", "music_interest", "music_exam", "art_interest", "art_exam", "dance_interest", "calligraphy_art", "vocal_host" ].includes(x))) invalid("学科范围不正确", "subjects");
     object(m.tokens, "tokens");
     const color = object(m.tokens.color, "color");
     for (const k of [ "primary", "ink", "paper", "accent", "muted" ]) if (!/^#[a-f0-9]{6}$/i.test(color[k] || "")) invalid("颜色须为固定六位HEX", "color." + k);

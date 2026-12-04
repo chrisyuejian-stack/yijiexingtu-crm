@@ -148,7 +148,7 @@ async function normalize(env, t, r, kind, d, user, old) {
       (!assignee ||
         !assignee.active ||
         !JSON.parse(assignee.roles).some((x) =>
-          ["supervisor", "academic", "finance"].includes(x),
+          ["supervisor", "academic", "finance", "consultant"].includes(x),
         ))
     )
       fail(404, "不存在");
@@ -477,7 +477,8 @@ export async function toolsApi(req, env, t, user, policy, path, url, readBody) {
   const [, kind, id, operation] = m,
     module = toolResources[kind];
   if (operation === "contact" && req.method === "POST" && kind === "leads") {
-    requireCan(user, policy, "accounts", "reveal_phone");
+    requireCan(user, policy, "leads", "read");
+    if (!user.roles.some(role => ["supervisor", "academic", "consultant"].includes(role))) fail(403, "没有权限");
     await readBody(req);
     const row = await reference(r, kind, id);
     await r.audit(user, module, "reveal_contact", id, "查看线索联系方式");

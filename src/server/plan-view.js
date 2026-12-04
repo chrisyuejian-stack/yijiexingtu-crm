@@ -118,7 +118,7 @@ export function planCheck(doc, context, manifest, sources, terms) {
         module: module,
         action: action
     });
-    if (doc.computed.budget.over) blocking.push(item("over_budget", "课程总费用超过预算上限", "fees", "review_budget")); else passed.push(item("within_budget", "课程总费用未超过预算上限", "fees", "none"));
+    if (doc.computed.budget.over) warnings.push(item("over_budget", "课程总费用超过预算上限", "fees", "review_budget")); else passed.push(item("within_budget", "课程总费用未超过预算上限", "fees", "none"));
     for (const line of doc.modules.courses.lines) {
         const row = sources.courses.find(c => c.id === line.course_id), current = row ? JSON.parse(row.doc_json) : null;
         if (!row || row.deleted_at || !row.active) warnings.push(item("course_inactive", "课程已停用，保留原快照：" + line.snapshot.name, "courses")); else if (!current.pricing || row.price_cents !== line.snapshot.pricing.amount_cents || current.pricing.mode !== line.snapshot.pricing.mode || current.pricing.mode === "package" && current.pricing.units_per_package !== line.snapshot.pricing.units_per_package) warnings.push(item("price_outdated", "当前价目表与快照不同：" + line.snapshot.name, "courses", "reprice"));

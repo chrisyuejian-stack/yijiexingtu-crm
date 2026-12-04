@@ -1,3 +1,4 @@
+import {builtinPlanSamples} from './builtin-plan-samples.js';
 import {v2Shape} from './plan-v2-schema.js';
 import {v2Text} from './plan-v2-text.js';
 import {body,json,fail,randomId,now} from './core.js';
@@ -25,7 +26,7 @@ export function applicability(value){
 export function freshTemplateDoc(value){
  const doc=structuredClone(value),map={};let i=0;for(const x of v2Declarations(doc)){map[x.id]='tmp_tpl_'+(++i);x.row[x.field]=map[x.id];}
  const walk=v=>{if(Array.isArray(v))return v.map(walk);if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='due_dates'?Object.fromEntries(Object.entries(x).map(([a,b])=>[map[a]||a,b])):['stage_key','group_id'].includes(k)?map[x]||x:walk(x)]));return v;};
- doc.modules=walk(doc.modules);doc.student_id=null;doc.source_lead_id=null;doc.meta.consultant_id=null;delete doc.computed;delete doc.applied_suggestion_ids;delete doc.brief;
+ doc.modules=walk(doc.modules);doc.student_id=null;doc.source_lead_id=null;delete doc.meta.contact;doc.meta.consultant_id=null;delete doc.computed;delete doc.applied_suggestion_ids;delete doc.brief;
  for(const s of doc.modules.path.stages){s.stage_snapshot=null;s.legacy_range=null;}
  for(const l of doc.modules.courses.lines)delete l.snapshot;
  return doc;
@@ -47,7 +48,7 @@ function templateText(value, transform, schema=v2Shape.templateDocument, path='d
 export function sanitizeTemplate(input,names=[],keepTeacherPhotos=false){
  const doc=structuredClone(input),redactions=[];
  for(const k of ['student_id','source_lead_id','computed','applied_suggestion_ids','brief','id','version','status','reference','manifest','converted_from','stored_doc_version','warnings'])if(Object.hasOwn(doc,k)){delete doc[k];redactions.push({path:k,reason:'不保留个体来源和内部记录'});}
- doc.meta.consultant_id=null;for(const key of ['student_name','grade','direction','direction_en'])doc.modules.basic[key]='';doc.modules.basic.plan_date=null;
+ delete doc.meta.contact;doc.meta.consultant_id=null;for(const key of ['student_name','grade','direction','direction_en'])doc.modules.basic[key]='';doc.modules.basic.plan_date=null;
  if(doc.style.cover_image_id)redactions.push({path:'style.cover_image_id',reason:'默认移除可能包含学员身份的图片'});doc.style.cover_image_id=null;
  if(doc.modules.photos.pages.length)redactions.push({path:'modules.photos.pages',reason:'默认移除可能包含学员身份的照片'});doc.modules.photos.pages=[];doc.modules.about.image_ids=[];
  for(const g of doc.modules.teachers.groups)for(const t of g.members)if(!keepTeacherPhotos)t.photo_image_id=null;
@@ -62,6 +63,7 @@ function assertPrivacy(doc,names=[]){
  const texts=[];templateText(doc,value=>{texts.push(value);return value;},v2Shape.templateDocument,'doc',value=>texts.push(JSON.stringify(value)));const value=texts.join('\n');if(names.some(x=>x&&x.length>1&&value.includes(x))||/(?:1[3-9]\d{9}|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.test(value)||doc.modules.basic.student_name||doc.modules.basic.grade)fail(422,'请先移除学员身份和联系方式','template_privacy_review_required');
 }
 async function ownedTemplate(r,id){
+ if(id.startsWith('builtin:')){const row=builtinPlanSamples().find(x=>x.id===id);if(!row)fail(404,'不存在','not_found');return record(row);}
  if(id.startsWith('sample:')){const a=id.split(':');if(a.length!==4)fail(404,'不存在','not_found');const row=await r.planSampleGet(a[1],a[2],a[3]);if(!row)fail(404,'不存在','not_found');const sample=JSON.parse(row.doc_json);return {id,origin:'platform',name:sample.name,description:sample.description,applicability:sample.applicability,doc_version:2,doc:sample.doc,version:sample.version,pack_key:row.pack_key,pack_version:row.pack_version,sample_key:row.sample_key,created_at:planIso(row.created_at),updated_at:planIso(row.created_at),readonly:true};}
  const row=await r.planTemplateGet(id);if(!row)fail(404,'不存在','not_found');return record(row);
 }

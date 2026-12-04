@@ -275,7 +275,7 @@ test('YX2 根路径在认证前拒绝控制台与未知路由，路径新接口�
 test('YX2 顾问兼财务权限取并集，教务可管家长，平台顾问不能管理机构',()=>withSetup(async s=>{
   const combo=await accountToken(s,['consultant','finance']);
   const me=ok(await scoped(s,'me','GET',undefined,combo.token));
-  assert.equal(me.capabilities.leads.create,true);assert.equal(me.capabilities.plans.write,true);assert.equal(me.capabilities.reports.read,true);assert.equal(me.capabilities.growth_reports.write,false);
+  assert.equal(me.capabilities.leads.create,true);assert.equal(me.capabilities.plans.write,true);assert.equal(me.capabilities.reports.read,true);assert.equal(me.capabilities.growth_reports.write,true);
   const academic=await accountToken(s,['academic']);
   ok(await scoped(s,'students/'+s.students[0]+'/guardians','POST',{phone:'13811112222',name:'教务开通',relation:'father'},academic.token),201);
   s.f.db.raw.prepare("UPDATE platform_admins SET role='consultant' WHERE id='adm_fixture'").run();

@@ -1229,7 +1229,8 @@ export async function runIsolation({
           "POST",
           {},
         );
-        assert.equal(r.status, 403, r.text);
+        assert.equal(r.status, 200, r.text);
+        assert.equal(r.body.phone, "13900000089");
         r = await tenantCall(a, "tools/referrals", "POST", {
           student_id: materialA.student,
           intention: "本科",
@@ -1372,8 +1373,8 @@ export async function runIsolation({
           assert.equal((await tenantCall(actor, "promo")).status, 403);
         const academic = await tenantCall(academicScope, "promo/" + promoId);
         assert.equal(academic.status, 200, academic.text);
-        assert.ok(!academic.text.includes("seat_price"));
-        assert.ok(!academic.text.includes("suggested_price"));
+        assert.equal(academic.body.campaign.seat_price, 123);
+        assert.equal(academic.body.campaign.suggested_price, 200);
         assert.equal(
           (
             await tenantCall(a, "promo/" + promoId + "/application", "POST", {

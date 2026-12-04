@@ -1,7 +1,9 @@
+import {builtinPlanSamples} from './builtin-plan-samples.js';
+import {builtinStyle} from './builtin-styles.js';
 import {canonical} from './plan-v2-convert.js';
 import {portableToDoc} from './plan-v2-samples.js';
 import {invalid} from './content-document.js';
-import { subjectPacks } from './subject-packs.js';
+import { subjectPacks, enrichBuiltinSubject, builtinSubjectVersion } from './subject-packs.js';
 import { decrypt, platformPhoneIndex } from "./crypto.js";
 import { PURGE_TABLES } from "./purge-schema.js";
 import {
@@ -2663,7 +2665,7 @@ export function repo(env, tenantId) {
       if(existing?.imported_at)continue;
       for(const [kind,rows,prefix] of [['courses',pack.courses,'crs'],['stage_types',pack.stages.map((x,i)=>({...x,order:(i+1)*10})),'stg'],['report_classes',pack.classes,'rcl']]) {
         const table=settingTable(kind),payload=JSON.stringify(rows.map(x=>({...x,subject:key})));
-        ops.push(sql(`INSERT INTO ${table}(tenant_id,id,subject,name,active,source,doc_json,created_at,created_by,updated_at,updated_by) SELECT ?1,?2||'_'||lower(hex(randomblob(12))),?3,json_extract(j.value,'$.name'),1,'template',j.value,?4,?5,?4,?5 FROM json_each(?6) j WHERE NOT EXISTS(SELECT 1 FROM ${table} x WHERE x.tenant_id=?1 AND x.subject=?3 AND x.name=json_extract(j.value,'$.name') AND x.deleted_at IS NULL)`,tid,prefix,key,at,actor.id,payload));
+        ops.push(sql(`INSERT INTO ${table}(tenant_id,id,subject,name,active,source,doc_json${kind==='courses'?',price_cents':''},created_at,created_by,updated_at,updated_by) SELECT ?1,?2||'_'||lower(hex(randomblob(12))),?3,json_extract(j.value,'$.name'),1,'template',j.value${kind==='courses'?",json_extract(j.value,'$.pricing.amount_cents')":''},?4,?5,?4,?5 FROM json_each(?6) j WHERE NOT EXISTS(SELECT 1 FROM ${table} x WHERE x.tenant_id=?1 AND x.subject=?3 AND x.name=json_extract(j.value,'$.name') AND x.deleted_at IS NULL)`,tid,prefix,key,at,actor.id,payload));
       }
       ops.push(sql(`INSERT OR IGNORE INTO report_dimensions(tenant_id,id,class_id,dim_key) SELECT ?1,'dim_'||lower(hex(randomblob(12))),c.id,json_extract(d.value,'$.key') FROM report_classes c,json_each(c.doc_json,'$.dimensions') d WHERE c.tenant_id=?1 AND c.subject=?2`,tid,key));
       docs.stage_rules.rules={...pack.rules,...docs.stage_rules.rules};
@@ -2708,7 +2710,7 @@ export function repo(env, tenantId) {
   }
   return {
     platformOps:platformMethods,
-    async documentDefault(type){scoped();if(await platformMethods.available())return platformMethods.documentDefault(type);return this.planStyle(type==='article'?'stp_article':type==='report'?'stp_growth_folio':null);},
+    async documentDefault(type){scoped();if(await platformMethods.available())return builtinStyle(await platformMethods.documentDefault(type));return this.planStyle(type==='article'?'stp_article':type==='report'?'stp_growth_folio':null);},
     async contentGet(id){scoped();return first('SELECT * FROM content_items WHERE tenant_id=? AND id=? AND deleted_at IS NULL',tenantId,id);},
     async contentList({type=null,scene=null,status=null,author=null,offset=0,limit=50}={}){scoped();const where='tenant_id=? AND deleted_at IS NULL AND (? IS NULL OR type=?) AND (? IS NULL OR scene=?) AND (? IS NULL OR status=?) AND (? IS NULL OR author_id=?)',p=[tenantId,type,type,scene,scene,status,status,author,author];const data=await db.batch([sql(`SELECT * FROM content_items WHERE ${where} ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`,...p,limit,offset),sql(`SELECT COUNT(*) n FROM content_items WHERE ${where}`,...p)]);return {items:data[0].results,total:data[1].results[0].n};},
     async contentScenes(subject=null){scoped();const data=await db.batch([sql('SELECT id,content_json FROM tenant_subjects WHERE tenant_id=? AND (? IS NULL OR id=?) ORDER BY id',tenantId,subject,subject),sql('SELECT id,subject,name FROM offer_courses WHERE tenant_id=? AND active=1 AND deleted_at IS NULL ORDER BY subject,name',tenantId),sql("SELECT doc_json FROM calendar_nodes WHERE tenant_id=? AND id='main'",tenantId)]);const result=[];for(const pack of data[0].results){const saved=JSON.parse(pack.content_json||'{}'),types=saved.content_types||subjectPacks[pack.id]?.content_types||[];for(let i=0;i<types.length;i++)result.push({id:pack.id+':type:'+i,subject:pack.id,name:types[i].name,required:types[i].required,optional:types[i].optional,course_ids:data[1].results.filter(x=>x.subject===pack.id).map(x=>x.id)});}for(const n of data[2].results[0]?JSON.parse(data[2].results[0].doc_json).items:[])result.push({id:n.key,name:n.name,months:n.months,subject:subject||null,course_ids:[]});return result;},
@@ -2768,6 +2770,18 @@ export function repo(env, tenantId) {
     async growthToday(teacher,from,to){scoped();const rows=await all(`SELECT l.id lesson_id,l.start_at,l.duration,l.teacher_id,l.assistant_id,l.status lesson_status,c.name course_name,s.id submission_id,s.status submission_status,s.kind,s.version,COALESCE(st.locked,0) locked,(SELECT json_group_array(name) FROM (SELECT st.name FROM lesson_participants lp JOIN students st ON st.tenant_id=lp.tenant_id AND st.id=lp.student_id AND st.deleted_at IS NULL WHERE lp.tenant_id=l.tenant_id AND lp.lesson_id=l.id AND lp.deleted_at IS NULL ORDER BY lp.created_at,lp.id LIMIT 6)) student_names_json FROM lessons l JOIN course_types c ON c.tenant_id=l.tenant_id AND c.id=l.course_type_id LEFT JOIN lesson_submissions s ON s.tenant_id=l.tenant_id AND s.id=l.current_submission_id LEFT JOIN settlements st ON st.tenant_id=l.tenant_id AND st.month=substr(l.start_at,1,7) AND st.deleted_at IS NULL WHERE l.tenant_id=? AND (? IS NULL OR l.teacher_id=? OR l.assistant_id=?) AND l.start_at>=? AND l.start_at<? AND l.deleted_at IS NULL AND l.source_course_id IS NULL ORDER BY l.start_at,l.id`,tenantId,teacher,teacher,teacher,from,to);return rows.map(({student_names_json,...row})=>({...row,student_names:JSON.parse(student_names_json||'[]')}));},
     async growthCopied(submissionId,studentId,user){scoped();const row=await first(`SELECT f.*,l.teacher_id FROM growth_feedback f JOIN lessons l ON l.tenant_id=f.tenant_id AND l.id=f.lesson_id WHERE f.tenant_id=? AND f.submission_id=? AND f.student_id=? AND f.deleted_at IS NULL AND l.deleted_at IS NULL ORDER BY f.seq DESC LIMIT 1`,tenantId,submissionId,studentId);if(!row){const legacy=await first(`SELECT r.id submission_id,r.lesson_id,r.status,l.teacher_id,p.student_id FROM lesson_submissions r JOIN lessons l ON l.tenant_id=r.tenant_id AND l.id=r.lesson_id AND l.deleted_at IS NULL JOIN submission_people p ON p.tenant_id=r.tenant_id AND p.submission_id=r.id AND p.student_id=?3 AND p.deleted_at IS NULL JOIN lesson_comments c ON c.tenant_id=r.tenant_id AND c.lesson_id=r.lesson_id AND c.student_id=p.student_id AND c.deleted_at IS NULL AND c.text=p.comment WHERE r.tenant_id=?1 AND r.id=?2 AND r.status='confirmed' AND r.deleted_at IS NULL`,tenantId,submissionId,studentId);return legacy?{row:{...legacy,id:null},current:true}:null;}const current=await first("SELECT id FROM growth_feedback WHERE tenant_id=? AND lesson_id=? AND student_id=? AND status='confirmed' AND deleted_at IS NULL ORDER BY seq DESC LIMIT 1",tenantId,row.lesson_id,studentId);return {row,current:current?.id===row.id};},
     async growthRecordCopy(row,user){scoped();await sql('INSERT INTO growth_feedback_copies(tenant_id,id,feedback_id,submission_id,student_id,actor_id,copied_at) VALUES(?,?,?,?,?,?,?)',tenantId,randomId('gfc'),row.id,row.submission_id,row.student_id,user.id,now()).run();},
+    async growthDefaultClass(actor) {
+      scoped();
+      const id=randomId('rcl'),at=now(),doc={subject:'music_interest',name:'综合成长报告',active:true,
+        dimensions:['学习兴趣','基础能力','课堂参与','自主练习','表达与自信'].map((name,i)=>({key:'general_'+(i+1),name,order:i+1,feedback_tags:[]})),
+        options:{compare_previous:true,mock_exam:true,require_artwork:false,renewal_suggestion:true}};
+      await db.batch([
+        sql("INSERT INTO report_classes(tenant_id,id,subject,name,active,source,doc_json,created_at,created_by,updated_at,updated_by) SELECT ?1,?2,?3,?4,1,'builtin',?5,?6,?7,?6,?7 WHERE NOT EXISTS(SELECT 1 FROM report_classes WHERE tenant_id=?1 AND deleted_at IS NULL)",tenantId,id,doc.subject,doc.name,JSON.stringify(doc),at,actor.id),
+        sql("INSERT OR IGNORE INTO report_dimensions(tenant_id,id,class_id,dim_key) SELECT ?1,'dim_'||lower(hex(randomblob(12))),c.id,json_extract(value,'$.key') FROM report_classes c,json_each(c.doc_json,'$.dimensions') WHERE c.tenant_id=?1 AND c.id=?2",tenantId,id),
+        sql("INSERT INTO audit_log(tenant_id,id,at,actor_id,actor_label,module,action,entity_id,summary) SELECT ?1,?2,?3,?4,?5,'settings','default_report_class',?6,'创建默认综合报告班型' WHERE EXISTS(SELECT 1 FROM report_classes WHERE tenant_id=?1 AND id=?6)",tenantId,randomId('aud'),at,actor.id,actor.name,id),
+      ]);
+      return first('SELECT * FROM report_classes WHERE tenant_id=? AND active=1 AND deleted_at IS NULL ORDER BY created_at,id LIMIT 1',tenantId);
+    },
     async growthCatalog(studentIds=[]){scoped();const data=await db.batch([sql('SELECT id,name,nickname,report_class_id,parent_consent_media,version FROM students WHERE tenant_id=? AND id IN(SELECT value FROM json_each(?)) AND deleted_at IS NULL',tenantId,JSON.stringify(studentIds)),sql('SELECT * FROM report_classes WHERE tenant_id=? AND deleted_at IS NULL',tenantId),sql('SELECT id,version FROM teachers WHERE tenant_id=? AND deleted_at IS NULL',tenantId),sql("SELECT DISTINCT c.id FROM offer_courses o JOIN course_types c ON c.tenant_id=o.tenant_id AND c.id=json_extract(o.doc_json,'$.course_type_id') WHERE o.tenant_id=? AND json_extract(o.doc_json,'$.form')='camp'",tenantId),sql("SELECT doc_json FROM calendar_nodes WHERE tenant_id=? AND id='main'",tenantId),sql("SELECT doc_json FROM tenant_profile WHERE tenant_id=? AND id='main'",tenantId)]);return {students:data[0].results,classes:data[1].results,teachers:data[2].results,camp:data[3].results.map(x=>x.id),calendar:JSON.parse(data[4].results[0]?.doc_json||'{"items":[]}'),profile:JSON.parse(data[5].results[0]?.doc_json||'{}')};},
     async growthBatch(id){scoped();return first('SELECT * FROM growth_batches WHERE tenant_id=? AND id=? AND deleted_at IS NULL',tenantId,id);},
     async growthBatchReports(id){scoped();return all('SELECT * FROM growth_reports WHERE tenant_id=? AND batch_id=? AND deleted_at IS NULL ORDER BY position,id',tenantId,id);},
@@ -2845,7 +2859,19 @@ export function repo(env, tenantId) {
     },
     async planTemplateGet(id){scoped();return first('SELECT * FROM plan_templates WHERE tenant_id=? AND id=? AND deleted_at IS NULL',tenantId,id);},
     async planSampleGet(key,pv,sample){scoped();return first('SELECT * FROM plan_sample_templates WHERE tenant_id=? AND pack_key=? AND pack_version=? AND sample_key=?',tenantId,key,pv,sample);},
-    async planTemplateRows({origin='all',subject=null,q='',offset=0,limit=50}={}){scoped();const cte=`WITH items AS (SELECT id,'tenant' origin,name,description,applicability_json,version,NULL pack_key,NULL pack_version,NULL sample_key,created_at,updated_at FROM plan_templates WHERE tenant_id=?1 AND deleted_at IS NULL UNION ALL SELECT 'sample:'||pack_key||':'||pack_version||':'||sample_key,'platform',json_extract(doc_json,'$.name'),json_extract(doc_json,'$.description'),json_extract(doc_json,'$.applicability'),json_extract(doc_json,'$.version'),pack_key,pack_version,sample_key,created_at,created_at FROM plan_sample_templates ps WHERE ps.tenant_id=?1 AND EXISTS(SELECT 1 FROM tenant_subjects ts WHERE ts.tenant_id=ps.tenant_id AND ts.id=ps.pack_key AND ts.pack_version=ps.pack_version))`,where=" (?2='all' OR origin=?2) AND (?3 IS NULL OR json_extract(applicability_json,'$.subject')=?3) AND instr(lower(name),lower(?4))>0",args=[tenantId,origin,subject,q],rows=await db.batch([sql(cte+' SELECT * FROM items WHERE '+where+' ORDER BY updated_at DESC,id LIMIT ?5 OFFSET ?6',...args,limit,offset),sql(cte+' SELECT COUNT(*) n FROM items WHERE '+where,...args)]);return {items:rows[0].results,total:rows[1].results[0].n};},
+    async planTemplateRows({origin='all',subject=null,q='',offset=0,limit=50}={}) {
+      scoped();
+      const visibleSamples="EXISTS(SELECT 1 FROM tenant_subjects ts WHERE ts.tenant_id=ps.tenant_id AND ts.id=ps.pack_key AND ts.pack_version=ps.pack_version)";
+      const cte=`WITH items AS (
+        SELECT id,'tenant' origin,name,description,applicability_json,version,NULL pack_key,NULL pack_version,NULL sample_key,created_at,updated_at FROM plan_templates WHERE tenant_id=?1 AND deleted_at IS NULL
+        UNION ALL SELECT 'sample:'||pack_key||':'||pack_version||':'||sample_key,'platform',json_extract(doc_json,'$.name'),json_extract(doc_json,'$.description'),json_extract(doc_json,'$.applicability'),json_extract(doc_json,'$.version'),pack_key,pack_version,sample_key,created_at,created_at FROM plan_sample_templates ps WHERE ps.tenant_id=?1 AND ${visibleSamples}
+        UNION ALL SELECT json_extract(value,'$.id'),'platform',json_extract(value,'$.name'),json_extract(value,'$.description'),json_extract(value,'$.applicability_json'),1,json_extract(value,'$.pack_key'),'builtin.1','intro',0,0 FROM json_each(?5)
+        WHERE NOT EXISTS(SELECT 1 FROM plan_sample_templates ps WHERE ps.tenant_id=?1 AND ${visibleSamples})
+      )`,where=" (?2='all' OR origin=?2) AND (?3 IS NULL OR json_extract(applicability_json,'$.subject')=?3) AND instr(lower(name),lower(?4))>0";
+      const args=[tenantId,origin,subject,q,JSON.stringify(builtinPlanSamples())];
+      const rows=await db.batch([sql(cte+' SELECT * FROM items WHERE '+where+' ORDER BY updated_at DESC,id LIMIT ?6 OFFSET ?7',...args,limit,offset),sql(cte+' SELECT COUNT(*) n FROM items WHERE '+where,...args)]);
+      return {items:rows[0].results,total:rows[1].results[0].n};
+    },
     async planTemplateSave(before,next,actor,sourcePlan=null){scoped();const at=now(),id=before?.id||next.id,ops=[];
       if(sourcePlan)ops.push(planGuard(sourcePlan.id,sourcePlan.version));
       if(before)ops.push(sql('INSERT INTO mutation_guards(tenant_id,id,expected,actual) SELECT ?,?,?,COALESCE((SELECT version FROM plan_templates WHERE tenant_id=? AND id=? AND deleted_at IS NULL),-1)',tenantId,randomId('guard'),before.version,tenantId,id));
@@ -2883,9 +2909,9 @@ export function repo(env, tenantId) {
     },
     async planSkeletonSettings(subject) {scoped();const data=await db.batch([sql('SELECT * FROM stage_types WHERE tenant_id=? AND active=1 AND deleted_at IS NULL AND subject=? ORDER BY json_extract(doc_json,\'$.order\'),id',tenantId,subject),sql("SELECT doc_json FROM stage_rules WHERE tenant_id=? AND id='main'",tenantId),sql("SELECT doc_json FROM calendar_nodes WHERE tenant_id=? AND id='main'",tenantId)]);return {types:data[0].results.map(x=>({...JSON.parse(x.doc_json),id:x.id,active:!!x.active})),rules:data[1].results[0]?JSON.parse(data[1].results[0].doc_json).rules:{},calendar:data[2].results[0]?JSON.parse(data[2].results[0].doc_json):{region:null,items:[]}};},
     async planStyle(packId=null,version=null,historical=false) {
-      scoped();if(await platformMethods.available()){if(packId===null)return platformMethods.documentDefault('plan');return platformMethods.tenantStyle(packId,version,historical);}return first(`SELECT p.id,p.name,p.active,p.current_version,v.version,v.manifest_json FROM style_packs p JOIN style_pack_versions v ON v.pack_id=p.id AND v.version=COALESCE(?1,p.current_version) WHERE (?2 IS NULL AND p.default_plan=1 OR p.id=?2) AND (p.scope_all=1 OR EXISTS(SELECT 1 FROM style_pack_scopes s WHERE s.tenant_id=?3 AND s.pack_id=p.id) OR (?4=1 AND EXISTS(SELECT 1 FROM plans d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM plan_revisions d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM content_items d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM content_revisions d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM growth_reports d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM growth_report_revisions d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id)))`,version,packId,tenantId,Number(historical));
+      scoped();if(await platformMethods.available()){if(packId===null)return builtinStyle(await platformMethods.documentDefault('plan'));return builtinStyle(await platformMethods.tenantStyle(packId,version,historical));}return builtinStyle(await first(`SELECT p.id,p.name,p.active,p.current_version,v.version,v.manifest_json FROM style_packs p JOIN style_pack_versions v ON v.pack_id=p.id AND v.version=COALESCE(?1,p.current_version) WHERE (?2 IS NULL AND p.default_plan=1 OR p.id=?2) AND (p.scope_all=1 OR EXISTS(SELECT 1 FROM style_pack_scopes s WHERE s.tenant_id=?3 AND s.pack_id=p.id) OR (?4=1 AND EXISTS(SELECT 1 FROM plans d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM plan_revisions d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM content_items d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM content_revisions d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM growth_reports d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id) OR ?4=1 AND EXISTS(SELECT 1 FROM growth_report_revisions d WHERE d.tenant_id=?3 AND json_extract(d.doc_json,'$.style.pack_id')=p.id)))`,version,packId,tenantId,Number(historical)));
     },
-    async planStyles(docType) {scoped();if(await platformMethods.available())return platformMethods.tenantStyles(docType);return all(`SELECT p.id,p.name,v.version,v.manifest_json FROM style_packs p JOIN style_pack_versions v ON v.pack_id=p.id AND v.version=p.current_version WHERE p.active=1 AND (p.scope_all=1 OR EXISTS(SELECT 1 FROM style_pack_scopes s WHERE s.tenant_id=? AND s.pack_id=p.id)) AND EXISTS(SELECT 1 FROM json_each(v.manifest_json,'$.doc_types') WHERE value=?) ORDER BY p.default_plan DESC,p.id`,tenantId,docType);},
+    async planStyles(docType) {scoped();if(await platformMethods.available())return (await platformMethods.tenantStyles(docType)).map(builtinStyle);return (await all(`SELECT p.id,p.name,v.version,v.manifest_json FROM style_packs p JOIN style_pack_versions v ON v.pack_id=p.id AND v.version=p.current_version WHERE p.active=1 AND (p.scope_all=1 OR EXISTS(SELECT 1 FROM style_pack_scopes s WHERE s.tenant_id=? AND s.pack_id=p.id)) AND EXISTS(SELECT 1 FROM json_each(v.manifest_json,'$.doc_types') WHERE value=?) ORDER BY p.default_plan DESC,p.id`,tenantId,docType)).map(builtinStyle);},
     async planTerms() {scoped();return all('SELECT term FROM compliance_terms WHERE active=1 UNION SELECT term FROM tenant_compliance_terms WHERE tenant_id=? AND active=1 ORDER BY term',tenantId);},
     async planSuggestionIds(ids) {scoped();return all("SELECT id FROM ai_suggestions WHERE tenant_id=? AND id IN(SELECT value FROM json_each(?)) AND kind LIKE 'plan.%' AND expires_at>?",tenantId,JSON.stringify(ids),now());},
     async planChildIds(user) {
@@ -2964,7 +2990,7 @@ export function repo(env, tenantId) {
       ops.push(settingAudit(tenantId,actor,action,id,old?{version:old.version,doc:JSON.parse(old.doc_json)}:null,{doc,applied_suggestion_ids:doc.applied_suggestion_ids||[]}));
       await db.batch(ops);
     },
-    async settingsSubjects() {scoped();if(await platformMethods.available()){const rows=await all('SELECT t.id,t.pack_version,t.imported_at,p.name FROM tenant_subjects t JOIN subject_packs p ON p.key=t.id WHERE t.tenant_id=? ORDER BY t.id',tenantId),warnings=await platformMethods.importWarnings();return rows.map(x=>({...x,...warnings.some(w=>w.subject===x.id)?{warnings:['部分历史模板条目无法可靠映射，已保留，请在机构设置维护']}: {}}));}return all('SELECT id,pack_version,imported_at FROM tenant_subjects WHERE tenant_id=? ORDER BY id',tenantId);},
+    async settingsSubjects() {scoped();if(await platformMethods.available()){const rows=await all('SELECT t.id,t.pack_version,t.imported_at,p.name FROM tenant_subjects t LEFT JOIN subject_packs p ON p.key=t.id WHERE t.tenant_id=? ORDER BY t.id',tenantId),warnings=await platformMethods.importWarnings();return rows.map(x=>({...x,...warnings.some(w=>w.subject===x.id)?{warnings:['部分历史模板条目无法可靠映射，已保留，请在机构设置维护']}: {}}));}return all('SELECT id,pack_version,imported_at FROM tenant_subjects WHERE tenant_id=? ORDER BY id',tenantId);},
     async settingsImportSubject(key,actor) {scoped();const ops=await subjectOps([key],actor,tenantId,true);if(ops.length)try{await db.batch(ops);}catch(e){if(await platformMethods.available()&&await platformMethods.currentImport(key))return;if(/UNIQUE constraint|expected=actual/.test(String(e)))fail(422,'导入发生并发变更，请刷新后重试','validation_failed');throw e;}},
     async settingsBrand() {scoped();return first(`SELECT b.display_name,b.logo,b.login_bg,b.theme_color,b.version,x.qr_image_id FROM tenant_branding b LEFT JOIN tenant_brand x ON x.tenant_id=b.tenant_id AND x.id='brand' WHERE b.tenant_id=? AND b.id='brand'`,tenantId);},
     async settingsBrandWrite(data,old,actor) {
@@ -3492,7 +3518,7 @@ export function repo(env, tenantId) {
     async promoContacts() {
       scoped();
       return all(
-        "SELECT id,name FROM users WHERE tenant_id=? AND active=1 AND deleted_at IS NULL AND (EXISTS(SELECT 1 FROM json_each(roles) WHERE value IN('academic','supervisor'))) ORDER BY name,id LIMIT 200",
+        "SELECT id,name FROM users WHERE tenant_id=? AND active=1 AND deleted_at IS NULL AND (EXISTS(SELECT 1 FROM json_each(roles) WHERE value IN('academic','supervisor','consultant'))) ORDER BY name,id LIMIT 200",
         tenantId,
       );
     },
@@ -7934,11 +7960,12 @@ function platformRepo(db, tenantId) {
                 }
             }, ops = [];
             for (const key of keys) {
-                const pack = await first("SELECT p.name,v.* FROM subject_packs p JOIN subject_pack_versions v ON v.key=p.key AND v.pack_version=p.current_published_version WHERE p.key=? AND v.status='published'", key);
+                let pack = await first("SELECT p.name,v.* FROM subject_packs p JOIN subject_pack_versions v ON v.key=p.key AND v.pack_version=p.current_published_version WHERE p.key=? AND v.status='published'", key);
+                if (!pack && !await first('SELECT key FROM subject_packs WHERE key=?',key)) pack=builtinSubjectVersion(key);
                 if (!pack) invalid("学科模板未发布", "key");
                 const old = rows[6].find(x => x.id === key);
                 if (old?.imported_at && (!explicit || old.pack_version === pack.pack_version)) continue;
-                const c = JSON.parse(pack.content_json), maps = {};
+                const raw=JSON.parse(pack.content_json),c=pack.created_by==='migration0024'?enrichBuiltinSubject(key,raw):raw,maps={};
                 for (const [kind, table, input, prefix, index] of [ [ "courses", "offer_courses", c.courses, "crs", 0 ], [ "stage_types", "stage_types", c.stages, "stg", 1 ], [ "report_classes", "report_classes", c.classes, "rcl", 2 ] ]) {
                     maps[kind] = new Map;
                     const inserts = [], refs = [];
@@ -7965,7 +7992,7 @@ function platformRepo(db, tenantId) {
                             entity_id: id
                         });
                     }
-                    for (const chunk of jsonChunks(inserts, 15e4)) ops.push(sql(`INSERT INTO ${table}(tenant_id,id,subject,name,active,source,doc_json,created_at,created_by,updated_at,updated_by,version) SELECT ?1,json_extract(value,'$.id'),?2,json_extract(value,'$.name'),json_extract(value,'$.active'),'template',json_extract(value,'$.doc'),?3,?4,?3,?4,1 FROM json_each(?5)`, tid, key, at, a.id, chunk));
+                    for (const chunk of jsonChunks(inserts, 15e4)) ops.push(sql(`INSERT INTO ${table}(tenant_id,id,subject,name,active,source,doc_json${kind==='courses'?',price_cents':''},created_at,created_by,updated_at,updated_by,version) SELECT ?1,json_extract(value,'$.id'),?2,json_extract(value,'$.name'),json_extract(value,'$.active'),'template',json_extract(value,'$.doc')${kind==='courses'?",COALESCE(json_extract(value,'$.doc.pricing.amount_cents'),CAST(ROUND(json_extract(value,'$.doc.pricing.amount')*100) AS INTEGER))":''},?3,?4,?3,?4,1 FROM json_each(?5)`, tid, key, at, a.id, chunk));
                     for (const chunk of jsonChunks(refs, 15e4)) ops.push(sql("INSERT INTO setting_template_refs(tenant_id,id,subject,kind,template_key,entity_id) SELECT ?1,json_extract(value,'$.id'),?2,?3,json_extract(value,'$.template_key'),json_extract(value,'$.entity_id') FROM json_each(?4)", tid, key, kind, chunk));
                 }
                 if(c.sample_plans?.length){
@@ -8005,8 +8032,8 @@ function platformRepo(db, tenantId) {
                     constraints: c.constraints,
                     tone: c.tone
                 })));
-                const [g, gid] = guard("SELECT CASE WHEN current_published_version=? THEN 1 ELSE 0 END FROM subject_packs WHERE key=?", [ pack.pack_version, key ], 1);
-                ops.push(g, end(gid));
+                if(!pack.builtin){const [g, gid] = guard("SELECT CASE WHEN current_published_version=? THEN 1 ELSE 0 END FROM subject_packs WHERE key=?", [ pack.pack_version, key ], 1);
+                ops.push(g, end(gid));}
             }
             if (!ops.length) return ops;
             for (const [i, table, doc] of [ [ 0, "stage_rules", docs.rules ], [ 1, "calendar_nodes", docs.calendar ], [ 2, "course_rules", docs.course ] ]) {

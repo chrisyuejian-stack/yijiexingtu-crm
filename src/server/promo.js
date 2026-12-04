@@ -135,7 +135,7 @@ function priceDTO(row, user, policy) {
   delete out.consultant_note;
   delete out.paid_by;
   for (const k of ["seat_price", "suggested_price"]) {
-    if (can(user, policy, "tuition", "read")) {
+    if (can(user, policy, "promo", "read") || can(user, policy, "prices", "read")) {
       if (out[k] != null) out[k] /= 100;
     } else delete out[k];
   }

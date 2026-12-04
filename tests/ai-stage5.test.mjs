@@ -575,7 +575,7 @@ test("YX5AI 批量基础预占min人数剩余额度，每位成功计次，一�
     assert.deepEqual(await s.r.aiReplay(await s.r.aiRequestId(parent.id)), response);
 }));
 
-test("YX5AI 请求按机构隔离且忽略伪造tenant，家长财务教务看不到AI明细", () => school(async s => {
+test("YX5AI 请求按机构隔离且忽略伪造tenant；教务可制作物料，家长财务教务看不到用量明细", () => school(async s => {
     const c = await content(s), other = await (await import("./fixtures-credit.mjs")).setup(s.f, 1, "ai-other");
     other.f = s.f;
     model(s);
@@ -598,7 +598,7 @@ test("YX5AI 请求按机构隔离且忽略伪造tenant，家长财务教务看�
         assert.equal(usage.by_tool, undefined);
         ok(await ai(s, "content/versions", {
             content_id: c.id
-        }, crypto.randomUUID(), person.token), 403);
+        }, crypto.randomUUID(), person.token), person.id === academic.id ? 200 : 403);
     }
     const {parent: parent} = await import("./fixtures-plans.mjs");
     const pa = await parent(s);

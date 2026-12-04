@@ -55,7 +55,7 @@ const courseData = (a, extra = {}) => ({
   ],
   ...extra,
 });
-test("第八阶段：指定机构/类型/显示时间与promo角色硬隔离；申请跨机构及价格tuition裁剪", async () => {
+test("第八阶段：指定机构/类型/显示时间与promo角色硬隔离；申请跨机构及制作角色可见合作课参考价格", async () => {
   const f = await fixture();
   try {
     const { a, b } = await promoFixture(f);
@@ -68,8 +68,12 @@ test("第八阶段：指定机构/类型/显示时间与promo角色硬隔离；�
     const academicGet = ok(
       await request(a, "promo/" + id, "GET", undefined, academic.token),
     );
-    assert.ok(!JSON.stringify(academicGet).includes("seat_price"));
-    assert.ok(!JSON.stringify(academicGet).includes("suggested_price"));
+    assert.equal(academicGet.campaign.seat_price,123);
+    assert.equal(academicGet.campaign.suggested_price,200);
+    const consultant=await accountToken(a,['consultant']);
+    const consultGet=ok(await request(a,'promo/'+id,'GET',undefined,consultant.token));
+    assert.equal(consultGet.campaign.seat_price,123);assert.equal(consultGet.campaign.suggested_price,200);
+    assert.ok(consultGet.contacts.some(x=>x.id===consultant.id));
     assert.equal(ok(await request(a, "promo/" + id)).campaign.seat_price, 123);
     for (const token of [finance.token, student.token])
       ok(await request(a, "promo", "GET", undefined, token), 403);

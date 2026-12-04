@@ -87,7 +87,7 @@ test('v040 0026在旧库执行后所有旧表、旧记录和约束逐项不变',
 });
 test('v040 B 跨机构、未登录、无新建学员权限转换均不泄露不写入',()=>school(async s=>{
  const p=await newProspect(s);ok(await call(s,'plans/'+p.id+'/convert-student','POST',{version:p.version},''),401);
- const noCreate=await accountToken(s,['consultant']);ok(await call(s,'plans/'+p.id+'/convert-student','POST',{version:p.version},noCreate.token),403);
+ const noCreate=await accountToken(s,['consultant']);s.f.db.raw.prepare("INSERT INTO tenant_role_rights(tenant_id,id,role,module,action,allowed,created_at,created_by,updated_at,updated_by) VALUES(?,'no-student-create-115','consultant','students','create',0,0,'fixture',0,'fixture')").run(s.t.id);ok(await call(s,'plans/'+p.id+'/convert-student','POST',{version:p.version},noCreate.token),403);
  const {setup}=await import('./fixtures-credit.mjs');const other=await setup(s.f,1,'other040');other.f=s.f;ok(await call(other,'plans/'+p.id+'/convert-student','POST',{version:1}),404);
  ok(await convert(s,p,{link_student_id:other.students[0]}),404);assert.equal((await s.r.planGet(p.id)).version,1);
 }));
