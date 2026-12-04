@@ -5790,3 +5790,7 @@ aside.v-rg-side {
   padding: 2px 0;
   font-weight: 600;
 }
+@media (display-mode: standalone) {
+  body.ui-root { padding-top: env(safe-area-inset-top, 0px); }
+}
+

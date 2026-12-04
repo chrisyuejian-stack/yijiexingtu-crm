@@ -170,6 +170,9 @@ async function api(path, method = "GET", data) {
         viewCache.clear();
         apiWriteSeq++;
       }
+      if (path === "logout" && typeof navigator !== "undefined") {
+        navigator.serviceWorker?.controller?.postMessage?.({ type: "CLEAR_PAGES" });
+      }
     }
   }
   const key = apiKey(path),
@@ -7931,3 +7934,39 @@ async function financialToday(c, data) {
     );
   c.append(lessons);
 }
+
+// PWA：仅在机构应用路由挂载按机构隔离的 Manifest，安全上下文自动注册 Service Worker（排除公开分享页）。
+if (
+  typeof window !== "undefined" &&
+  typeof location !== "undefined" &&
+  !/^\/(?:s|share)(?:\/|$)/.test(location.pathname || "")
+) {
+  if (
+    /\/app(?:\/|$)/.test(location.pathname || "") &&
+    typeof document !== "undefined" &&
+    document.head &&
+    !document.querySelector('link[rel="manifest"]')
+  ) {
+    document.head.append(
+      el("link", null, { rel: "manifest", href: base + "manifest.webmanifest" }),
+    );
+  }
+  if (
+    typeof navigator !== "undefined" &&
+    "serviceWorker" in navigator &&
+    (location.protocol === "https:" ||
+      location.hostname === "localhost" ||
+      location.hostname === "127.0.0.1")
+  ) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+    window.addEventListener("offline", () => {
+      notice("当前已离线，网络恢复后将自动同步");
+    });
+    window.addEventListener("online", () => {
+      notice("网络已恢复", "success");
+    });
+  }
+}
+

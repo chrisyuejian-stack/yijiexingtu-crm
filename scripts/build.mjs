@@ -126,6 +126,7 @@ console.log("生产JS已压缩与变量名混淆，无source map；构建工具�
 // 静态文件版本号：HTML 引用写成 /assets/tenant.js?v=<内容哈希前 12 位>。
 // 内容变了地址就变，浏览器可以长期缓存（配合后端对带 v 的静态文件返回长缓存头）。
 const { createHash } = await import("node:crypto");
+const tenantHashes = {};
 for (const [page, files] of [
   ["dist/tenant.html", ["/assets/tenant.css", "/assets/tenant.js"]],
   ["dist/console.html", ["/console-assets/console.css", "/console-assets/pinyin-pro.js", "/console-assets/console.js"]],
@@ -133,10 +134,35 @@ for (const [page, files] of [
   let html = await readFile(page, "utf8");
   for (const file of files) {
     const hash = createHash("sha256").update(await readFile("dist" + file)).digest("hex").slice(0, 12);
+    if (page === "dist/tenant.html") tenantHashes[file] = hash;
     const before = html;
     html = html.replace(`"${file}"`, `"${file}?v=${hash}"`);
     if (html === before) throw Error("HTML 中找不到 " + file);
   }
   await writeFile(page, html);
 }
-console.log("静态文件已加版本号。");
+const pwaIcons = [
+  "icon-192.png",
+  "icon-512.png",
+  "icon-maskable-512.png",
+  "apple-touch-icon.png",
+];
+for (const icon of pwaIcons) {
+  await copyFile(`src/tenant/pwa/${icon}`, `${out}/assets/${icon}`);
+}
+await copyFile("src/tenant/pwa/manifest.webmanifest", `${out}/manifest.webmanifest`);
+const swShell = [
+  `/assets/tenant.css?v=${tenantHashes["/assets/tenant.css"]}`,
+  `/assets/tenant.js?v=${tenantHashes["/assets/tenant.js"]}`,
+  "/assets/icon-192.png",
+  "/assets/apple-touch-icon.png",
+];
+const swVersion = createHash("sha256")
+  .update(swShell.join("|"))
+  .digest("hex")
+  .slice(0, 12);
+const swSource = (await readFile("src/tenant/pwa/sw.js", "utf8"))
+  .replace('const VERSION = "dev";', `const VERSION = ${JSON.stringify(swVersion)};`)
+  .replace("/*SHELL*/ [] /*END*/", JSON.stringify(swShell));
+await writeFile(`${out}/sw.js`, swSource);
+console.log("静态文件已加版本号，PWA 外壳已生成（SW 版本：" + swVersion + "）。");
