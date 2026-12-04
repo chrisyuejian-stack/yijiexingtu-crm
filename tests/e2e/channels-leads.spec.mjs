@@ -130,6 +130,8 @@ test('SCN-015 外部渠道只读账号与渠道与线索全流程（Issue #109�
     try {
       await test.step('03 外部渠道首次登录改密并验证纯只读合作看板与隐私隔离', async () => {
         await cp.goto(`/${m.slug}/login`);
+        await expect(cp.locator('.yx-login')).toBeVisible();
+        await expect(cp.locator('.login-layout')).toHaveCount(0);
         await cp.getByLabel('手机号', { exact: true }).fill(channelPhone);
         await cp.getByLabel('密码', { exact: true }).fill(tempPassword);
         const [firstLogin] = await Promise.all([
@@ -159,6 +161,21 @@ test('SCN-015 外部渠道只读账号与渠道与线索全流程（Issue #109�
 
         await expect(cp.locator('.v-channel-portal')).toBeVisible();
         await expect(cp.locator('.personal-content')).toHaveAttribute('aria-busy', 'false');
+        const portalLayout = await cp.evaluate(() => {
+          const portal = document.querySelector('.v-channel-portal');
+          const brand = document.querySelector('.v-chp-brand');
+          const acts = document.querySelector('.v-chp-head-acts');
+          return {
+            portalWidth: portal?.getBoundingClientRect().width || 0,
+            brandFlexDir: brand ? getComputedStyle(brand).flexDirection : '',
+            actsFlexDir: acts ? getComputedStyle(acts).flexDirection : '',
+          };
+        });
+        expect(portalLayout.brandFlexDir).toBe('row');
+        expect(portalLayout.actsFlexDir).toBe('row');
+        if (info.project.name !== 'mobile') {
+          expect(portalLayout.portalWidth).toBeGreaterThanOrEqual(1400);
+        }
         await expect(cp.locator('.v-side')).toHaveCount(0);
         await expect(cp.locator('.v-nav')).toHaveCount(0);
         await expect(cp.locator('.v-channel-portal')).toContainText(channelName);
@@ -186,6 +203,13 @@ test('SCN-015 外部渠道只读账号与渠道与线索全流程（Issue #109�
         await detail.getByRole('button', { name: '关闭' }).first().click();
 
         await cp.setViewportSize({ width: 375, height: 812 });
+        const mobileOverlap = await cp.evaluate(() => {
+          window.scrollTo(0, 0);
+          const h = document.querySelector('.v-chp-header')?.getBoundingClientRect();
+          const k = document.querySelector('.v-chp-kpis')?.getBoundingClientRect();
+          return h && k ? h.bottom <= k.top + 1 : false;
+        });
+        expect(mobileOverlap).toBeTruthy();
         expect(await cp.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
       });
 

@@ -118,6 +118,7 @@ function yxLoginPage() {
   root.append(page);
   yxLoginForm(card);
 }
+globalThis.yxLoginPage = yxLoginPage;
 function yxLoginForm(card) {
   const isRoot = yxIsRoot();
   card.replaceChildren();

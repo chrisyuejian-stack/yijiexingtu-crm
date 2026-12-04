@@ -181,7 +181,9 @@
         sendBtn.disabled = false;
       }
     }, "primary");
-    composer.append(textarea, sendBtn);
+    const composerActs = n("div", null, { class: "v-ch-msg-composer-actions" });
+    composerActs.append(sendBtn);
+    composer.append(textarea, composerActs);
     host.append(heading, hint, listHost, composer);
 
     const loadMessages = async () => {
@@ -214,14 +216,17 @@
     const isEdit = !!existing?.id;
     const { panel: formHost, close } = drawer(isEdit ? "编辑渠道信息" : "开通渠道账号");
     const f = el("form");
-    field(f, "渠道名称", "name", "text", existing?.name || "", true);
-    field(f, "联系人", "contact_name", "text", existing?.contact_name || "", false);
+    const nameInput = field(f, "渠道名称", "name", "text", existing?.name || "", true);
+    nameInput.maxLength = 60;
+    const contactInput = field(f, "联系人", "contact_name", "text", existing?.contact_name || "", false);
+    contactInput.maxLength = 40;
     if (!isEdit) {
       const phoneInput = field(f, "登录手机号", "phone", "tel", "", true);
+      phoneInput.maxLength = 11;
       phoneInput.placeholder = "请输入 11 位手机号";
       phoneInput.inputMode = "tel";
     }
-    textArea(f, "内部备注（仅机构内部可见）", "note", existing?.note || "", 2000);
+    textArea(f, "内部备注（仅机构内部可见）", "note", existing?.note || "", 500);
 
     submit(f, isEdit ? "保存修改" : "开通渠道账号", async (d) => {
       const payload = {
@@ -282,9 +287,9 @@
     const totalEnrolled = items.reduce((acc, x) => acc + Number(x.enrolled_count || 0), 0);
     const sup = isSupervisor();
 
-    vHead?.sub(`共 ${items.length} 个外部渠道 · 启用中 ${activeItems.length} 个`);
+    vHead?.sub("");
     vHead?.bar(
-      n("span", "为合作老师或机构开通专属只读看板，推荐线索进账透明可见、敏感信息自动脱敏。", {
+      n("span", `共 ${items.length} 个外部渠道 · 启用中 ${activeItems.length} 个`, {
         class: "v-muted v-bar-hint",
       }),
     );
@@ -318,7 +323,7 @@
     const searchInput = n("input", null, {
       type: "search",
       class: "ui-control v-lead-search",
-      placeholder: "搜渠道名称、联系人、尾号或备注…",
+      placeholder: "搜索渠道名称、联系人或尾号",
       "aria-label": "搜索渠道",
       value: chState.q,
     });
@@ -416,7 +421,9 @@
         acts.append(
           button("看关联线索", () => {
             globalThis.__yxtLeadChannelFilter = ch.id;
-            location.hash = "enrol-leads";
+            globalThis.__yxtDropViewCache?.("enrol-leads");
+            if (location.hash === "#enrol-leads") vHead?.navigate?.("enrol-leads");
+            else location.hash = "enrol-leads";
           }),
           button("给渠道留言", () => {
             openChannelMessagesDrawer({
@@ -541,7 +548,7 @@
         pair("最近更新", detail.updated_at ? fmtDateTimeBJ(detail.updated_at) : "—");
         bodyHost.append(dl);
 
-        const msgSec = n("section", null, { class: "v-ld-sec" });
+        const msgSec = n("section", null, { class: "v-ld-sec v-chp-msg-sec" });
         msgSec.append(n("h4", "机构进度留言"));
         msgSec.append(buildMessageList(msgs, "机构暂未针对该学员发送专属留言。"));
         bodyHost.append(msgSec);
@@ -571,9 +578,11 @@
       button("修改密码", () => {
         let dirty = false;
         const view = UI.drawer({ title: "修改密码", isDirty: () => dirty });
+        view.element.classList.add("v-chp-pwd-drawer");
         view.body.addEventListener("input", () => (dirty = true));
         view.body.addEventListener("change", () => (dirty = true));
         changePassword(view.body);
+        view.body.querySelector("h2")?.remove();
       }),
       button("退出登录", async () => {
         await api("logout", "POST", {});
@@ -648,7 +657,7 @@
         const search = n("input", null, {
           type: "search",
           class: "ui-control v-lead-search",
-          placeholder: "搜学员姓名、方向或尾号…",
+          placeholder: "搜索学员姓名、方向或尾号",
           "aria-label": "搜索推荐线索",
           value: pState.q,
         });
