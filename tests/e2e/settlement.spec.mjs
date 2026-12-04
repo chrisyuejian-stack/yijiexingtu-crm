@@ -28,7 +28,7 @@ test('SCN-007 月结拦截、财务提交、主管锁月、旧页面拒绝与解
   };
   const teacherPay=async locked=>{
     const p=await h.go('teacher'); await p.getByRole('button',{name:'课酬',exact:true}).click();
-    await expect(p.locator('.v-m-hero .v-m-big')).toHaveText('¥120');
+    await expect(p.locator('.v-m-hero .v-m-big')).toHaveText('¥120.00');
     await expect(p.locator('.v-m-hero .v-m-badge')).toHaveText(locked?'已确认':'未确认');
   };
   try {
@@ -106,6 +106,21 @@ test('SCN-007 月结拦截、财务提交、主管锁月、旧页面拒绝与解
       const s=await h.state();expect(s.settlements[0]).toMatchObject({status:'locked',locked:1,version:5,total_amount:12000});
       expect(s.balances).toEqual([9,7]);expect(s.transactions).toHaveLength(2);await teacherPay(true);
       await h.shot('supervisor','重新批准并锁定');await h.healthy();
+    });
+    await test.step('07 主管可独立提交和批准，按钮旁明确同人复核说明',async()=>{
+      let p=await monthly('supervisor');await p.getByRole('button',{name:'解锁',exact:true}).click();
+      const d=p.getByRole('dialog',{name:'2026-11 月度结算',exact:true});
+      await d.getByRole('textbox',{name:/^解锁原因/}).fill('单主管月结回归');
+      const [unlocked]=await Promise.all([
+        p.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/api/finance/settlements/unlock')),
+        d.getByRole('button',{name:'主管解锁',exact:true}).click(),
+      ]);expect(unlocked.status()).toBe(200);await expect(d).toHaveCount(0);
+      p=await monthly('supervisor');expect((await action(p,'提交审批','submit')).status()).toBe(200);
+      const note=p.locator('.v-fin-banner').getByText(/本次由你提交并批准/);await exposed(note,info,'自批说明清楚可见');
+      expect((await action(p,'批准并锁定','approve')).status()).toBe(200);
+      await expect(p.locator('.v-fin-banner')).toContainText('已锁定');
+      const row=(await h.state()).settlements[0];expect(row.submitted_by).toBe(row.approved_by);expect(row.status).toBe('locked');
+      await h.healthy();
     });
   }finally{await h.close();}
 });

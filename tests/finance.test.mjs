@@ -533,7 +533,8 @@ test("第四阶段：财务提交主管批准、提交后变更重提、锁月�
     const finance = await accountToken(s, ["finance"]),
       teacher = await teacherAccount(s),
       payload = { month: "2026-11", version: 0 };
-    await check(await write(s, "settlements/submit", payload), 403);
+    const academic = await accountToken(s, ["academic"]);
+    await check(await write(s, "settlements/submit", payload, "POST", academic.token), 403);
     await check(
       await write(s, "settlements/submit", payload, "POST", finance.token),
     );

@@ -1,26 +1,26 @@
 /* UI基础：按Main.png核对。独立命名空间，阶段A尚未接入业务页面。 */
 .ui-root {
-  --ui-primary: #2b4c7e;
-  --ui-primary-soft: #eef1f6;
-  --ui-primary-hover: #203d68;
-  --ui-page: #f4f2f7;
-  --ui-panel: #ffffff;
+  --ui-primary: #4b3869;
+  --ui-primary-soft: #f0ebf7;
+  --ui-primary-hover: #3a2954;
+  --ui-page: #f3f0f7;
+  --ui-panel: rgba(255, 255, 255, 0.86);
   --ui-text: #1e1a26;
   --ui-secondary: #3f3a48;
   --ui-muted: #6b6476;
-  --ui-border: #e3deea;
-  --ui-input-border: #d5cedf;
-  --ui-header: #faf9fc;
-  --ui-divider: #efebf3;
+  --ui-border: rgba(75, 56, 105, 0.12);
+  --ui-input-border: rgba(75, 56, 105, 0.2);
+  --ui-header: rgba(250, 248, 253, 0.82);
+  --ui-divider: rgba(75, 56, 105, 0.08);
   --ui-success-bg: #e6f4ea;
   --ui-success: #256b40;
   --ui-warning-bg: #fdf0df;
   --ui-warning: #8a4506;
   --ui-error-bg: #fbe9eb;
   --ui-error: #9b2c35;
-  --ui-info-bg: #e6eff8;
-  --ui-info: #285480;
-  --ui-neutral-bg: #f1eff4;
+  --ui-info-bg: #ede8f6;
+  --ui-info: #4b3869;
+  --ui-neutral-bg: #f1eef5;
   --ui-neutral: #5e5869;
   --ui-category-1: #8b7bb5;
   --ui-category-1-soft: #f0eaf7;
@@ -78,7 +78,7 @@
   --ui-shadow-hover: 0 6px 18px rgb(30 26 38 / 8%);
   --ui-shadow-panel: 0 16px 56px rgb(30 26 38 / 14%);
   --ui-shadow-toast: 0 8px 28px rgb(30 26 38 / 12%);
-  --ui-focus: 0 0 0 3px rgb(43 76 126 / 20%);
+  --ui-focus: 0 0 0 3px rgb(75 56 105 / 20%);
   --ui-duration-press: 120ms;
   --ui-duration-micro: 160ms;
   --ui-duration-page: 180ms;

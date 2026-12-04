@@ -96,7 +96,7 @@ test('SCN-002 请假确认、安排补课、补课点名与账务闭环', async 
       await expect(student.locator('.v-m-pkg-num strong')).toHaveText('9');
       await h.shot('student', '补课后余额');
       const finance = await h.go('finance');
-      await expect(finance.getByText('¥120', { exact: true }).first()).toBeVisible();
+      await expect(finance.getByText('¥120.00', { exact: true }).first()).toBeVisible();
       await h.shot('finance', '补课后课酬');
     });
     await test.step('07 刷新后关联与账务稳定，浏览器及查询预算检查', async () => {

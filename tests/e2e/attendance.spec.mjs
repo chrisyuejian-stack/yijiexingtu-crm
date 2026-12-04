@@ -169,10 +169,10 @@ test('SCN-001 点名退回、修改重提、确认与学员可见性', async ({ 
       await reload('teacher');
       const p = actors.teacher.page;
       await p.getByRole('button', { name: '课酬', exact: true }).click();
-      await expect(p.locator('.v-m-hero .v-m-big')).toHaveText('¥120');
+      await expect(p.locator('.v-m-hero .v-m-big')).toHaveText('¥120.00');
       await shot('teacher', '确认后课酬');
       await reload('finance');
-      await expect(actors.finance.page.getByText('¥120', { exact: true }).first()).toBeVisible();
+      await expect(actors.finance.page.getByText('¥120.00', { exact: true }).first()).toBeVisible();
       await shot('finance', '确认后待付课酬');
       const before = await state();
       await reload('academic');

@@ -780,7 +780,7 @@ async function yxsReports(body, again) {
       row.classList.toggle("is-on", ck.checked);
       dirty();
     });
-    row.append(ck, el("span", t), el("span", ["lessons", "attendance"].includes(k) ? "CRM" : k === "repertoire_done" ? "曲目单" : "自动", { class: "yxe-src" }));
+    row.append(ck, el("span", t), el("span", ["lessons", "attendance"].includes(k) ? "来自课表" : k === "repertoire_done" ? "曲目单" : "自动", { class: "yxe-src" }));
     s1.append(row);
   }
   s1.append(el("p", "不选则用学科默认。艺考班型可换成集训天数、模拟考次数、距统考天数。", { class: "v-muted yxs-assist-note" }));

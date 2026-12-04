@@ -131,5 +131,5 @@ test('YX39 今天课程student_names最多6个，正确字符串与本机构在�
 test('YX39 今天课程剔除已删参与者，零学员返回空数组，保留老师访问权限',()=>growthSchool(async s=>{
  s.f.db.raw.prepare('UPDATE lesson_participants SET deleted_at=1 WHERE tenant_id=? AND lesson_id=?').run(s.t.id,s.lid);
  const v=ok(await call(s,'feedback/today','GET',undefined,s.teacherAccount.token));assert.deepEqual(v.items.find(x=>x.lesson_id===s.lid).student_names,[]);
- ok(await call(s,'feedback/today'),403);ok(await call(s,'feedback/today','GET',undefined,s.student.token),403);
+ ok(await call(s,'feedback/today','GET',undefined,s.academic.token),403);ok(await call(s,'feedback/today','GET',undefined,s.student.token),403);
 }));

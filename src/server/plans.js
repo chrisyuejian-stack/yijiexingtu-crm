@@ -117,7 +117,7 @@ async function chooseStyle(r, input, old, row) {
     };
     if (!point || typeof point.x !== "number" || typeof point.y !== "number" || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1 || !Number.isFinite(point.x + point.y)) planValidation("封面焦点须在0–1之间", "style.focal_point");
     const flags = {};
-    for (const [key, fallback] of [ [ "show_unit_price", false ], [ "show_latin_eyebrow", true ], [ "show_consultant", true ] ]) {
+    for (const [key, fallback] of [ [ "show_unit_price", false ], [ "show_latin_eyebrow", false ], [ "show_consultant", true ] ]) {
         const value = d[key] ?? previous[key] ?? fallback;
         if (typeof value !== "boolean") planValidation("样式开关须为布尔值", "style." + key);
         flags[key] = value;

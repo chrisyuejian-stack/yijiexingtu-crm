@@ -34,14 +34,14 @@ test('SCN-008 预收已使用时冲正被拒绝，保留原账并按可用余额
       await drawer.getByRole('button',{name:'取消',exact:true}).click();await expect(drawer).toHaveCount(0);
     });
     await test.step('03 查看余额流水后，只退可用预收100元，不撤回已兑换金额',async()=>{
-      const p=await balanceTab(h);await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥300');
+      const p=await balanceTab(h);await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥300.00');
       await p.locator('.v-pay-ledger summary').click();await expect(p.locator('.v-pay-ledger')).toContainText('兑换课时包');
       await h.shot('finance','核对已用预收流水');
       await p.getByRole('button',{name:'退款 / 调整',exact:true}).click();
       const d=p.getByRole('dialog',{name:'预收余额 · 退款或调整',exact:true});
       await d.getByLabel('金额（元）',{exact:true}).fill('100');await d.getByLabel('原因 *',{exact:true}).fill('退回尚未使用的部分预收');
       const [r]=await Promise.all([p.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/api/credits/balance/adjust')),d.getByRole('button',{name:'确认',exact:true}).click()]);
-      expect(r.status()).toBe(200);await expect(d).toHaveCount(0);await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥200');
+      expect(r.status()).toBe(200);await expect(d).toHaveCount(0);await expect(p.locator('.v-pay-balance-top strong')).toHaveText('¥200.00');
     });
     await test.step('04 刷新后仍一笔原收款、一笔兑换、一笔退款，整数分去向一致',async()=>{
       await balanceTab(h);const s=await h.state(),f=s.financial;

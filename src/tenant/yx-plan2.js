@@ -5,7 +5,7 @@ const YXP2_TL = { grade_exam: "考级", competition: "比赛", art_exam: "艺考
 const YXP2_BILL = { per_unit: ["units", "课时"], per_term: ["terms", "期"], per_semester: ["semesters", "学期"], per_month: ["months", "个月"], package: ["packages", "包"] };
 const YXP2_DOCKEYS = ["doc_version", "student_id", "source_lead_id", "subject", "title", "style", "meta", "module_order", "modules"];
 const YXP2_READONLY = ["id", "version", "status", "current_revision_id", "sent_revision_id", "signed_revision_id", "updated_at", "updated_by", "party", "party_name", "stored_doc_version", "converted_from", "brief", "warnings", "reference", "id_map", "computed", "applied_suggestion_ids"];
-const yxp2Money = (v) => (v == null ? "—" : "¥" + Number(v).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
+const yxp2Money = (v) => (v == null ? "—" : "¥" + Number(v).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const yxp2Tmp = (p) => "tmp_" + p + "_" + Math.random().toString(36).slice(2, 9);
 const yxp2Media = (id) => (id ? base + "api/gallery/" + encodeURIComponent(id) + "/file" : null);
 
@@ -317,7 +317,7 @@ const yxp2Mod = {
     K.chk(b, "显示英文名（专业方向、课程、目标）", m.english_enabled, (v) => ((m.english_enabled = v), rerender()));
     K.chk(b, "要封面", m.cover_visible, (v) => (m.cover_visible = v));
     if (m.cover_visible) {
-      K.inp(b, "封面眉题（如 LEARNING PLAN）", m.cover_eyebrow, (v) => (m.cover_eyebrow = v), "text", { maxlength: "200" });
+      K.inp(b, "封面眉题（如 声乐学习方案）", m.cover_eyebrow, (v) => (m.cover_eyebrow = v), "text", { maxlength: "200" });
       K.inp(b, "封面副标题", m.cover_subtitle, (v) => (m.cover_subtitle = v), "textarea", { maxlength: "1000", rows: "2" });
     }
     if (!locked && (st.student || st.partyName))
@@ -1183,7 +1183,7 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
     if (!photo) cv.classList.add("is-nophoto");
     if (photo && sty.focal_point) photo.style.setProperty("object-position", Math.round((sty.focal_point.x ?? 0.5) * 100) + "% " + Math.round((sty.focal_point.y ?? 0.5) * 100) + "%");
     const textBox = el("div", null, { class: "yxd-cover-text" });
-    const eyebrow = B.cover_eyebrow || (sty.show_latin_eyebrow ? YXD_LATIN[rd.subject] || "Learning Plan" : "");
+    const eyebrow = B.cover_eyebrow || (yxdLatinOn(rd) ? YXD_LATIN[rd.subject] || "Learning Plan" : "");
     if (eyebrow) textBox.append(el("p", eyebrow, { class: "yxd-latin" }));
     textBox.append(el("h1", rd.title || "学习方案"));
     const st0 = M.path?.stages || [];
@@ -1203,7 +1203,7 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
       const bg = el("div", null, { class: "yxd-stage-bg" });
       if (photo) bg.append(photo);
       const top = el("div", null, { class: "yxd-cover-top" });
-      top.append(logo, el("span", "Study Plan", { class: "yxd-kicker" }));
+      top.append(logo, el("span", yxdLatinOn(rd) ? "Study Plan" : "学习方案", { class: "yxd-kicker" }));
       if (hasNums) textBox.append(nums);
       textBox.append(meta);
       cv.append(bg, top, textBox);
@@ -1242,7 +1242,7 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
     const h = el("div", null, { class: "yxd-h" });
     h.append(el("span", String(++n).padStart(2, "0"), { class: "yxd-h-num" }));
     const tx = el("div");
-    if (sty.show_latin_eyebrow !== false) tx.append(el("small", YXD2_LATIN[key] || "", { class: "yxd-latin" }));
+    if (yxdLatinOn(rd)) tx.append(el("small", YXD2_LATIN[key] || "", { class: "yxd-latin" }));
     tx.append(el("h2", title));
     h.append(tx);
     add(h, { keep: true });

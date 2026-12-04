@@ -264,7 +264,8 @@ function yxhPlanRow(p, again, names) {
   const line = el("button", null, { type: "button", class: "yxp-item" }),
     who = el("span", null, { class: "yxp-item-main" });
   const who2 = p.party_name || names?.get(p.student_id);
-  const strong = el("strong", (who2 ? who2 + " · " : "") + p.title);
+  const titleText = who2 && !String(p.title || "").startsWith(who2) ? who2 + " · " + p.title : p.title;
+  const strong = el("strong", titleText);
   if (p.party === "prospect" || p.party === "lead") strong.append(el("span", p.party === "lead" ? "线索" : "意向", { class: "yxh-party" }));
   who.append(strong, el("small", yxpMoney(p.total?.amount) + " · 更新于 " + String(p.updated_at || "").slice(0, 10), { class: "v-muted" }));
   line.append(who, V.chip(st[0], st[1]));
@@ -420,9 +421,20 @@ async function yxPlansPage(c) {
   for (const [k, t] of [["", "全部对象"], ["student", "正式学员"], ["lead", "线索"], ["prospect", "意向（未建档）"]]) who.append(el("option", t, { value: k }));
   who.value = st.party;
   who.addEventListener("change", () => ((st.party = who.value), yxPlansPage(c)));
-  bar.append(el("span", null, { class: "v-spacer" }), who, q);
-  if (enabled("plans", "write")) bar.append(button("模板库", () => yxhTemplates()), button("＋ 新建方案", () => yxhNewPlan(() => yxPlansPage(c)), "primary"));
-  c.append(bar);
+  const inPage = !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
+  if (inPage) {
+    bar.append(el("span", null, { class: "v-spacer" }), who, q);
+    bar.classList.add("is-hoisted");
+    vHead.bar(bar);
+    vHead.actions(
+      enabled("plans", "write") ? button("模板库", () => yxhTemplates()) : null,
+      enabled("plans", "write") ? button("＋ 新建方案", () => yxhNewPlan(() => yxPlansPage(c)), "primary") : null,
+    );
+  } else {
+    bar.append(el("span", null, { class: "v-spacer" }), who, q);
+    if (enabled("plans", "write")) bar.append(button("模板库", () => yxhTemplates()), button("＋ 新建方案", () => yxhNewPlan(() => yxPlansPage(c)), "primary"));
+    c.append(bar);
+  }
   const box = V.panel("课程方案 · " + (data.total ?? (data.items || []).length) + " 份");
   if (!data.items?.length) box.append(el("p", "没有符合条件的方案。", { class: "v-muted v-pad" }));
   for (const p of data.items || []) {

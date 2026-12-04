@@ -170,6 +170,9 @@ async function api(path, method = "GET", data) {
         viewCache.clear();
         apiWriteSeq++;
       }
+      if (path === "logout" && typeof navigator !== "undefined") {
+        navigator.serviceWorker?.controller?.postMessage?.({ type: "CLEAR_PAGES" });
+      }
     }
   }
   const key = apiKey(path),
@@ -197,7 +200,7 @@ const BATCH_EXACT = new Set([
   "finance/receivable-summary", "c2/renewals", "system-messages", "c2/followups",
   "c2/students", "c2/students/counts", "credits/packages", "schedule-templates",
   "data/schedule_templates", "data/schedule_enrollments", "data/teachers", "data/locations",
-  "data/course_types", "data/course_categories", "data/students", "promo/recommend", "todo/summary",
+  "data/course_types", "data/course_categories", "data/students", "promo/recommend", "todo/summary", "c3/report/earned",
 ]);
 const batchable = (path) => {
   const name = path.split("?")[0];
@@ -1838,6 +1841,15 @@ async function devices(user) {
             }),
         ),
         button("强制下线", async () => {
+          if (
+            !(await UI.confirmDialog({
+              title: "确认强制下线该设备？",
+              message: (item.ua ? item.ua + " · " : "") + item.ip + " 将立即退出登录，需要重新验证。",
+              confirmLabel: "强制下线",
+              danger: true,
+            }))
+          )
+            return;
           try {
             await api(
               (user ? "accounts/" + user + "/sessions/" : "sessions/") +
@@ -2418,16 +2430,65 @@ async function recordForm(c, resource, row = {}) {
       );
     return input;
   };
+  const attachSeg = (selectEl, label, opts, onSwitch) => {
+    const wrap = selectEl.closest(".ui-field, .field");
+    if (!wrap) return;
+    const seg = el("div", null, { class: "v-seg", role: "radiogroup", "aria-label": label });
+    const btns = opts.map((opt) => {
+      const b = el("button", opt.name, {
+        type: "button",
+        class: "v-seg-btn",
+        role: "radio",
+        "aria-checked": String(selectEl.value === opt.id),
+        "data-seg": opt.id,
+      });
+      b.addEventListener("click", () => {
+        if (selectEl.value === opt.id) return;
+        selectEl.value = opt.id;
+        selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      seg.append(b);
+      return b;
+    });
+    wrap.classList.add("v-seg-field");
+    wrap.append(seg);
+    const sync = () => {
+      for (const b of btns) {
+        const on = b.dataset.seg === selectEl.value;
+        b.setAttribute("aria-checked", String(on));
+        b.classList.toggle("is-on", on);
+      }
+      onSwitch?.(selectEl.value, wrap);
+    };
+    sync();
+    selectEl.addEventListener("change", sync);
+  };
   if (["students", "teachers"].includes(resource)) {
     keepHint(text(resource === "students" ? "学员手机" : "手机号", "phone", "tel")).required = false;
-    select("状态", "status", [
+    const statusSel = select("状态", "status", [
       { id: "active", name: UI.personStatus({ status: "active" }, resource) },
       { id: "paused", name: UI.personStatus({ status: "paused" }, resource) },
       {
         id: "archived",
         name: resource === "teachers" ? "离职（归档）" : "归档",
       },
-    ]).value = row.status || "active";
+    ]);
+    statusSel.value = row.status || "active";
+    if (resource === "teachers") {
+      const offNote = el("p", "离职教师不出现在新建排课下拉中，历史课表与课酬结算记录完整保留。", { class: "v-seg-note", hidden: statusSel.value !== "archived" });
+      attachSeg(
+        statusSel,
+        "状态",
+        [
+          { id: "active", name: "在职" },
+          { id: "archived", name: "离职" },
+        ],
+        (val, wrap) => {
+          offNote.hidden = val !== "archived";
+          if (!offNote.isConnected) wrap.append(offNote);
+        },
+      );
+    }
     if (resource === "students") {
       for (const [label, key] of [
         ["学校", "school"],
@@ -2448,10 +2509,15 @@ async function recordForm(c, resource, row = {}) {
       consent.required = false;
       consent.checked = !!row.parent_consent_media;
     } else {
-      select("聘用类型", "employment", [
+      const empSel = select("聘用类型", "employment", [
         { id: "full_time", name: "全职" },
         { id: "part_time", name: "兼职" },
-      ]).value = row.employment || "part_time";
+      ]);
+      empSel.value = row.employment || "part_time";
+      attachSeg(empSel, "聘用类型", [
+        { id: "full_time", name: "全职" },
+        { id: "part_time", name: "兼职" },
+      ]);
       // B7：关掉后，这位老师的课不出现在发给家长的对外课表图里；普通课表不受影响。
       const shown = text("对外课表图显示这位老师的课", "show_in_timetable", "checkbox", "1");
       shown.required = false;
@@ -2496,11 +2562,17 @@ async function recordForm(c, resource, row = {}) {
         "#8C9D62",
       ].map((id) => ({ id, name: id })),
     ).value = row.color || "#8B7BB5";
-  if (resource === "students")
-    select("收费模式", "billing_mode", [
+  if (resource === "students") {
+    const billSel = select("收费模式", "billing_mode", [
       { id: "package", name: "课时包扣课" },
       { id: "overall", name: "整体收费（只记出勤课时）" },
-    ]).value = row.billing_mode || "package";
+    ]);
+    billSel.value = row.billing_mode || "package";
+    attachSeg(billSel, "收费模式", [
+      { id: "package", name: "课时包扣课" },
+      { id: "overall", name: "整体收费" },
+    ]);
+  }
   if (resource === "teachers")
     field(
       form,
@@ -2668,10 +2740,18 @@ const FORM_LAYOUT = {
   locations: { groups: [["", ["name", "campus", "capacity", "offsite", "active"]]], advanced: ["sort_order"] },
   schedule_templates: {
     groups: [
-      ["时间", ["weekday", "start_time", "unit_minutes"]],
+      ["时间与课时", ["weekday", "start_time", "unit_minutes", "units"]],
+      ["课程与地点", ["course_type_id", "teacher_id", "mode", "location_id", "assistant_id"]],
       ["有效期", ["date_from", "date_to"]],
-      ["课程", ["course_type_id", "teacher_id", "assistant_id", "location_id", "mode", "units"]],
     ],
+  },
+  lessons: {
+    groups: [
+      ["时间与地点", ["start_at", "mode", "location_id"]],
+      ["课程与师资", ["course_type_id", "teacher_id", "unit_minutes", "units", "assistant_id", "note"]],
+      ["", []],
+    ],
+    wide: ["start_at"],
   },
   schedule_enrollments: { groups: [["", ["student_id", "template_id", "date_from", "date_to"]]] },
   student_schedule_blocks: { groups: [["", ["student_id", "weekday", "start_time", "end_time", "label", "active"]]] },
@@ -2772,9 +2852,40 @@ async function courseFields(form, row = {}) {
     ],
     row.mode || "offline",
   );
+  const modeWrap = mode.closest(".ui-field, .field");
+  const modeSeg = el("div", null, { class: "v-seg", role: "radiogroup", "aria-label": "上课方式" });
+  const modeBtns = [
+    { id: "offline", name: "线下" },
+    { id: "online", name: "线上" },
+  ].map((opt) => {
+    const b = el("button", opt.name, {
+      type: "button",
+      class: "v-seg-btn",
+      role: "radio",
+      "aria-checked": String((row.mode || "offline") === opt.id),
+      "data-seg": opt.id,
+    });
+    b.addEventListener("click", () => {
+      if (mode.value === opt.id) return;
+      mode.value = opt.id;
+      mode.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    modeSeg.append(b);
+    return b;
+  });
+  if (modeWrap) {
+    modeWrap.classList.add("v-seg-field");
+    modeWrap.append(modeSeg);
+  }
   const syncMode = () => {
     location.disabled = mode.value === "online";
     location.required = mode.value !== "online";
+    location.closest(".ui-field, .field")?.classList.toggle("is-dimmed", mode.value === "online");
+    for (const b of modeBtns) {
+      const on = b.dataset.seg === mode.value;
+      b.setAttribute("aria-checked", String(on));
+      b.classList.toggle("is-on", on);
+    }
   };
   syncMode();
   mode.addEventListener("change", syncMode);
@@ -2796,15 +2907,40 @@ async function courseFields(form, row = {}) {
   const units = field(form, "课时数", "units", "number", row.units ?? types.find(x=>x.id===course.value)?.units_per_lesson ?? 1);
   units.step = "0.5";
   units.min = "1";
-  const total = el("p", "", {class:"muted", "data-duration-summary":""});
-  form.append(total);
+  const durBar = el("div", null, { class: "v-dur-bar v-dur-pill is-wide" });
+  const total = el("span", "", { class: "v-dur-text", "data-duration-summary": "" });
+  const presets = el("span", null, { class: "v-dur-presets", "aria-label": "常用时长" });
+  const presetDefs = [
+    { label: "45分", unit: 45, units: 1 },
+    { label: "60分", unit: 60, units: 1 },
+    { label: "90分", unit: 45, units: 2 },
+    { label: "120分", unit: 60, units: 2 },
+  ];
+  const presetBtns = presetDefs.map((p) => {
+    const b = el("button", p.label, { type: "button", class: "v-dur-chip" });
+    b.addEventListener("click", () => {
+      form.elements.unit_minutes.value = String(p.unit);
+      form.elements.units.value = String(p.units);
+      form.elements.units.dispatchEvent(new Event("input", { bubbles: true }));
+      form.elements.unit_minutes.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    presets.append(b);
+    return { b, p };
+  });
+  durBar.append(total, presets);
+  form.append(durBar);
   const updateDuration = () => {
-    const exactMinutes = Number(form.elements.unit_minutes.value) * Number(form.elements.units.value);
+    const curUnit = Number(form.elements.unit_minutes.value);
+    const curUnits = Number(form.elements.units.value);
+    const exactMinutes = curUnit * curUnits;
     const minutes = Math.round(exactMinutes);
     const start = form.elements.start_time?.value || form.elements.start_at?.value?.slice(11,16) || form.querySelector('[name=time]')?.value;
     const from = start ? Number(start.slice(0,2))*60+Number(start.slice(3,5)) : null;
     const end = from === null ? "" : String(Math.floor((from+minutes)/60)).padStart(2,"0")+":"+String((from+minutes)%60).padStart(2,"0");
-    total.textContent = "共 " + minutes + " 分钟" + (start ? "，"+start+"–"+end : "") + (Number.isInteger(exactMinutes) ? "" : "（按分钟取整）");
+    total.textContent = "共 " + minutes + " 分钟" + (start ? " · "+start+"–"+end : "") + (Number.isInteger(exactMinutes) ? "" : "（按分钟取整）");
+    for (const { b, p } of presetBtns) {
+      b.classList.toggle("is-on", curUnit === p.unit && curUnits === p.units);
+    }
   };
   form.addEventListener("input", updateDuration);
   form.addEventListener("change", updateDuration);
@@ -3210,6 +3346,14 @@ async function lessonForm(c, row = {}) {
     close();
     await schedulePage(c);
   });
+  standardForm(form, FORM_LAYOUT.lessons, close);
+  const totalSummary = form.querySelector(".v-dur-bar, [data-duration-summary]");
+  const unitsField = form.elements.units?.closest?.(".ui-field, .field");
+  if (totalSummary && unitsField) unitsField.after(totalSummary);
+  const statusDock = el("div", null, { class: "v-lesson-status" });
+  statusDock.append(live, conflictNotice, forceBox);
+  const formFoot = form.querySelector(":scope > .v-form-foot");
+  if (formFoot) formFoot.before(statusDock);
   panel.append(form);
 }
 // ---------- 实时冲突预查（只在页面里算，帮助挑时间；保存时仍以服务器检查为准） ----------
@@ -4562,7 +4706,7 @@ async function financePage(c) {
       "p",
       data.locked
         ? "本月已确认；应计已锁定，付款记录可继续登记。"
-        : "本月未确认；由财务提交、主管批准后锁定。",
+        : "本月未确认；财务或主管提交，主管批准后锁定。",
       { class: "impact-note" },
     ),
   );
@@ -4716,9 +4860,11 @@ async function settlementForm(c) {
     await financePage(c);
   };
   if (enabled("settlements", "submit") && !record.locked)
-    panel.append(button("财务提交审批", () => run("submit"), "primary"));
+    panel.append(button("提交审批", () => run("submit"), "primary"));
   if (enabled("settlements", "approve") && record.status === "pending")
     panel.append(button("主管批准并锁月", () => run("approve"), "primary"));
+  if (enabled("settlements", "approve") && record.status === "pending" && record.submitted_by === me.user.id)
+    panel.append(el("p", "本次由你提交并批准，操作记录会标明同一人提交并批准；两人分开审批可增加复核。", { class: "muted" }));
   if (
     me.user.roles.includes("supervisor") &&
     (record.locked || record.status === "pending")
@@ -4737,7 +4883,7 @@ async function settlementForm(c) {
   panel.append(
     el(
       "p",
-      "提交后本月结算数据或缺勤规则变化需要财务重新提交；其他月份、档案和课酬付款不影响审批。解锁后教师课酬回到未确认，再次锁定仍走提交和批准。",
+      "提交后本月结算数据或缺勤规则变化需要重新提交；其他月份、档案和课酬付款不影响审批。解锁后教师课酬回到未确认，再次锁定仍走提交和批准。",
       { class: "muted" },
     ),
   );
@@ -7085,7 +7231,14 @@ async function importWizard(c) {
             area.replaceChildren(
               card(
                 "4 · 导入完成",
-                "新增 " + imported + " 行，跳过 " + skipped + " 行。",
+                "新增 " +
+                  imported +
+                  " 行，跳过 " +
+                  skipped +
+                  " 行。" +
+                  (previewKind === "packages"
+                    ? "未填单价的课时包会进入“财务 › 收款 › 待核对”，补填价格后才计入待收金额。"
+                    : ""),
               ),
             );
           } finally {
@@ -7781,3 +7934,39 @@ async function financialToday(c, data) {
     );
   c.append(lessons);
 }
+
+// PWA：仅在机构应用路由挂载按机构隔离的 Manifest，安全上下文自动注册 Service Worker（排除公开分享页）。
+if (
+  typeof window !== "undefined" &&
+  typeof location !== "undefined" &&
+  !/^\/(?:s|share)(?:\/|$)/.test(location.pathname || "")
+) {
+  if (
+    /\/app(?:\/|$)/.test(location.pathname || "") &&
+    typeof document !== "undefined" &&
+    document.head &&
+    !document.querySelector('link[rel="manifest"]')
+  ) {
+    document.head.append(
+      el("link", null, { rel: "manifest", href: base + "manifest.webmanifest" }),
+    );
+  }
+  if (
+    typeof navigator !== "undefined" &&
+    "serviceWorker" in navigator &&
+    (location.protocol === "https:" ||
+      location.hostname === "localhost" ||
+      location.hostname === "127.0.0.1")
+  ) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+    window.addEventListener("offline", () => {
+      notice("当前已离线，网络恢复后将自动同步");
+    });
+    window.addEventListener("online", () => {
+      notice("网络已恢复", "success");
+    });
+  }
+}
+

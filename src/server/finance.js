@@ -1,3 +1,4 @@
+import {occurredScope,earnedDetails,reportCutoff} from './earned-report.js';
 import {
   LESSON_LABELS,
   MODULE_LABELS,
@@ -12,7 +13,7 @@ import { can, projectRecord } from "./permissions.js";
 import { requireCan } from "./accounts.js";
 import { day } from "./scheduling.js";
 import { moneyIn, moneyOut, multiplyCents } from "./numbers.js";
-import { workbook, moneyCell } from "./xlsx.js";
+import { workbook, workbookSheets, moneyCell } from "./xlsx.js";
 function contextPolicies(ctx) {
   return effectivePolicies({
     absence_policies: JSON.parse(ctx.absence_settings?.[0]?.value || "{}"),
@@ -404,31 +405,7 @@ export function occurredReport(
   at = now(),
 ) {
   const full = calculatePayroll(ctx, policies),
-    time = Math.min(at, Date.parse(cutoff + "T23:59:59.999+08:00")),
-    participants = new Map();
-  for (const p of ctx.participants) {
-    if (!participants.has(p.lesson_id)) participants.set(p.lesson_id, []);
-    participants.get(p.lesson_id).push(p);
-  }
-  const countedPart = (p) =>
-    p.attendance === "attended" ||
-    p.deducted > 0 ||
-    !!policies[
-      {
-        no_show: "student_no_show",
-        student_leave: "student_leave",
-        teacher_leave: "teacher_leave",
-        cancelled: "cancelled",
-      }[p.attendance]
-    ]?.teacherPaid;
-  const occurred = ctx.lessons.filter(
-      (l) =>
-        Date.parse(l.start_at) <= time &&
-        !["planned", "cancelled"].includes(l.status) &&
-        ((participants.get(l.id) || []).some(countedPart) ||
-          !!policies[l.status]?.deduct ||
-          !!policies[l.status]?.teacherPaid),
-    ),
+    {time,participants,countedPart,occurred}=occurredScope(ctx,policies,cutoff,at),
     ids = new Set(occurred.map((l) => l.id));
   const entries = full.entries.filter(
       (e) => Date.parse(e.start_at) <= time && e.status !== "planned",
@@ -606,6 +583,7 @@ async function exportApi(env, tenant, user, policy, url, r, month, teacher) {
   requireCan(user, policy, "exports", "export", own(user));
   const kind = url.searchParams.get("kind"),
     rows = [];
+  let detailRows=null;
   if (kind === "lessons") {
     requireCan(user, policy, "lessons", "read", own(user));
     const items = await r.exportLessons(month, user);
@@ -736,20 +714,22 @@ async function exportApi(env, tenant, user, policy, url, r, month, teacher) {
     );
   } else if (kind === "report") {
     requireCan(user, policy, "reports", "read");
-    const ctx = await r.financeContext(month),
+    const ctx = await r.financeContext(month),cutoff=reportCutoff(month),at=now(),
+      occurred=occurredReport(ctx,contextPolicies(ctx),cutoff,at),
+      details=url.searchParams.get("scope")==="occurred"?earnedDetails(month,ctx,await r.earnedEntries(month,cutoff),contextPolicies(ctx),occurred,at):null,
       data = dto(
         user,
         policy,
         "reports",
         url.searchParams.get("scope") === "occurred"
-          ? occurredReport(ctx, contextPolicies(ctx))
+          ? occurred
           : summaryReport(ctx, calculatePayroll(ctx, contextPolicies(ctx))),
       );
     const revenue = dto(
       user,
       policy,
       "reports",
-      occurredReport(ctx, contextPolicies(ctx)),
+      occurred,
     );
     const metrics = [
       ["earned_amount", "确认收入（元）"],
@@ -775,9 +755,16 @@ async function exportApi(env, tenant, user, policy, url, r, month, teacher) {
         "课次",
         "课时",
         ...(can(user, policy, "teacher_pay", "read") ? ["课酬分摊（元）"] : []),
+        ...(details?["确认收入（元）"]:[]),
       ],
-      ...["teachers", "courses", "students"].flatMap((k) =>
-        data[k].map((row) => [
+      ...["teachers", "courses", "students"].flatMap((k) => {
+        const income = new Map((details?.dimensions[k] || []).map(row => [row.id, row]));
+        const ids = new Set(data[k].map(row => row.id));
+        const extra = [...income.values()].filter(row => !ids.has(row.id)).map(row => ({
+          ...row,
+          ...(can(user, policy, "teacher_pay", "read") ? {teacher_pay_amount: 0} : {}),
+        }));
+        return [...data[k], ...extra].map((row) => [
           { teachers: "教师", courses: "课程", students: "学员" }[k],
           row.name,
           row.lesson_count,
@@ -785,9 +772,15 @@ async function exportApi(env, tenant, user, policy, url, r, month, teacher) {
           ...("teacher_pay_amount" in row
             ? [moneyCell(row.teacher_pay_amount)]
             : []),
-        ]),
-      ),
+          ...(details ? [moneyCell((income.get(row.id)?.earned_amount || 0) / 100)] : []),
+        ]);
+      }),
     );
+    if(details){
+      detailRows=[['入账日','来源','学员','课程','教师','上课时间','课时包','课时','单价（元）','未计价课时','确认收入（元）','说明'],
+        ...details.items.map(i=>[i.date,i.source_label,i.student_name,i.course_name,i.teacher_name,i.start_at,i.package_name,i.units,moneyCell(i.unit_price===null?null:i.unit_price/100),i.unpriced_units,moneyCell(i.amount/100),i.note])];
+      if(detailRows.length>20001)fail(400,'导出明细过多，请分期归档');
+    }
   } else if (kind === "logs") {
     const full = can(user, policy, "logs", "read");
     if (!full) requireCan(user, policy, "logs", "read_finance");
@@ -804,6 +797,7 @@ async function exportApi(env, tenant, user, policy, url, r, month, teacher) {
     );
   } else fail(404, "不存在");
   if (rows.length > 20001) fail(400, "导出记录过多，请按教师或月份分批");
+  const recordCount=Math.max(0,rows.length-1)+(detailRows?Math.max(0,detailRows.length-1):0);
   await r.audit(
     user,
     "exports",
@@ -814,11 +808,11 @@ async function exportApi(env, tenant, user, policy, url, r, month, teacher) {
       " " +
       month +
       " · " +
-      Math.max(0, rows.length - 1) +
+      recordCount +
       "行",
   );
-  env.__exportRecordCount = Math.max(0, rows.length - 1);
-  return new Response(workbook(rows, "教务数据"), {
+  env.__exportRecordCount = recordCount;
+  return new Response(detailRows?workbookSheets([{name:"教务数据",rows},{name:"确认收入明细",rows:detailRows}]):workbook(rows, "教务数据"), {
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -946,13 +940,12 @@ async function writeApi(req, env, tenant, user, policy, path, url, body) {
       row.submitted_fingerprint = await settlementFingerprint(ctx);
       row.reason = "";
     } else if (action === "approve") {
-      if (row.status !== "pending" || row.locked) fail(409, "请先由财务提交");
-      if (row.submitted_by === user.id) fail(403, "提交人与批准人必须不同");
+      if (row.status !== "pending" || row.locked) fail(409, "请先提交结算");
       if (
         !row.submitted_fingerprint ||
         row.submitted_fingerprint !== (await settlementFingerprint(ctx))
       )
-        fail(409, "提交后本月结算数据已变更，请财务重新提交");
+        fail(409, "提交后本月结算数据已变更，请重新提交");
       const payroll = calculatePayroll(ctx, contextPolicies(ctx)),
         token = randomId("snapshot");
       row.locked = 1;

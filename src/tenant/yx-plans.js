@@ -8,7 +8,7 @@ const YXP_QTY = { per_unit: ["units", "课时"], per_term: ["terms", "期"], per
 const YXP_MODULES = [["cover", "封面"], ["assessment", "评估"], ["path", "学习路径"], ["courses", "课程安排"], ["fees", "费用"], ["teachers", "老师介绍"], ["about", "关于机构"]];
 
 function yxpMoney(v) {
-  return "¥" + Number(v || 0).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return "¥" + Number(v || 0).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 function yxpTmp(p) {
   return "tmp_" + p + "_" + Math.random().toString(36).slice(2, 9);
@@ -860,6 +860,11 @@ async function yxpExport(st, revisionId) {
 // ---------- 方案排版（设计稿 v3：封面三套模版 + 内页；打印 / 家长端 / 分享页共用）----------
 // manifest 可带 asset_base（风格包图片授权前缀）；封面文字按实际主色和实际照片检查对比度，看不清就加底板。
 const YXD_LATIN = { music_interest: "Music · Learning Plan", music_exam: "Music · Exam Preparation", art_interest: "Art · Learning Plan", art_exam: "Fine Arts · Exam Preparation" };
+// v2「显示英文名」默认关闭，关着时不出现英文眉题和小节。英文小标开关缺省或关闭同样不显示。
+function yxdLatinOn(rd) {
+  if (rd?.doc_version === 2 && !rd.modules?.basic?.english_enabled) return false;
+  return rd?.style?.show_latin_eyebrow === true;
+}
 const YXD_FORM = { one_to_one: "一对一", small_group: "小班", group: "集体课", camp: "集训", package: "课包" };
 const YXD_CN = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 function yxdLum(hex) {
@@ -919,7 +924,7 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     showPrice = rd.style?.show_unit_price,
     sty = rd.style || {};
   const who = rd.student?.display_name || rd.student?.nickname || "";
-  const latin = sty.show_latin_eyebrow ? YXD_LATIN[rd.subject] || "Learning Plan" : "";
+  const latin = yxdLatinOn(rd) ? YXD_LATIN[rd.subject] || "Learning Plan" : "";
   const asset = (p) => (p && manifest?.asset_base ? manifest.asset_base + String(p).replace(/^assets\//, "") : null);
   const pages = [];
   const page = (cls) => {
@@ -965,7 +970,7 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     const bg = el("div", null, { class: "yxd-stage-bg" });
     if (photo) bg.append(photo);
     const top = el("div", null, { class: "yxd-cover-top" });
-    top.append(logo(), el("span", "Study Plan", { class: "yxd-kicker" }));
+    top.append(logo(), el("span", yxdLatinOn(rd) ? "Study Plan" : "学习方案", { class: "yxd-kicker" }));
     if (hasNums) textBox.append(nums);
     textBox.append(meta);
     cv.append(bg, top, textBox);
@@ -1015,7 +1020,7 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     const h = el("div", null, { class: "yxd-h" });
     h.append(el("span", String(++n).padStart(2, "0"), { class: "yxd-h-num" }));
     const tx = el("div");
-    if (latinT && sty.show_latin_eyebrow !== false) tx.append(el("small", latinT, { class: "yxd-latin" }));
+    if (latinT && yxdLatinOn(rd)) tx.append(el("small", latinT, { class: "yxd-latin" }));
     tx.append(el("h2", t));
     h.append(tx);
     p.append(h);

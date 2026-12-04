@@ -1,16 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatMoney, validDate, isoDate } from "../src/ui/components.js";
-test("阶段A：金额仅省略零小数，分位/负数/缺失值不被改写", () => {
+test("阶段A/G-12：金额固定保留两位小数，分位/负数/缺失值不被改写", () => {
   for (const [input, want] of [
-    [12, "¥12"],
+    [12, "¥12.00"],
     [12.3, "¥12.30"],
     [12.01, "¥12.01"],
     [0.01, "¥0.01"],
-    [0, "¥0"],
-    [-0, "¥0"],
+    [0, "¥0.00"],
+    [-0, "¥0.00"],
     [-12.5, "-¥12.50"],
-    [-12, "-¥12"],
+    [-12, "-¥12.00"],
     [1234.5, "¥1,234.50"],
     [null, "—"],
     [undefined, "—"],

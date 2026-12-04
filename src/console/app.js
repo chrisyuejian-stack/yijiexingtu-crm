@@ -130,12 +130,22 @@ function login() {
   field(form, "六位动态口令", "totp").inputMode = "numeric";
   submit(form, "登录", async (d) => {
     await api("login", "POST", d);
+    try { localStorage.setItem("cx_setup_done", "1"); } catch {}
     await boot();
   });
-  card.append(form, button("首次部署：初始化超管", setup));
+  card.append(form);
+  let setupDone = false;
+  try { setupDone = localStorage.getItem("cx_setup_done") === "1"; } catch {}
+  if (!setupDone) {
+    const setupBtn = button("首次部署：初始化超管", () => setup(() => {
+      setupBtn.remove();
+      try { localStorage.setItem("cx_setup_done", "1"); } catch {}
+    }));
+    card.append(setupBtn);
+  }
   root.append(card);
 }
-function setup() {
+function setup(onDone) {
   const { panel, close } = drawer("初始化首个超管"),
     form = el("form");
   form.append(
@@ -154,10 +164,23 @@ function setup() {
   );
   let prepared;
   const secretText = el("code", "尚未生成", { class: "secret" });
+  const handleInit = (e) => {
+    if (e?.status === 404) {
+      close();
+      onDone?.();
+      notice("平台已完成初始化，请直接登录");
+      return true;
+    }
+    return false;
+  };
   form.append(
     button("生成验证器绑定密钥", async () => {
-      prepared = await api("setup/prepare", "POST", { setup_key: key.value });
-      secretText.textContent = prepared.secret;
+      try {
+        prepared = await api("setup/prepare", "POST", { setup_key: key.value });
+        secretText.textContent = prepared.secret;
+      } catch (e) {
+        if (!handleInit(e)) throw e;
+      }
     }),
     secretText,
   );
@@ -166,8 +189,14 @@ function setup() {
   field(form, "验证器当前六位动态口令", "totp");
   submit(form, "完成初始化", async (d) => {
     if (!prepared) throw Error("请先生成并绑定验证器密钥");
-    await api("setup", "POST", { ...d, ...prepared });
+    try {
+      await api("setup", "POST", { ...d, ...prepared });
+    } catch (e) {
+      if (handleInit(e)) return;
+      throw e;
+    }
     close();
+    onDone?.();
     notice("初始化成功，请等待下一个动态口令后登录");
   });
   panel.append(form);
@@ -189,7 +218,7 @@ function shell() {
     el("strong", "艺界星途平台后台"),
     el("small", admin.username + " · " + (owner ? "超级管理员" : "主管顾问")),
   );
-  const nav = el("nav", null, { class: "cx-nav", "aria-label": "控制台菜单" });
+  const nav = el("nav", null, { class: "cx-nav", "aria-label": "控制台功能" });
   const out = button("退出登录", async () => {
     await api("logout", "POST", {});
     login();
@@ -204,7 +233,7 @@ function shell() {
   main.append(header);
   // 后端提示的安全问题（例如人机验证未开启）常驻在顶栏下面，只有超管看得到。
   if (owner && admin.security_warnings?.length)
-    main.append(el("div", "安全提醒：" + admin.security_warnings.join("；") + "。请到 Cloudflare 后台补齐设置。", { class: "cx-sec-warn", role: "alert" }));
+    main.append(el("div", "安全提醒：" + admin.security_warnings.join("；") + "。请到托管平台控制台开启人机验证并补齐安全设置。", { class: "cx-sec-warn", role: "alert" }));
   main.append(content);
   frame.append(side, main);
   root.append(frame);
@@ -677,12 +706,40 @@ async function securityAlerts(c, offset = 0) {
 const LOG_ACTIONS = {
   login_success: "超管登录成功",
   login_failed: "超管登录失败",
+  initialize: "初始化平台超管",
+  create_tenant: "开通机构",
+  update_tenant: "修改机构信息",
+  enable_tenant: "恢复启用机构",
+  disable_tenant: "停用机构",
+  purge_tenant: "彻底删除机构",
+  brand: "更新机构品牌与配置",
   create_supervisor: "创建机构主管",
   reset_password: "重置账号密码",
+  consultant_create: "新建控制台顾问",
+  platform_account_active: "停用或恢复控制台账号",
+  referrals_setting: "切换合作升学推荐开关",
   referrals_view: "查看合作升学推荐",
+  referral_received: "确认接收升学推荐",
+  withdraw_announcement: "撤回平台公告",
+  delete_campaign: "删除推广活动",
   business_view: "只读查看机构数据",
+  maintenance_start: "开始维护写入",
+  maintenance_end: "结束维护写入",
   maintenance_write: "维护写入机构数据",
+  data_job_start: "执行数据备份/导入作业",
+  data_job_cancel: "取消数据作业",
   tenant_export: "加密导出机构数据",
+  tenant_export_complete: "完成机构完整加密导出",
+  save_subject: "保存学科模板包草稿",
+  publish_subject: "发布学科模板包",
+  upload_style: "上传风格包",
+  publish_style: "发布风格包",
+  disable_style: "停用风格包",
+  default_style: "设置默认风格包",
+  save_compliance: "保存合规规则",
+  ai_settings: "修改 AI 全局配额与模型",
+  ai_override: "调整机构 AI 每日上限",
+  gallery_storage_limit: "调整机构图库空间上限",
 };
 // 日志详情可能是很长的一行 JSON：列表只看一句话，完整内容在日志区域内换行展开。
 function logSummary(detail) {
@@ -721,7 +778,7 @@ async function logs(c, offset = 0) {
       { brief, full } = logSummary(item.detail),
       tenant = item.tenant_id ? names.get(item.tenant_id) || "已删除或未知机构" : "平台";
     row.append(
-      el("strong", (LOG_ACTIONS[item.action] || "其他操作") + " · " + bjt(item.at)),
+      el("strong", (LOG_ACTIONS[item.action] || (/[\u4e00-\u9fff]/.test(item.action || "") ? item.action : "其他操作")) + " · " + bjt(item.at)),
       el("p", brief, { class: "log-brief" }),
     );
     if (full) {

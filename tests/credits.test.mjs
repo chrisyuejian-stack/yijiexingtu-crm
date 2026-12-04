@@ -317,20 +317,26 @@ test("第三阶段：锁月拒绝、乐观并发、跨机构写入及混合班�
     });
     assert.equal(bad.status, 404);
     const revision = await s.r.dataVersion();
+    const lockMonths = [
+      ...new Set([
+        "2026-11",
+        new Date()
+          .toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" })
+          .slice(0, 7),
+      ]),
+    ];
     await s.r.commitBusiness(
       revision,
-      [
-        {
-          resource: "settlements",
-          data: {
-            id: randomId("settle"),
-            month: "2026-11",
-            locked: 1,
-            summary: "{}",
-            deleted_at: null,
-          },
+      lockMonths.map((month) => ({
+        resource: "settlements",
+        data: {
+          id: randomId("settle"),
+          month,
+          locked: 1,
+          summary: "{}",
+          deleted_at: null,
         },
-      ],
+      })),
       { id: s.user.id, name: "主管" },
       "settlements",
       "fixture_lock",

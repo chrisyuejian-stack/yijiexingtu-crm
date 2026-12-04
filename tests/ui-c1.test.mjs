@@ -49,18 +49,18 @@ function ok201(x) {
   return x.body;
 }
 test("C1格式：金额边界、表格零值、北京时间日期/星期/时间段、课时和同名区分", () => {
-  assert.equal(fmt.money(-5), "-¥5");
-  assert.equal(fmt.money(-6700), "-¥6,700");
-  assert.equal(fmt.receivable(24440, 8), "¥24,440 · 另有 8 笔待核对");
+  assert.equal(fmt.money(-5), "-¥5.00");
+  assert.equal(fmt.money(-6700), "-¥6,700.00");
+  assert.equal(fmt.receivable(24440, 8), "¥24,440.00 · 另有 8 笔待核对");
   const displayedContact = fmt.date("2026-10-30T16:32:00+08:00");
   assert.equal(displayedContact, "2026-10-30");
   assert.doesNotMatch(displayedContact, /T.*\+08:00/);
   for (const [v, w] of [
-    [0, "¥0"],
+    [0, "¥0.00"],
     [12.3, "¥12.30"],
     [188.5, "¥188.50"],
-    [4000, "¥4,000"],
-    [-5, "-¥5"],
+    [4000, "¥4,000.00"],
+    [-5, "-¥5.00"],
     [null, "未填写"],
   ])
     assert.equal(fmt.money(v), w);

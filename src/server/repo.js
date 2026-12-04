@@ -2764,7 +2764,7 @@ export function repo(env, tenantId) {
     async growthRepertoire(studentId){scoped();return all('SELECT * FROM growth_repertoire WHERE tenant_id=? AND student_id=? AND deleted_at IS NULL ORDER BY created_at,id',tenantId,studentId);},
     async growthReviewRows(lessonId){scoped();return all(`SELECT f.*,(SELECT COUNT(*) FROM growth_feedback_copies c WHERE c.tenant_id=f.tenant_id AND c.feedback_id=f.id) copied_count FROM growth_feedback f WHERE f.tenant_id=?1 AND f.lesson_id=?2 AND f.deleted_at IS NULL AND (f.seq=(SELECT MAX(x.seq) FROM growth_feedback x WHERE x.tenant_id=?1 AND x.lesson_id=f.lesson_id AND x.student_id=f.student_id) OR f.submission_id=(SELECT current_submission_id FROM lessons WHERE tenant_id=?1 AND id=?2) OR f.seq=(SELECT MAX(x.seq) FROM growth_feedback x WHERE x.tenant_id=?1 AND x.lesson_id=f.lesson_id AND x.student_id=f.student_id AND x.status='confirmed')) ORDER BY f.seq`,tenantId,lessonId);},
     async growthFeedbackRefs(studentIds,repertoireIds,images,suggestions=[]){scoped();const data=await db.batch([sql('SELECT id,student_id,name FROM growth_repertoire WHERE tenant_id=? AND id IN(SELECT value FROM json_each(?)) AND deleted_at IS NULL',tenantId,JSON.stringify(repertoireIds)),sql('SELECT id,version,hidden FROM gallery_images WHERE tenant_id=? AND id IN(SELECT value FROM json_each(?)) AND deleted_at IS NULL',tenantId,JSON.stringify(images)),sql("SELECT id,kind FROM ai_suggestions WHERE tenant_id=? AND id IN(SELECT value FROM json_each(?)) AND kind IN('feedback.message','report.text') AND expires_at>?",tenantId,JSON.stringify(suggestions),now())]);return {repertoire:data[0].results,images:data[1].results,suggestions:data[2].results};},
-    async growthToday(teacher,from,to){scoped();const rows=await all(`SELECT l.id lesson_id,l.start_at,l.duration,l.teacher_id,l.assistant_id,l.status lesson_status,c.name course_name,s.id submission_id,s.status submission_status,s.kind,s.version,COALESCE(st.locked,0) locked,(SELECT json_group_array(name) FROM (SELECT st.name FROM lesson_participants lp JOIN students st ON st.tenant_id=lp.tenant_id AND st.id=lp.student_id AND st.deleted_at IS NULL WHERE lp.tenant_id=l.tenant_id AND lp.lesson_id=l.id AND lp.deleted_at IS NULL ORDER BY lp.created_at,lp.id LIMIT 6)) student_names_json FROM lessons l JOIN course_types c ON c.tenant_id=l.tenant_id AND c.id=l.course_type_id LEFT JOIN lesson_submissions s ON s.tenant_id=l.tenant_id AND s.id=l.current_submission_id LEFT JOIN settlements st ON st.tenant_id=l.tenant_id AND st.month=substr(l.start_at,1,7) AND st.deleted_at IS NULL WHERE l.tenant_id=? AND (l.teacher_id=? OR l.assistant_id=?) AND l.start_at>=? AND l.start_at<? AND l.deleted_at IS NULL AND l.source_course_id IS NULL ORDER BY l.start_at,l.id`,tenantId,teacher,teacher,from,to);return rows.map(({student_names_json,...row})=>({...row,student_names:JSON.parse(student_names_json||'[]')}));},
+    async growthToday(teacher,from,to){scoped();const rows=await all(`SELECT l.id lesson_id,l.start_at,l.duration,l.teacher_id,l.assistant_id,l.status lesson_status,c.name course_name,s.id submission_id,s.status submission_status,s.kind,s.version,COALESCE(st.locked,0) locked,(SELECT json_group_array(name) FROM (SELECT st.name FROM lesson_participants lp JOIN students st ON st.tenant_id=lp.tenant_id AND st.id=lp.student_id AND st.deleted_at IS NULL WHERE lp.tenant_id=l.tenant_id AND lp.lesson_id=l.id AND lp.deleted_at IS NULL ORDER BY lp.created_at,lp.id LIMIT 6)) student_names_json FROM lessons l JOIN course_types c ON c.tenant_id=l.tenant_id AND c.id=l.course_type_id LEFT JOIN lesson_submissions s ON s.tenant_id=l.tenant_id AND s.id=l.current_submission_id LEFT JOIN settlements st ON st.tenant_id=l.tenant_id AND st.month=substr(l.start_at,1,7) AND st.deleted_at IS NULL WHERE l.tenant_id=? AND (? IS NULL OR l.teacher_id=? OR l.assistant_id=?) AND l.start_at>=? AND l.start_at<? AND l.deleted_at IS NULL AND l.source_course_id IS NULL ORDER BY l.start_at,l.id`,tenantId,teacher,teacher,teacher,from,to);return rows.map(({student_names_json,...row})=>({...row,student_names:JSON.parse(student_names_json||'[]')}));},
     async growthCopied(submissionId,studentId,user){scoped();const row=await first(`SELECT f.*,l.teacher_id FROM growth_feedback f JOIN lessons l ON l.tenant_id=f.tenant_id AND l.id=f.lesson_id WHERE f.tenant_id=? AND f.submission_id=? AND f.student_id=? AND f.deleted_at IS NULL AND l.deleted_at IS NULL ORDER BY f.seq DESC LIMIT 1`,tenantId,submissionId,studentId);if(!row){const legacy=await first(`SELECT r.id submission_id,r.lesson_id,r.status,l.teacher_id,p.student_id FROM lesson_submissions r JOIN lessons l ON l.tenant_id=r.tenant_id AND l.id=r.lesson_id AND l.deleted_at IS NULL JOIN submission_people p ON p.tenant_id=r.tenant_id AND p.submission_id=r.id AND p.student_id=?3 AND p.deleted_at IS NULL JOIN lesson_comments c ON c.tenant_id=r.tenant_id AND c.lesson_id=r.lesson_id AND c.student_id=p.student_id AND c.deleted_at IS NULL AND c.text=p.comment WHERE r.tenant_id=?1 AND r.id=?2 AND r.status='confirmed' AND r.deleted_at IS NULL`,tenantId,submissionId,studentId);return legacy?{row:{...legacy,id:null},current:true}:null;}const current=await first("SELECT id FROM growth_feedback WHERE tenant_id=? AND lesson_id=? AND student_id=? AND status='confirmed' AND deleted_at IS NULL ORDER BY seq DESC LIMIT 1",tenantId,row.lesson_id,studentId);return {row,current:current?.id===row.id};},
     async growthRecordCopy(row,user){scoped();await sql('INSERT INTO growth_feedback_copies(tenant_id,id,feedback_id,submission_id,student_id,actor_id,copied_at) VALUES(?,?,?,?,?,?,?)',tenantId,randomId('gfc'),row.id,row.submission_id,row.student_id,user.id,now()).run();},
     async growthCatalog(studentIds=[]){scoped();const data=await db.batch([sql('SELECT id,name,nickname,report_class_id,parent_consent_media,version FROM students WHERE tenant_id=? AND id IN(SELECT value FROM json_each(?)) AND deleted_at IS NULL',tenantId,JSON.stringify(studentIds)),sql('SELECT * FROM report_classes WHERE tenant_id=? AND deleted_at IS NULL',tenantId),sql('SELECT id,version FROM teachers WHERE tenant_id=? AND deleted_at IS NULL',tenantId),sql("SELECT DISTINCT c.id FROM offer_courses o JOIN course_types c ON c.tenant_id=o.tenant_id AND c.id=json_extract(o.doc_json,'$.course_type_id') WHERE o.tenant_id=? AND json_extract(o.doc_json,'$.form')='camp'",tenantId),sql("SELECT doc_json FROM calendar_nodes WHERE tenant_id=? AND id='main'",tenantId),sql("SELECT doc_json FROM tenant_profile WHERE tenant_id=? AND id='main'",tenantId)]);return {students:data[0].results,classes:data[1].results,teachers:data[2].results,camp:data[3].results.map(x=>x.id),calendar:JSON.parse(data[4].results[0]?.doc_json||'{"items":[]}'),profile:JSON.parse(data[5].results[0]?.doc_json||'{}')};},
@@ -5097,6 +5097,35 @@ export function repo(env, tenantId) {
         offset,
       );
     },
+    async earnedEntries(month,cutoff) {
+      scoped();
+      const queries=[
+        `SELECT e.id,e.booked_on date,e.amount,e.unpriced_units,e.source,e.reversed_by,x.type transaction_type,
+          -x.delta units,x.student_id,s.name student_name,x.package_id,pc.name||'课时包' package_name,
+          p.unit_price,p.deleted_at package_deleted,l.id lesson_id,l.start_at,l.course_type_id,c.name course_name,
+          l.teacher_id,t.name teacher_name,x.note
+         FROM credit_income_entries e JOIN package_transactions x ON x.tenant_id=e.tenant_id AND x.id=e.id
+         LEFT JOIN packages p ON p.tenant_id=x.tenant_id AND p.id=x.package_id
+         LEFT JOIN course_types pc ON pc.tenant_id=p.tenant_id AND pc.id=p.course_type_id
+         LEFT JOIN students s ON s.tenant_id=x.tenant_id AND s.id=x.student_id
+         LEFT JOIN lesson_participants lp ON lp.tenant_id=x.tenant_id AND lp.id=x.participant_id
+         LEFT JOIN lessons l ON l.tenant_id=lp.tenant_id AND l.id=lp.lesson_id
+         LEFT JOIN course_types c ON c.tenant_id=l.tenant_id AND c.id=l.course_type_id
+         LEFT JOIN teachers t ON t.tenant_id=l.tenant_id AND t.id=l.teacher_id
+         WHERE e.tenant_id=? AND e.deleted_at IS NULL AND e.booked_on>=? AND e.booked_on<=? LIMIT 50001`,
+        `SELECT r.id,r.recognized_date date,p.amount,0 unpriced_units,'other_income' source,
+          NULL transaction_type,NULL reversed_by,NULL package_deleted,NULL units,r.student_id,s.name student_name,
+          NULL package_id,NULL package_name,NULL unit_price,NULL lesson_id,NULL start_at,
+          NULL course_type_id,NULL course_name,NULL teacher_id,NULL teacher_name,
+          r.other_category||CASE WHEN r.other_note<>'' THEN '：'||r.other_note ELSE '' END note
+         FROM student_payment_resolutions r JOIN student_payments p ON p.tenant_id=r.tenant_id AND p.id=r.id AND p.deleted_at IS NULL
+         LEFT JOIN students s ON s.tenant_id=r.tenant_id AND s.id=r.student_id
+         WHERE r.tenant_id=? AND r.kind='other_income' AND r.deleted_at IS NULL AND r.recognized_date>=? AND r.recognized_date<=? LIMIT 10001`
+      ];
+      const results=await db.batch(queries.map(q=>sql(q,tenantId,month+'-01',cutoff)));
+      if(results[0].results.length>50000||results[1].results.length>10000)fail(400,'月份明细过多，请分期归档');
+      return results.flatMap(r=>r.results||[]);
+    },
     async financeContext(month, teacherId = null, includeDebt = false, checkCheckout = false) {
       scoped();
       const from = month + "-01",
@@ -6005,7 +6034,8 @@ export function repo(env, tenantId) {
             module,
             action,
             changes[0]?.data.id || null,
-            "基础资料/排课变更 " + changes.length + " 条",
+            "基础资料/排课变更 " + changes.length + " 条" +
+              (module === "settlements" && action === "approve" && changes.some(x => x.resource === "settlements" && x.data.submitted_by === actor.id && x.data.approved_by === actor.id) ? "；同一人提交并批准" : ""),
             before,
             after,
           ),
@@ -7608,7 +7638,7 @@ function platformRepo(db, tenantId) {
                 }
                 if(c.sample_plans?.length){
                     const styleRow=await platformRepo(db,tid).documentDefault('plan');
-                    const style={pack_id:styleRow?.id||'stp_folio',pack_version:styleRow?.version||'1.0.0',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:true,show_consultant:true};
+                    const style={pack_id:styleRow?.id||'stp_folio',pack_version:styleRow?.version||'1.0.0',cover_image_id:null,text_mode:'auto',text_mode_resolved:null,focal_point:{x:.5,y:.5},show_unit_price:false,show_latin_eyebrow:false,show_consultant:true};
                     for(const sample of c.sample_plans){const mapped={...sample,doc:portableToDoc(sample.doc,maps,style)};ops.push(sql('INSERT OR IGNORE INTO plan_sample_templates(tenant_id,pack_key,pack_version,sample_key,doc_json,created_at) VALUES(?,?,?,?,?,?)',tid,key,pack.pack_version,sample.key,JSON.stringify(mapped),at));}
                 }
                 for (const rule of c.course_rules) {

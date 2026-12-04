@@ -231,7 +231,8 @@
       chips.append(b);
     }
     bar.append(chips, n("span", null, { class: "v-spacer" }), n("span", "艺界星途每月发布，新内容带“新”标记", { class: "v-muted v-fin-cut" }));
-    c.append(bar);
+    if (typeof vHead !== "undefined" && vHead?.bar && inPage(c)) vHead.bar(bar);
+    else c.append(bar);
     const show = (k) => !hState.type || hState.type === k;
     const jobs = [];
     // 合作课与讲座

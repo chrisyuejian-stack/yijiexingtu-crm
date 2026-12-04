@@ -984,6 +984,7 @@
       ],
       assigned,
       {
+        empty: "还没有已安排的补课。从上方待补课列表点“安排补课”后，关联记录会显示在这里。",
         more: enabled("attendance", "update")
           ? [
               {

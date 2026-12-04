@@ -858,6 +858,13 @@ table.cx-table--fit { min-width: 0; }
 @media (max-width: 1100px) {
   .yxo-split, .yxo-split.is-subject, .yxo-two { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 760px) {
+  .yxo-erow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-width: 0; gap: 6px 10px; padding: 10px 0; }
+  .yxo-erow.is-head { display: none; }
+  .yxo-erow input:nth-child(2) { grid-column: 1 / -1; font-weight: 600; }
+  .yxo-class { grid-template-columns: minmax(0, 1fr); }
+  .yxo-previews { grid-template-columns: repeat(2, 1fr); }
+}
 .yxo-card-head select, .yxo-filter select { width: auto; min-width: 120px; margin: 0; }
 label.yxo-radio, label.yxo-check { min-height: 0; margin: 0; padding: 2px 0; font-weight: 400; }
 .yxo-radios { gap: 6px; }

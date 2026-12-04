@@ -7,11 +7,11 @@
   --yx-ink-2: #2a2238;
   --yx-text: #211a30;
   --yx-sub: #6b6280;
-  --yx-paper: #f6f4f1;
-  --yx-line: #e8e3ee;
+  --yx-paper: #f3eff7;
+  --yx-line: rgba(75, 56, 105, 0.12);
   --yx-violet: #6a35b8;
   --yx-violet-dark: #4e2490;
-  --yx-violet-soft: #f3eefb;
+  --yx-violet-soft: #f2ecfa;
   --yx-amber: #f4a85b;
   --yx-ok: #16a394;
   --yx-warn: #e8913a;
@@ -26,10 +26,19 @@ html .yxp-editor {
   --ui-page: var(--yx-paper);
   --ui-primary: var(--yx-ink);
   --ui-primary-hover: var(--yx-ink-2);
-  --ui-primary-soft: #efecf3;
+  --ui-primary-soft: #eee8f6;
+}
+html .ui-c1-drawer,
+html .ui-overlay {
+  --ui-page: var(--yx-paper);
+  --ui-primary: #3e2e5c;
+  --ui-primary-hover: #2d2045;
+  --ui-primary-soft: #eee8f6;
 }
 html .v-frame {
-  background: var(--yx-paper);
+  background: radial-gradient(960px 540px at 88% -8%, rgba(122, 92, 178, 0.08), transparent 62%),
+    radial-gradient(720px 460px at 14% 102%, rgba(164, 134, 198, 0.07), transparent 60%),
+    linear-gradient(160deg, #f5f2fa 0%, #f0ecf6 52%, #f6f3f8 100%);
 }
 html .v-side {
   background: var(--yx-ink);

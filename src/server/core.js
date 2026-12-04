@@ -145,7 +145,7 @@ export function config(env) {
   )
     fail(503, "系统配置不完整，请联系维护人员", "CONFIG_MISSING");
 }
-export function secureResponse(res, login = false, cacheControl = "no-store") {
+export function secureResponse(res, login = false, cacheControl = "no-store", pwa = false) {
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries({
     "Cache-Control": cacheControl,
@@ -155,7 +155,7 @@ export function secureResponse(res, login = false, cacheControl = "no-store") {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Cross-Origin-Resource-Policy": "same-origin",
-    "Content-Security-Policy": `default-src 'none'; script-src 'self'${login ? " https://challenges.cloudflare.com" : ""}; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src ${login ? "https://challenges.cloudflare.com" : "'none'"}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`,
+    "Content-Security-Policy": `default-src 'none'; script-src 'self'${login ? " https://challenges.cloudflare.com" : ""}; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src ${login ? "https://challenges.cloudflare.com" : "'none'"}${pwa ? "; manifest-src 'self'; worker-src 'self'" : ""}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`,
   }))
     out.headers.set(k, v);
   return out;

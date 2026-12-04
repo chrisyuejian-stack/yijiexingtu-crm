@@ -469,46 +469,75 @@
       enabled("tuition", "create") ? button("登记缴费", () => Pay().payForm({}, () => reload())) : null,
       enabled("lessons", "create") ? button("＋ 排课", () => lessonForm(c), "primary") : null,
     );
+    const inPage = !!c?.closest?.(".v-content");
+    const items = buildItems(c, ctx, reload);
+    const lessons = ctx.data.lessons || [];
+    const noticeSlot = n("div", null, { class: "v-td-notice-slot" });
+    const renderQuietPulse = () => {
+      const quiet = n("div", null, { class: "v-td-pulse" });
+      quiet.append(
+        n("span", null, { class: "v-dot v-dot-ok" }),
+        n("span", "今日 " + lessons.length + " 节待课 · " + items.length + " 项待办", { class: "v-td-pulse-text" }),
+        V().link("消息中心 ›", () => go("settings-messages")),
+      );
+      noticeSlot.replaceChildren(quiet);
+    };
+    renderQuietPulse();
+    if (vHead?.bar && inPage) vHead.bar(noticeSlot);
     c.replaceChildren();
     c.dataset.page = "home";
-    // 顶部：最新一条未读的平台通知（消息到了再插进来；已到就直接显示）。
-    const noticeSlot = n("div", null, { class: "v-td-notice-slot" });
-    c.append(noticeSlot);
+    if (!(vHead?.bar && inPage)) c.append(noticeSlot);
     const showMsgs = (list) => {
       ctx.msgs = list;
       showNotice(list);
-      const panel = messagesPanel(ctx, reload);
-      if (panel) side.append(panel);
     };
     const showNotice = (list) => {
-      const top = (list?.items || []).find((m) => !m.is_read);
+      const unread = (list?.items || []).filter((m) => !m.is_read);
+      const top = unread[0];
       if (top) {
         const bar = n("div", null, { class: "v-td-notice", role: "status" });
         bar.append(chip("平台通知", "warn"), n("span", null, { class: "v-td-notice-text" }));
-        bar.lastChild.append(n("strong", top.title), top.content ? " · " + top.content.slice(0, 80) : "");
-        bar.append(
+        bar.lastChild.append(n("strong", top.title), top.content ? " · " + top.content.slice(0, 60) : "");
+        const barOps = n("div", null, { class: "v-td-notice-ops" });
+        barOps.append(
+          V().link("查看", () => go("settings-messages")),
           button("知道了", async () => {
             await api("system-messages/" + top.id + "/read", "POST", {});
             await reload();
           }),
         );
-        noticeSlot.append(bar);
+        if (unread.length > 1) {
+          barOps.append(V().link("其余 " + (unread.length - 1) + " 条 →", () => go("settings-messages")));
+        }
+        bar.append(barOps);
+        noticeSlot.replaceChildren(bar);
+      } else {
+        renderQuietPulse();
       }
     };
-    const items = buildItems(c, ctx, reload);
-    const grid = n("div", null, { class: "v-td-grid" });
-    const side = n("div", null, { class: "v-td-side" });
     const metrics = n("div", null, { class: "v-td-metrics" });
-    const lessons = ctx.data.lessons || [];
     if (ctx.data.lessons)
       metrics.append(
         (() => {
           const m = n("button", null, { type: "button", class: "v-td-metric" });
-          m.append(n("span", "今日课程", { class: "v-muted" }), n("strong", String(lessons.length)), n("small", "已销 " + lessons.filter((x) => x.status === "completed").length));
+          m.append(n("span", "今日课程", { class: "v-muted" }), n("strong", String(lessons.length) + " 节"), n("small", "已销 " + lessons.filter((x) => x.status === "completed").length + " 节"));
           m.addEventListener("click", () => go("schedule-week"));
           return m;
         })(),
       );
+    metrics.append(
+      (() => {
+        const urgent = items.filter((x) => x.group === "now").length;
+        const m = n("button", null, { type: "button", class: "v-td-metric" });
+        m.append(
+          n("span", "待处理事项", { class: "v-muted" }),
+          n("strong", String(items.length) + " 项"),
+          n("small", urgent ? "其中 " + urgent + " 项现在就做" : "今日节奏平稳"),
+        );
+        m.addEventListener("click", () => go("todo-unchecked"));
+        return m;
+      })(),
+    );
     if (ctx.data.tuition_amount !== undefined)
       metrics.append(
         (() => {
@@ -516,7 +545,7 @@
           m.append(
             n("span", "本月已收", { class: "v-muted" }),
             n("strong", F.money(ctx.data.tuition_amount)),
-            n("small", "按收款日期"),
+            n("small", "按收款日期统计"),
           );
           m.addEventListener("click", () => go("finance-income"));
           return m;
@@ -535,7 +564,9 @@
           return m;
         })(),
       );
-    if (metrics.children.length) side.append(metrics);
+    if (metrics.children.length) c.append(metrics);
+    const grid = n("div", null, { class: "v-td-grid" });
+    const side = n("div", null, { class: "v-td-side" });
     if (ctx.data.lessons) side.append(lessonsPanel(c, ctx));
     if (enabled("promo") && globalThis.ChannelV2Promo?.recommend) side.append(globalThis.ChannelV2Promo.recommend());
     grid.append(actionsPanel(c, items, reload), side);

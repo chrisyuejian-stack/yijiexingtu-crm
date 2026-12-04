@@ -402,7 +402,7 @@
       ["parents", "家长", enabled("parents", "manage")],
       ["plans", "课程方案", enabled("plans")],
       ["repertoire", "曲目 / 作品", enabled("growth_reports") || (typeof yxIsTeacher === "function" && yxIsTeacher())],
-      ["more", "更多", true],
+      ["more", enabled("referrals") ? "更多" : "不可排时段", true],
     ].filter((x) => x[2] && !(standalone && (x[0] === "overview" || x[0] === "more")));
     if (tab === "payments") tab = "packages";
     if (!tabs.some((x) => x[0] === tab)) tab = "overview";
@@ -572,12 +572,12 @@
       body.append(funds);
       jobs.push(globalThis.ChannelV2Pay.studentFunds(funds, id, row.name, () => render(c, true)).catch(() => {}));
       if (enabled("packages")) {
-        const a = n("div");
+        const a = n("div", null, { class: "v-st-credit-box" });
         body.append(n("h3", "课时包", { class: "v-section-title" }), a);
         jobs.push(creditPage(a, "packages", id));
       }
       if (enabled("tuition")) {
-        const b = n("div");
+        const b = n("div", null, { class: "v-st-credit-box" });
         body.append(n("h3", "缴费记录", { class: "v-section-title" }), b);
         jobs.push(creditPage(b, "payments", id));
       }
@@ -983,23 +983,24 @@
     head.append(avatar(t.name, "is-big"), title, ops);
     wrap.append(head);
 
+    const payPending = pay ? Math.max(0, Number(pay.total_amount || 0) - Number(pay.paid_amount || 0)) : 0;
     wrap.append(
       kpis([
         enabled("schedule") &&
           kpi(
             "本周课",
             week.length + " 节",
-            "已上 " + week.filter((l) => l.status === "completed").length + (late.length ? " · 待点名 " + late.length : ""),
+            "已上 " + week.filter((l) => l.status === "completed").length + " 节",
+          ),
+        enabled("schedule") &&
+          kpi(
+            "待点名",
+            late.length + " 节",
+            late.length ? "已过上课时间，请尽快销课" : "本周无漏销课程",
+            late.length ? "bad" : "",
           ),
         enabled("schedule") && kpi("本月已上", (pay ? pay.lesson_count : monthDone.length) + " 节", monthFrom.slice(5) + " 起，已销课"),
         students && kpi("负责学生", students.length + " 人", students.length ? "按接下来的排课统计" : "接下来没有排课"),
-        pay &&
-          kpi(
-            "本月课酬",
-            F.money(pay.total_amount),
-            (pay.confirmation_status === "confirmed" ? "已确认" : "未结算") + " · 已付 " + F.money(pay.paid_amount || 0),
-            "money",
-          ),
       ]),
     );
 
@@ -1009,19 +1010,31 @@
         n("span", null, { class: "v-spacer" }),
         link("在课表里按教师查看", () => (location.hash = "schedule-week")),
       ]);
-      for (const l of week.sort((a, b) => a.start_at.localeCompare(b.start_at))) {
-        const r = n("button", null, { type: "button", class: "v-week-line" });
+      const todayStr = todayBJ();
+      const sortedWeek = week.slice().sort((a, b) => a.start_at.localeCompare(b.start_at));
+      let lastDay = "";
+      for (const l of sortedWeek) {
+        const dKey = l.start_at.slice(0, 10);
+        if (dKey !== lastDay) {
+          lastDay = dKey;
+          const dh = n("div", null, { class: "v-week-day" + (dKey === todayStr ? " is-today" : "") });
+          dh.append(n("span", dayLabel(l.start_at)));
+          if (dKey === todayStr) dh.append(n("em", "今天"));
+          box.append(dh);
+        }
+        const isLate = V().overdue(l);
+        const r = n("button", null, { type: "button", class: "v-week-line" + (isLate ? " is-overdue" : "") });
         const who = n("span", null, { class: "v-week-who" });
-        who.append(n("strong", V().person(l)), n("span", " · " + (l.location_name || "未指定教室"), { class: "v-muted" }));
+        who.append(n("strong", V().person(l)), n("span", " · " + (l.mode === "online" ? "线上课" : l.location_name || "线上课"), { class: "v-muted" }));
         const st =
           l.status === "completed"
             ? chip("已上", "ok")
-            : V().overdue(l)
-              ? chip("待点名", "warn")
+            : isLate
+              ? chip("待点名", "bad")
               : l.status === "planned"
                 ? chip("待上", "info")
                 : chip(me.labels.lessons?.[l.status] || "已取消", "muted");
-        r.append(n("span", dayLabel(l.start_at), { class: "v-muted" }), n("strong", F.time(l.start_at)), who, st);
+        r.append(n("strong", F.time(l.start_at)), who, st);
         r.addEventListener("click", () => lessonDetail(c, l));
         box.append(r);
       }
@@ -1029,6 +1042,29 @@
       grid.append(box);
     }
     const side = n("div", null, { class: "v-detail-side" });
+    if (pay) {
+      const hero = n("section", null, { class: "v-pay-hero" });
+      const topRow = n("div", null, { class: "v-pay-hero-top" });
+      topRow.append(
+        n("span", "本月课酬"),
+        n("span", pay.confirmation_status === "confirmed" ? "已确认" : "未结算", { class: "v-pay-hero-tag" }),
+      );
+      hero.append(
+        topRow,
+        n("strong", F.money(pay.total_amount), { class: "v-pay-hero-num" }),
+        n(
+          "p",
+          "已付 " + F.money(pay.paid_amount || 0) + " · 待付 " + F.money(payPending),
+          { class: "v-pay-hero-sub" },
+        ),
+      );
+      if (enabled("teacher_pay")) {
+        const go = n("button", "去财务 · 课酬结算 →", { type: "button", class: "v-pay-hero-link" });
+        go.addEventListener("click", () => vHead?.navigate?.("finance-payroll"));
+        hero.append(go);
+      }
+      side.append(hero);
+    }
     if (rates) {
       const box = panel("课酬标准", [
         n("span", null, { class: "v-spacer" }),
@@ -1038,9 +1074,11 @@
       const current = rates.filter((r) => r.effective_from <= today && (!r.effective_to || r.effective_to >= today));
       for (const r of current) {
         const lineR = n("div", null, { class: "v-rate" });
+        const basisLabel = { unit: "按课时", lesson: "按课次", person: "按人次", legacy: "旧版按课时" }[r.rate_basis] || "按课时";
+        const unitLabel = me.labels.rate_units?.[r.rate_basis] || "课时";
         lineR.append(
-          n("span", (r.course_name || "全部课程") + (r.format === "group" && !/班/.test(r.course_name || "") ? " · 小班" : "") + " · 按节"),
-          n("strong", F.money(r.rate) + " / 节"),
+          n("span", (r.course_name || "全部课程") + (r.format === "group" && !/班/.test(r.course_name || "") ? " · 小班" : "") + " · " + basisLabel),
+          n("strong", F.money(r.rate) + " / " + unitLabel),
         );
         box.append(lineR);
       }
