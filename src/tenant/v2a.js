@@ -12,7 +12,7 @@
   const old = { accounts, settingsPage, logs };
   const inPage = (c) => !!c?.closest?.(".v-content") && !c.closest(".ui-overlay, .ui-sheet, .v-detail");
   const supervisor = () => me.user.roles.includes("supervisor");
-  const ROLE = { supervisor: ["主管", "info"], consultant: ["顾问", "info"], academic: ["教务", "info"], finance: ["财务", "info"], teacher: ["教师", "muted"], student: ["学员", "muted"], parent: ["家长", "muted"] };
+  const ROLE = { supervisor: ["主管", "info"], consultant: ["顾问", "info"], academic: ["教务", "info"], finance: ["财务", "info"], channel: ["渠道", "muted"], teacher: ["教师", "muted"], student: ["学员", "muted"], parent: ["家长", "muted"] };
   function chips(items, current, onPick, label) {
     const box = n("div", null, { class: "v-filter-chips", role: "group", "aria-label": label });
     for (const [key, text, count] of items) {

@@ -4,17 +4,18 @@ import {DatabaseSync} from 'node:sqlite';
 import {loadMigrations,migrate,ledgerDDL} from '../scripts/d1-migration-core.mjs';
 import {migrationProbes} from '../scripts/d1-migration-probes.mjs';
 const files=await loadMigrations(new URL('../migrations',import.meta.url));
+const files29=files.slice(0,29);
 function fixture(version=28){
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');for(const m of files.slice(0,version))db.exec(m.sql);
  const s={db,writes:[],queries:[],backups:0,async query(sql){this.queries.push(sql);return db.prepare(sql).all();},async backup(){this.backups++;return {bookmark:'fixture-only',restore:'fixture restore'};},async atomic(sql,label){this.writes.push(label);db.exec('BEGIN');try{db.exec(sql);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}};return s;
 }
-const run=(s,log=()=>{})=>migrate({store:s,files,log});
+const run=(s,log=()=>{})=>migrate({store:s,files:files29,log});
 const ledger=s=>s.db.prepare('SELECT number,sha256,source FROM schema_migrations ORDER BY number').all();
 test('#40 裁决：0028无台账登记历史后正常执行0029，来源分别bootstrap/ci',async()=>{
  const s=fixture();try{
   const logs=[],result=await run(s,x=>logs.push(x));assert.deepEqual(result.applied,[29]);assert.deepEqual(s.writes,['bootstrap-0028','migration-0029']);
   const rows=ledger(s);assert.equal(rows.length,29);assert.ok(rows.slice(0,28).every(r=>r.source==='bootstrap'));assert.equal(rows[28].source,'ci');
-  assert.deepEqual(rows.map(r=>r.sha256),files.map(m=>m.sha256));assert.ok(logs.some(x=>x.includes('历史内容无法逐字节核对，仅核对结构')));
+  assert.deepEqual(rows.map(r=>r.sha256),files29.map(m=>m.sha256));assert.ok(logs.some(x=>x.includes('历史内容无法逐字节核对，仅核对结构')));
  }finally{s.db.close();}
 });
 test('#40 裁决：完整0029无台账一次登记0001–0029，不重跑迁移',async()=>{
@@ -58,4 +59,15 @@ test('#40 裁决：台账存在时不调用初始化探针，仍检查哈希与�
   }finally{s.db.close();}
  }
  const empty=fixture();try{empty.db.exec(ledgerDDL);await assert.rejects(run(empty),/台账为空/);assert.equal(empty.queries.some(sql=>migrationProbes.some(p=>p.sql===sql)),false);assert.deepEqual(empty.writes,[]);}finally{empty.db.close();}
+});
+test('#109：0029基线可正常执行纯DDL迁移0030_external_channels.sql',async()=>{
+ const s=fixture(29);try{
+  const result=await migrate({store:s,files,log:()=>{}});
+  assert.deepEqual(result.applied,[30]);
+  assert.deepEqual(s.writes,['bootstrap-0029','migration-0030']);
+  const rows=ledger(s);assert.equal(rows.length,30);assert.equal(rows[29].source,'ci');
+  assert.ok(s.db.prepare('PRAGMA table_info(leads)').all().some(r=>r.name==='channel_id'));
+  assert.ok(s.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='channels'").get());
+  assert.ok(s.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='channel_messages'").get());
+ }finally{s.db.close();}
 });

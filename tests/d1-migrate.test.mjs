@@ -25,11 +25,12 @@ test('#40 首次只登记0001–0028，旧表数据/结构不变，重复运行�
   await run(s);assert.deepEqual(s.writes,['bootstrap-0028']);assert.equal(s.backups,1);
  }finally{s.db.close();}
 });
-test('#40 按顺序仅执行新增DDL；真实0029升级，哈希登记与重跑幂等',async()=>{
+test('#40 按顺序仅执行新增DDL；真实0029/0030升级，哈希登记与重跑幂等',async()=>{
  const s=fixture();try{
-  await run(s);const result=await run(s,all);assert.deepEqual(result.applied,[29]);assert.deepEqual(s.writes,['bootstrap-0028','migration-0029']);
+  await run(s);const result=await run(s,all);assert.deepEqual(result.applied,[29,30]);assert.deepEqual(s.writes,['bootstrap-0028','migration-0029','migration-0030']);
   assert.ok(s.db.prepare('PRAGMA table_info(lessons)').all().some(r=>r.name==='unit_minutes'));
-  await run(s,all);assert.equal(s.writes.length,2);
+  assert.ok(s.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='channels'").get());
+  await run(s,all);assert.equal(s.writes.length,3);
  }finally{s.db.close();}
 });
 test('#40 临时测试迁移顺序执行，篡改已登记文件立即失败且无备份/写入',async()=>{

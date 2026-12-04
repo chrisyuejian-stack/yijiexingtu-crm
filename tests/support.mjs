@@ -101,7 +101,7 @@ export class LocalD1 {
     }
   }
 }
-export async function fixture({ migrateIncome = true, migrateSettings = true, migratePlans = true, migrateAi = true, migrateGrowth = true, migratePlatform = true, migrateArticle = true, migrateProspects = true, migrateStorage = true, migrateDurations = true } = {}) {
+export async function fixture({ migrateIncome = true, migrateSettings = true, migratePlans = true, migrateAi = true, migrateGrowth = true, migratePlatform = true, migrateArticle = true, migrateProspects = true, migrateStorage = true, migrateDurations = true, migrateChannels = true } = {}) {
   const db = new LocalD1();
   db.raw.exec(
     await readFile(
@@ -191,6 +191,7 @@ export async function fixture({ migrateIncome = true, migrateSettings = true, mi
   if(migrateSettings && migrateStorage) db.raw.exec(await readFile(new URL('../migrations/0027_gallery_storage.sql',import.meta.url),'utf8'));
   if(migrateSettings && migratePlans && migrateStorage) db.raw.exec(await readFile(new URL('../migrations/0028_plan_v2.sql',import.meta.url),'utf8'));
   if(migrateDurations) db.raw.exec(await readFile(new URL('../migrations/0029_lesson_unit_minutes.sql',import.meta.url),'utf8'));
+  if(migrateDurations && migrateChannels) db.raw.exec(await readFile(new URL('../migrations/0030_external_channels.sql',import.meta.url),'utf8'));
   // The legacy referral tests run with the persisted platform switch enabled.
   db.raw
     .prepare(

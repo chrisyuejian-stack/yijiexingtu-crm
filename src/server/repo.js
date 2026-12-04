@@ -938,7 +938,7 @@ const snapshotCaptureSql = [
   "INSERT INTO backup_snapshot_rows(tenant_id,id,snapshot_id,table_name,source_id,row_json) SELECT COALESCE(tenant_id,'platform'),'brow_'||lower(hex(randomblob(12))),?, 'partner_rosters',json_array(tenant_id,id),json_object('tenant_id',tenant_id,'id',id,'course_id',course_id,'student_id',student_id,'created_at',created_at) FROM partner_rosters",
 ];
 // Identity additions extend the full snapshot; all SQL remains in this repository.
-const identityBackupNames = ['plan_templates','plan_sample_templates','plan_reference_flags','plan_briefs','plan_v2_conversions','plan_v2_elements','plan_prospects','subject_packs','subject_pack_versions','setting_template_refs','style_version_meta','style_version_tenants','style_assets','style_defaults','lesson_submissions', 'lesson_comments', 'growth_repertoire', 'growth_feedback_copies', 'growth_batches', 'growth_reports', 'growth_report_revisions', 'growth_notifications', 'content_items', 'content_revisions', 'ai_settings', 'ai_quota_daily', 'ai_requests', 'ai_quota_holds', 'ai_usage', 'plans', 'plan_contexts', 'plan_revisions', 'plan_elements', 'share_links', 'style_packs', 'style_pack_versions', 'style_pack_scopes', 'compliance_terms', 'tenant_compliance_terms', 'offer_courses', 'stage_types', 'report_classes', 'stage_rules', 'calendar_nodes', 'course_rules', 'tenant_profile', 'tenant_price_lists', 'report_dimensions', 'tenant_brand', 'gallery_images', 'setting_asset_refs', 'setting_imports', 'ai_suggestions', 'setting_changes', 'guardian_links', 'login_choices', 'platform_phone_index', 'tenant_subjects', 'tenant_ai_overrides', 'users', 'sessions', 'students'];
+const identityBackupNames = ['channels','channel_messages','leads','plan_templates','plan_sample_templates','plan_reference_flags','plan_briefs','plan_v2_conversions','plan_v2_elements','plan_prospects','subject_packs','subject_pack_versions','setting_template_refs','style_version_meta','style_version_tenants','style_assets','style_defaults','lesson_submissions', 'lesson_comments', 'growth_repertoire', 'growth_feedback_copies', 'growth_batches', 'growth_reports', 'growth_report_revisions', 'growth_notifications', 'content_items', 'content_revisions', 'ai_settings', 'ai_quota_daily', 'ai_requests', 'ai_quota_holds', 'ai_usage', 'plans', 'plan_contexts', 'plan_revisions', 'plan_elements', 'share_links', 'style_packs', 'style_pack_versions', 'style_pack_scopes', 'compliance_terms', 'tenant_compliance_terms', 'offer_courses', 'stage_types', 'report_classes', 'stage_rules', 'calendar_nodes', 'course_rules', 'tenant_profile', 'tenant_price_lists', 'report_dimensions', 'tenant_brand', 'gallery_images', 'setting_asset_refs', 'setting_imports', 'ai_suggestions', 'setting_changes', 'guardian_links', 'login_choices', 'platform_phone_index', 'tenant_subjects', 'tenant_ai_overrides', 'users', 'sessions', 'students'];
 for (let i=snapshotCaptureSql.length-1;i>=0;i--) {
   if (identityBackupNames.some(name => new RegExp("\\?,\\s*'"+name+"',").test(snapshotCaptureSql[i]))) snapshotCaptureSql.splice(i,1);
 }
@@ -1167,7 +1167,7 @@ const restoreSql = {
   leads: {
     clear: "DELETE FROM leads WHERE tenant_id=?",
     insert:
-      "INSERT INTO leads(tenant_id,id,name,phone_enc,parent_phone_enc,phone_last4,source,stage,next_followup,trial_at,grade,direction,note,student_id,created_at,created_by,updated_at,updated_by,version,deleted_at) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.phone_enc'),json_extract(value,'$.parent_phone_enc'),json_extract(value,'$.phone_last4'),json_extract(value,'$.source'),json_extract(value,'$.stage'),json_extract(value,'$.next_followup'),json_extract(value,'$.trial_at'),json_extract(value,'$.grade'),json_extract(value,'$.direction'),json_extract(value,'$.note'),json_extract(value,'$.student_id'),json_extract(value,'$.created_at'),json_extract(value,'$.created_by'),json_extract(value,'$.updated_at'),json_extract(value,'$.updated_by'),json_extract(value,'$.version'),json_extract(value,'$.deleted_at') FROM json_each(?)",
+      "INSERT INTO leads(tenant_id,id,name,phone_enc,parent_phone_enc,phone_last4,source,stage,next_followup,trial_at,grade,direction,note,student_id,channel_id,created_at,created_by,updated_at,updated_by,version,deleted_at) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.phone_enc'),json_extract(value,'$.parent_phone_enc'),json_extract(value,'$.phone_last4'),json_extract(value,'$.source'),json_extract(value,'$.stage'),json_extract(value,'$.next_followup'),json_extract(value,'$.trial_at'),json_extract(value,'$.grade'),json_extract(value,'$.direction'),json_extract(value,'$.note'),json_extract(value,'$.student_id'),json_extract(value,'$.channel_id'),json_extract(value,'$.created_at'),json_extract(value,'$.created_by'),json_extract(value,'$.updated_at'),json_extract(value,'$.updated_by'),json_extract(value,'$.version'),json_extract(value,'$.deleted_at') FROM json_each(?)",
   },
   referrals: {
     clear: "DELETE FROM referrals WHERE tenant_id=?",
@@ -1244,7 +1244,7 @@ const stagedRestoreSql = {
   student_routines:
     "INSERT INTO student_routines(tenant_id,id,student_id,weekday,time,content,created_at,created_by,updated_at,updated_by,version,deleted_at) SELECT ?,json_extract(row_json,'$.id'),json_extract(row_json,'$.student_id'),json_extract(row_json,'$.weekday'),json_extract(row_json,'$.time'),json_extract(row_json,'$.content'),json_extract(row_json,'$.created_at'),json_extract(row_json,'$.created_by'),json_extract(row_json,'$.updated_at'),json_extract(row_json,'$.updated_by'),json_extract(row_json,'$.version'),json_extract(row_json,'$.deleted_at') FROM data_job_rows WHERE tenant_id=? AND job_id=? AND table_name='student_routines'",
   leads:
-    "INSERT INTO leads(tenant_id,id,name,phone_enc,parent_phone_enc,phone_last4,source,stage,next_followup,trial_at,grade,direction,note,student_id,created_at,created_by,updated_at,updated_by,version,deleted_at) SELECT ?,json_extract(row_json,'$.id'),json_extract(row_json,'$.name'),json_extract(row_json,'$.phone_enc'),json_extract(row_json,'$.parent_phone_enc'),json_extract(row_json,'$.phone_last4'),json_extract(row_json,'$.source'),json_extract(row_json,'$.stage'),json_extract(row_json,'$.next_followup'),json_extract(row_json,'$.trial_at'),json_extract(row_json,'$.grade'),json_extract(row_json,'$.direction'),json_extract(row_json,'$.note'),json_extract(row_json,'$.student_id'),json_extract(row_json,'$.created_at'),json_extract(row_json,'$.created_by'),json_extract(row_json,'$.updated_at'),json_extract(row_json,'$.updated_by'),json_extract(row_json,'$.version'),json_extract(row_json,'$.deleted_at') FROM data_job_rows WHERE tenant_id=? AND job_id=? AND table_name='leads'",
+    "INSERT INTO leads(tenant_id,id,name,phone_enc,parent_phone_enc,phone_last4,source,stage,next_followup,trial_at,grade,direction,note,student_id,channel_id,created_at,created_by,updated_at,updated_by,version,deleted_at) SELECT ?,json_extract(row_json,'$.id'),json_extract(row_json,'$.name'),json_extract(row_json,'$.phone_enc'),json_extract(row_json,'$.parent_phone_enc'),json_extract(row_json,'$.phone_last4'),json_extract(row_json,'$.source'),json_extract(row_json,'$.stage'),json_extract(row_json,'$.next_followup'),json_extract(row_json,'$.trial_at'),json_extract(row_json,'$.grade'),json_extract(row_json,'$.direction'),json_extract(row_json,'$.note'),json_extract(row_json,'$.student_id'),json_extract(row_json,'$.channel_id'),json_extract(row_json,'$.created_at'),json_extract(row_json,'$.created_by'),json_extract(row_json,'$.updated_at'),json_extract(row_json,'$.updated_by'),json_extract(row_json,'$.version'),json_extract(row_json,'$.deleted_at') FROM data_job_rows WHERE tenant_id=? AND job_id=? AND table_name='leads'",
   referrals:
     "INSERT INTO referrals(tenant_id,id,student_id,name,grade,direction,intention,parent_phone_enc,consent_name,consent_at,consent_method,consent_operator,status,created_at,created_by,updated_at,updated_by,version,deleted_at) SELECT ?,json_extract(row_json,'$.id'),json_extract(row_json,'$.student_id'),json_extract(row_json,'$.name'),json_extract(row_json,'$.grade'),json_extract(row_json,'$.direction'),json_extract(row_json,'$.intention'),json_extract(row_json,'$.parent_phone_enc'),json_extract(row_json,'$.consent_name'),json_extract(row_json,'$.consent_at'),json_extract(row_json,'$.consent_method'),json_extract(row_json,'$.consent_operator'),json_extract(row_json,'$.status'),json_extract(row_json,'$.created_at'),json_extract(row_json,'$.created_by'),json_extract(row_json,'$.updated_at'),json_extract(row_json,'$.updated_by'),json_extract(row_json,'$.version'),json_extract(row_json,'$.deleted_at') FROM data_job_rows WHERE tenant_id=? AND job_id=? AND table_name='referrals'",
 };
@@ -1409,6 +1409,7 @@ const businessSql = {
       "direction",
       "note",
       "student_id",
+      "channel_id",
       "created_at",
       "created_by",
       "updated_at",
@@ -1417,9 +1418,9 @@ const businessSql = {
       "deleted_at",
     ],
     insert:
-      "INSERT INTO leads(tenant_id,id,name,phone_enc,parent_phone_enc,phone_last4,source,stage,next_followup,trial_at,grade,direction,note,student_id,created_at,created_by,updated_at,updated_by,version,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO leads(tenant_id,id,name,phone_enc,parent_phone_enc,phone_last4,source,stage,next_followup,trial_at,grade,direction,note,student_id,channel_id,created_at,created_by,updated_at,updated_by,version,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     update:
-      "UPDATE leads SET name=?,phone_enc=?,parent_phone_enc=?,phone_last4=?,source=?,stage=?,next_followup=?,trial_at=?,grade=?,direction=?,note=?,student_id=?,created_at=?,created_by=?,updated_at=?,updated_by=?,version=?,deleted_at=? WHERE tenant_id=? AND id=?",
+      "UPDATE leads SET name=?,phone_enc=?,parent_phone_enc=?,phone_last4=?,source=?,stage=?,next_followup=?,trial_at=?,grade=?,direction=?,note=?,student_id=?,channel_id=?,created_at=?,created_by=?,updated_at=?,updated_by=?,version=?,deleted_at=? WHERE tenant_id=? AND id=?",
     get: "SELECT * FROM leads WHERE tenant_id=? AND id=? AND deleted_at IS NULL",
     list: "SELECT * FROM leads WHERE tenant_id=? AND deleted_at IS NULL ORDER BY created_at DESC,id LIMIT 200 OFFSET ?",
     guard:
@@ -4395,6 +4396,337 @@ export function repo(env, tenantId) {
       const q = toolListSql[kind];
       if (!q) throw Error("invalid tool resource");
       return all(q, tenantId, filter, filter, offset);
+    },
+    async leadsList(offset, channelFilter = null) {
+      scoped();
+      if (channelFilter === "none")
+        return all(
+          "SELECT l.*,c.name channel_name,(SELECT COUNT(*) FROM channel_messages cm WHERE cm.tenant_id=l.tenant_id AND cm.lead_id=l.id AND cm.deleted_at IS NULL) channel_message_count FROM leads l LEFT JOIN channels c ON c.tenant_id=l.tenant_id AND c.id=l.channel_id AND c.deleted_at IS NULL WHERE l.tenant_id=? AND l.deleted_at IS NULL AND l.channel_id IS NULL ORDER BY l.created_at DESC,l.id LIMIT 200 OFFSET ?",
+          tenantId,
+          offset,
+        );
+      if (channelFilter)
+        return all(
+          "SELECT l.*,c.name channel_name,(SELECT COUNT(*) FROM channel_messages cm WHERE cm.tenant_id=l.tenant_id AND cm.lead_id=l.id AND cm.deleted_at IS NULL) channel_message_count FROM leads l LEFT JOIN channels c ON c.tenant_id=l.tenant_id AND c.id=l.channel_id AND c.deleted_at IS NULL WHERE l.tenant_id=? AND l.deleted_at IS NULL AND l.channel_id=? ORDER BY l.created_at DESC,l.id LIMIT 200 OFFSET ?",
+          tenantId,
+          channelFilter,
+          offset,
+        );
+      return all(
+        "SELECT l.*,c.name channel_name,(SELECT COUNT(*) FROM channel_messages cm WHERE cm.tenant_id=l.tenant_id AND cm.lead_id=l.id AND cm.deleted_at IS NULL) channel_message_count FROM leads l LEFT JOIN channels c ON c.tenant_id=l.tenant_id AND c.id=l.channel_id AND c.deleted_at IS NULL WHERE l.tenant_id=? AND l.deleted_at IS NULL ORDER BY l.created_at DESC,l.id LIMIT 200 OFFSET ?",
+        tenantId,
+        offset,
+      );
+    },
+    async leadDetail(id) {
+      scoped();
+      return first(
+        "SELECT l.*,c.name channel_name,(SELECT COUNT(*) FROM channel_messages cm WHERE cm.tenant_id=l.tenant_id AND cm.lead_id=l.id AND cm.deleted_at IS NULL) channel_message_count FROM leads l LEFT JOIN channels c ON c.tenant_id=l.tenant_id AND c.id=l.channel_id AND c.deleted_at IS NULL WHERE l.tenant_id=? AND l.id=? AND l.deleted_at IS NULL",
+        tenantId,
+        id,
+      );
+    },
+    async userByPhoneAny(phoneHmac) {
+      scoped();
+      return first(
+        "SELECT id FROM users WHERE tenant_id=? AND phone_hmac=?",
+        tenantId,
+        phoneHmac,
+      );
+    },
+    async channelById(id) {
+      scoped();
+      return first(
+        "SELECT id,user_id,name,contact_name,phone_last4,note,status,created_at,updated_at,version FROM channels WHERE tenant_id=? AND id=? AND deleted_at IS NULL",
+        tenantId,
+        id,
+      );
+    },
+    async channelByUserId(userId) {
+      scoped();
+      return first(
+        "SELECT id,user_id,name,contact_name,phone_last4,note,status,created_at,updated_at,version FROM channels WHERE tenant_id=? AND user_id=? AND deleted_at IS NULL",
+        tenantId,
+        userId,
+      );
+    },
+    async channelWithStats(id) {
+      scoped();
+      return first(
+        "SELECT c.id,c.user_id,c.name,c.contact_name,c.phone_last4,c.note,c.status,c.version,c.created_at,c.updated_at,(SELECT COUNT(*) FROM leads l WHERE l.tenant_id=c.tenant_id AND l.channel_id=c.id AND l.deleted_at IS NULL) lead_count,(SELECT COUNT(*) FROM leads l WHERE l.tenant_id=c.tenant_id AND l.channel_id=c.id AND l.deleted_at IS NULL AND (l.stage='trial' OR l.stage='enrolled' OR l.student_id IS NOT NULL)) trial_count,(SELECT COUNT(*) FROM leads l WHERE l.tenant_id=c.tenant_id AND l.channel_id=c.id AND l.deleted_at IS NULL AND (l.stage='enrolled' OR l.student_id IS NOT NULL)) enrolled_count,(SELECT COUNT(*) FROM channel_messages cm WHERE cm.tenant_id=c.tenant_id AND cm.channel_id=c.id AND cm.deleted_at IS NULL) message_count FROM channels c WHERE c.tenant_id=? AND c.id=? AND c.deleted_at IS NULL",
+        tenantId,
+        id,
+      );
+    },
+    async listChannels(status = "all") {
+      scoped();
+      const filtered = status === "active" || status === "disabled";
+      return all(
+        `SELECT c.id,c.user_id,c.name,c.contact_name,c.phone_last4,c.note,c.status,c.version,c.created_at,c.updated_at,(SELECT COUNT(*) FROM leads l WHERE l.tenant_id=c.tenant_id AND l.channel_id=c.id AND l.deleted_at IS NULL) lead_count,(SELECT COUNT(*) FROM leads l WHERE l.tenant_id=c.tenant_id AND l.channel_id=c.id AND l.deleted_at IS NULL AND (l.stage='trial' OR l.stage='enrolled' OR l.student_id IS NOT NULL)) trial_count,(SELECT COUNT(*) FROM leads l WHERE l.tenant_id=c.tenant_id AND l.channel_id=c.id AND l.deleted_at IS NULL AND (l.stage='enrolled' OR l.student_id IS NOT NULL)) enrolled_count,(SELECT COUNT(*) FROM channel_messages cm WHERE cm.tenant_id=c.tenant_id AND cm.channel_id=c.id AND cm.deleted_at IS NULL) message_count FROM channels c WHERE c.tenant_id=? AND c.deleted_at IS NULL${filtered ? " AND c.status=?" : ""} ORDER BY c.status ASC,c.updated_at DESC,c.id LIMIT 200`,
+        ...(filtered ? [tenantId, status] : [tenantId]),
+      );
+    },
+    async createChannel(userRow, channelRow, actor) {
+      scoped();
+      const ts = channelRow.created_at;
+      try {
+        await db.batch([
+          sql(
+            "INSERT INTO users(tenant_id,id,phone_hmac,phone_enc,phone_last4,name,roles,teacher_id,student_id,salt,digest,iterations,must_change,active,created_at,created_by,updated_at,updated_by,version,deleted_at,platform_phone_hmac,disabled_reason) VALUES(?,?,?,?,?,?,'[\"channel\"]',NULL,NULL,?,?,100000,1,1,?,?,?,?,1,NULL,NULL,NULL)",
+            tenantId,
+            userRow.id,
+            userRow.phone_hmac,
+            userRow.phone_enc,
+            userRow.phone_last4,
+            userRow.name,
+            userRow.salt,
+            userRow.digest,
+            ts,
+            actor.id,
+            ts,
+            actor.id,
+          ),
+          sql(
+            "INSERT INTO channels(tenant_id,id,user_id,name,contact_name,phone_enc,phone_last4,note,status,created_at,created_by,updated_at,updated_by,version,deleted_at) VALUES(?,?,?,?,?,?,?,?,'active',?,?,?,?,1,NULL)",
+            tenantId,
+            channelRow.id,
+            userRow.id,
+            channelRow.name,
+            channelRow.contact_name,
+            channelRow.phone_enc,
+            channelRow.phone_last4,
+            channelRow.note,
+            ts,
+            actor.id,
+            ts,
+            actor.id,
+          ),
+          sql(
+            "INSERT INTO audit_log(tenant_id,id,at,actor_id,actor_label,module,action,entity_id,summary,before_json,after_json) VALUES(?,?,?,?,?,'channels','create',?,?,NULL,?)",
+            tenantId,
+            randomId("aud"),
+            ts,
+            actor.id,
+            actor.name,
+            channelRow.id,
+            "创建外部渠道账号",
+            JSON.stringify({
+              id: channelRow.id,
+              user_id: userRow.id,
+              name: channelRow.name,
+              contact_name: channelRow.contact_name,
+              phone_last4: channelRow.phone_last4,
+              status: "active",
+            }),
+          ),
+        ]);
+      } catch (e) {
+        if (/UNIQUE constraint failed: users\.tenant_id, users\.phone_hmac/.test(String(e?.message)))
+          fail(409, "该手机号已注册账号", "CONFLICT");
+        throw e;
+      }
+    },
+    async updateChannel(existing, next, expectedVersion, actor) {
+      scoped();
+      const ts = now(),
+        guardId = randomId("grd"),
+        statusChanged = next.status !== existing.status,
+        ops = [
+          sql(
+            "INSERT INTO mutation_guards(tenant_id,id,expected,actual) SELECT ?,?,?,COALESCE((SELECT version FROM channels WHERE tenant_id=? AND id=? AND deleted_at IS NULL),-1)",
+            tenantId,
+            guardId,
+            expectedVersion,
+            tenantId,
+            existing.id,
+          ),
+          sql(
+            "UPDATE channels SET name=?,contact_name=?,note=?,status=?,version=version+1,updated_at=?,updated_by=? WHERE tenant_id=? AND id=? AND version=? AND deleted_at IS NULL",
+            next.name,
+            next.contact_name,
+            next.note,
+            next.status,
+            ts,
+            actor.id,
+            tenantId,
+            existing.id,
+            expectedVersion,
+          ),
+        ];
+      if (statusChanged) {
+        ops.push(
+          sql(
+            "UPDATE users SET active=?,disabled_reason=?,version=version+1,updated_at=?,updated_by=? WHERE tenant_id=? AND id=? AND deleted_at IS NULL",
+            next.status === "active" ? 1 : 0,
+            next.status === "active" ? null : "manual",
+            ts,
+            actor.id,
+            tenantId,
+            existing.user_id,
+          ),
+        );
+      }
+      ops.push(
+        sql(
+          "INSERT INTO audit_log(tenant_id,id,at,actor_id,actor_label,module,action,entity_id,summary,before_json,after_json) VALUES(?,?,?,?,?,'channels',?,?,?,?,?)",
+          tenantId,
+          randomId("aud"),
+          ts,
+          actor.id,
+          actor.name,
+          statusChanged ? (next.status === "disabled" ? "disable" : "enable") : "update",
+          existing.id,
+          statusChanged ? (next.status === "disabled" ? "停用外部渠道" : "启用外部渠道") : "更新外部渠道信息",
+          JSON.stringify({
+            name: existing.name,
+            contact_name: existing.contact_name,
+            note: existing.note,
+            status: existing.status,
+            version: existing.version,
+          }),
+          JSON.stringify({
+            name: next.name,
+            contact_name: next.contact_name,
+            note: next.note,
+            status: next.status,
+            version: existing.version + 1,
+          }),
+        ),
+        sql("DELETE FROM mutation_guards WHERE tenant_id=? AND id=?", tenantId, guardId),
+      );
+      try {
+        await db.batch(ops);
+      } catch (e) {
+        if (/CHECK constraint failed: expected=actual/.test(String(e?.message)))
+          fail(409, "记录已变更，请刷新", "CONFLICT");
+        throw e;
+      }
+    },
+    async resetChannelPassword(channel, password, actor) {
+      scoped();
+      const ts = now();
+      const result = await db.batch([
+        sql(
+          "UPDATE users SET salt=?,digest=?,iterations=100000,must_change=1,version=version+1,updated_at=?,updated_by=? WHERE tenant_id=? AND id=? AND deleted_at IS NULL",
+          password.salt,
+          password.digest,
+          ts,
+          actor.id,
+          tenantId,
+          channel.user_id,
+        ),
+        sql(
+          "INSERT INTO audit_log(tenant_id,id,at,actor_id,actor_label,module,action,entity_id,summary) SELECT ?,?,?,?,?,?,?,?,? WHERE changes()=1",
+          tenantId,
+          randomId("aud"),
+          ts,
+          actor.id,
+          actor.name,
+          "channels",
+          "reset_password",
+          channel.id,
+          "重置外部渠道账号密码",
+        ),
+      ]);
+      if (!result[0].meta.changes) fail(404, "不存在");
+    },
+    async channelMessages(channelId, leadId = null, limit = 100) {
+      scoped();
+      if (leadId === "all")
+        return all(
+          "SELECT id,channel_id,lead_id,author_id,author_name,body,created_at FROM channel_messages WHERE tenant_id=? AND channel_id=? AND deleted_at IS NULL ORDER BY created_at DESC,id DESC LIMIT ?",
+          tenantId,
+          channelId,
+          limit,
+        );
+      if (leadId)
+        return all(
+          "SELECT id,channel_id,lead_id,author_id,author_name,body,created_at FROM channel_messages WHERE tenant_id=? AND channel_id=? AND lead_id=? AND deleted_at IS NULL ORDER BY created_at DESC,id DESC LIMIT ?",
+          tenantId,
+          channelId,
+          leadId,
+          limit,
+        );
+      return all(
+        "SELECT id,channel_id,lead_id,author_id,author_name,body,created_at FROM channel_messages WHERE tenant_id=? AND channel_id=? AND lead_id IS NULL AND deleted_at IS NULL ORDER BY created_at DESC,id DESC LIMIT ?",
+        tenantId,
+        channelId,
+        limit,
+      );
+    },
+    async createChannelMessage(msg, actor) {
+      scoped();
+      await db.batch([
+        sql(
+          "INSERT INTO channel_messages(tenant_id,id,channel_id,lead_id,author_id,author_name,body,created_at,deleted_at) VALUES(?,?,?,?,?,?,?,?,NULL)",
+          tenantId,
+          msg.id,
+          msg.channel_id,
+          msg.lead_id,
+          msg.author_id,
+          msg.author_name,
+          msg.body,
+          msg.created_at,
+        ),
+        sql(
+          "INSERT INTO audit_log(tenant_id,id,at,actor_id,actor_label,module,action,entity_id,summary,before_json,after_json) VALUES(?,?,?,?,?,'channels','message',?,?,NULL,?)",
+          tenantId,
+          randomId("aud"),
+          msg.created_at,
+          actor.id,
+          actor.name,
+          msg.id,
+          msg.lead_id ? "发送线索渠道留言" : "发送渠道全局留言",
+          JSON.stringify({
+            id: msg.id,
+            channel_id: msg.channel_id,
+            lead_id: msg.lead_id,
+          }),
+        ),
+      ]);
+    },
+    async channelPortalSummary(channelId) {
+      scoped();
+      return first(
+        "SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN stage='trial' OR stage='enrolled' OR student_id IS NOT NULL THEN 1 ELSE 0 END),0) trial_count,COALESCE(SUM(CASE WHEN stage='enrolled' OR student_id IS NOT NULL THEN 1 ELSE 0 END),0) enrolled_count FROM leads WHERE tenant_id=? AND channel_id=? AND deleted_at IS NULL",
+        tenantId,
+        channelId,
+      );
+    },
+    async channelPortalLeads(channelId) {
+      scoped();
+      return all(
+        "SELECT id,name,phone_last4,direction,stage,(student_id IS NOT NULL) has_student,trial_at,updated_at FROM leads WHERE tenant_id=? AND channel_id=? AND deleted_at IS NULL ORDER BY updated_at DESC,id DESC LIMIT 200",
+        tenantId,
+        channelId,
+      );
+    },
+    async channelPortalLeadMessageStats(channelId) {
+      scoped();
+      return all(
+        "SELECT lead_id,author_name,body,created_at,message_count FROM (SELECT lead_id,author_name,body,created_at,COUNT(*) OVER (PARTITION BY lead_id) message_count,ROW_NUMBER() OVER (PARTITION BY lead_id ORDER BY created_at DESC,id DESC) rn FROM channel_messages WHERE tenant_id=? AND channel_id=? AND lead_id IS NOT NULL AND deleted_at IS NULL) WHERE rn=1",
+        tenantId,
+        channelId,
+      );
+    },
+    async channelPortalLead(channelId, leadId) {
+      scoped();
+      return first(
+        "SELECT id,name,phone_last4,direction,stage,(student_id IS NOT NULL) has_student,trial_at,updated_at FROM leads WHERE tenant_id=? AND channel_id=? AND id=? AND deleted_at IS NULL",
+        tenantId,
+        channelId,
+        leadId,
+      );
+    },
+    async channelPortalLeadMessageCount(channelId, leadId) {
+      scoped();
+      const row = await first(
+        "SELECT COUNT(*) n FROM channel_messages WHERE tenant_id=? AND channel_id=? AND lead_id=? AND deleted_at IS NULL",
+        tenantId,
+        channelId,
+        leadId,
+      );
+      return Number(row?.n || 0);
     },
     async classRosterMap(ids) {
       scoped();

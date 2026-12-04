@@ -94,6 +94,12 @@ export const defaults = {
 };
 // 唯一授权入口。个人数据调用必须携带含归属信息的 record；列表服务也必须逐条调用。
 export function can(user, policy, module, action, record) {
+  if (
+    Array.isArray(user?.roles) &&
+    user.roles.includes("channel") &&
+    !user.roles.some((r) => ["supervisor", "consultant", "academic", "finance"].includes(r))
+  )
+    return false;
   if(user&&["plan_templates","plan_references"].includes(module))return identityPermission(user,policy,module,action,record);
   if (!user || !modules.includes(module) || !policy.modules[module])
     return false;
