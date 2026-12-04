@@ -499,7 +499,7 @@ function shell() {
       header = el("header", null, { class: "personal-header" }),
       identity = el("div"),
       content = el("section", null, { class: "personal-content", "aria-busy": "false" });
-    identity.append(el("strong", brand.display_name), el("small", me.user.name));
+    identity.append(el("strong", brand?.display_name || me.brand?.name || "艺界星途"), el("small", me.user.name));
     header.append(mark(), identity);
     changePassword(content, true);
     content.append(button("退出登录", async () => {
@@ -509,6 +509,12 @@ function shell() {
     frame.append(header, content);
     root.append(frame);
     return;
+  }
+  if (
+    me.user.roles.includes("channel") &&
+    !me.user.roles.some((r) => ["supervisor", "consultant", "academic", "finance"].includes(r))
+  ) {
+    if (typeof channelPortalShell === "function") return channelPortalShell();
   }
   if (me.user.roles.some((r) => ["teacher", "student"].includes(r)))
     return personalShell();
@@ -673,11 +679,21 @@ function shell() {
             ],
           },
           {
+            key: "channels",
+            label: "渠道与线索",
+            icon: "users",
+            tabs: [
+              register("enrol-leads", "线索", "leads", (c) => leadsPage(c)),
+              register("enrol-channels", "渠道管理", "leads", (c) =>
+                channelsPage(c),
+              ),
+            ],
+          },
+          {
             key: "enrol",
             label: "招生",
             icon: "link",
             tabs: [
-              register("enrol-leads", "线索", "leads", (c) => leadsPage(c)),
               register("enrol-referrals", "合作升学", "referrals", (c) =>
                 referralsPage(c),
               ),
@@ -1976,8 +1992,11 @@ function applyTheme(color) {
         brand = await yxTenantBrand(me.tenant_slug);
         yxApplyTheme(brand.theme_color);
       }
+      if (!brand?.display_name && me.brand?.name) {
+        brand = { ...(brand || {}), display_name: me.brand.name };
+      }
       if (me.user.roles.includes("parent") && typeof yxParentShell === "function") return yxParentShell();
-      scheduleView = me.policy.settings.default_schedule_view || "calendar";
+      scheduleView = me.policy?.settings?.default_schedule_view || "calendar";
       shell();
     }
   } catch (e) {
@@ -6647,6 +6666,41 @@ async function leadForm(c, row = {}) {
     ["专业方向", "direction"],
   ])
     field(f, label, key, "text", row[key] || "", false);
+  const channelList =
+    typeof globalThis.ChannelV2Channels?.loadChannelsSafe === "function"
+      ? await globalThis.ChannelV2Channels.loadChannelsSafe()
+      : await api("channels?status=all")
+          .then((r) => (Array.isArray(r?.items) ? r.items : []))
+          .catch(() => []);
+  const channelOptions = channelList
+    .filter((ch) => ch.status !== "disabled" || ch.id === row.channel_id)
+    .map((ch) => ({
+      value: String(ch.id),
+      label: ch.name + (ch.status === "disabled" ? "（已停用）" : ""),
+    }));
+  const channelNative = el("select", null, {
+    name: "channel_id",
+    class: "ui-native-select",
+    "aria-hidden": "true",
+    tabindex: "-1",
+    "aria-label": "绑定外部渠道",
+  });
+  channelNative.append(el("option", "不绑定渠道", { value: "" }));
+  for (const opt of channelOptions)
+    channelNative.append(el("option", opt.label, { value: opt.value }));
+  channelNative.value = row.channel_id || "";
+  const channelPicker = UI.selectControl({
+    label: "绑定外部渠道",
+    value: String(channelNative.value),
+    options: [{ value: "", label: "不绑定渠道" }, ...channelOptions],
+    onChange: (next) => {
+      channelNative.value = next;
+      channelNative.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+  });
+  channelPicker.element.classList.add("field");
+  channelPicker.element.append(channelNative);
+  f.append(channelPicker.element);
   selectField(
     f,
     "阶段",
@@ -6672,14 +6726,14 @@ async function leadForm(c, row = {}) {
     (row.trial_at || "").slice(0, 16),
     false,
   );
-  textArea(f, "跟进备注", "note", row.note || "", 6000);
+  textArea(f, "跟进备注（仅机构内部可见）", "note", row.note || "", 6000);
   submit(f, "保存线索", async (d) => {
     if (row.id)
       for (const k of ["phone", "parent_phone"]) if (!d[k]) delete d[k];
     await api(
       "tools/leads" + (row.id ? "/" + row.id : ""),
       row.id ? "PATCH" : "POST",
-      { ...d, version: row.version },
+      { ...d, channel_id: d.channel_id || null, version: row.version },
     );
     close();
     await leadsPage(c);
@@ -6689,15 +6743,33 @@ async function leadForm(c, row = {}) {
     f,
     {
       groups: [
-        ["学员", ["name", "grade", "direction", "source"]],
+        ["学员", ["name", "grade", "direction", "source", "channel_id"]],
         ["联系方式", ["phone", "parent_phone"]],
         ["跟进", ["stage", "next_followup", "trial_at", "note"]],
       ],
-      wide: ["trial_at", "note"],
+      wide: ["channel_id", "trial_at", "note"],
     },
     close,
   );
   panel.append(f);
+  if (
+    row.id &&
+    row.channel_id &&
+    typeof globalThis.ChannelV2Channels?.renderLeadChannelMessages === "function"
+  ) {
+    const chSec = el("section", null, { class: "v-ld-sec v-ch-lead-msg-sec" });
+    panel.append(chSec);
+    void globalThis.ChannelV2Channels.renderLeadChannelMessages(chSec, {
+      channelId: row.channel_id,
+      channelName:
+        row.channel_name ||
+        channelList.find((x) => x.id === row.channel_id)?.name ||
+        "外部渠道",
+      leadId: row.id,
+      leadName: row.name,
+      onSent: () => void leadsPage(c),
+    });
+  }
 }
 async function referralsPage(c, studentId = null, offset = 0) {
   const data = await toolPage("referrals", studentId, offset);

@@ -1761,6 +1761,7 @@ export const IMPORT_SHAPES = {
     direction: { required: true, has_default: true, default: "" },
     note: { required: true, has_default: true, default: "" },
     student_id: { required: false, has_default: false, default: null },
+    channel_id: { required: false, has_default: false, default: null },
     created_at: { required: true, has_default: false, default: null },
     created_by: { required: true, has_default: false, default: null },
     updated_at: { required: true, has_default: false, default: null },
@@ -2601,4 +2602,11 @@ Object.assign(backupTables,{
  plan_briefs:{tenant:true,pk:['tenant_id','plan_id'],columns:['tenant_id','plan_id','text_enc','version','updated_at','updated_by']},
  plan_v2_conversions:{tenant:true,pk:['tenant_id','plan_id','source_revision_id'],columns:['tenant_id','plan_id','source_revision_id','source_doc_sha256','mapping_version','v2_initial_projection_sha256','created_at']},
  plan_v2_elements:{tenant:true,pk:['tenant_id','id'],columns:['tenant_id','id','plan_id','kind','created_at']}
+});
+
+// External channels tables join the full encrypted snapshot, with composite tenant keys.
+backupTables.leads.columns.push('channel_id');
+Object.assign(backupTables,{
+ channels:{tenant:true,pk:['tenant_id','id'],columns:['tenant_id','id','user_id','name','contact_name','phone_enc','phone_last4','note','status','created_at','created_by','updated_at','updated_by','version','deleted_at']},
+ channel_messages:{tenant:true,pk:['tenant_id','id'],columns:['tenant_id','id','channel_id','lead_id','author_id','author_name','body','created_at','deleted_at']}
 });

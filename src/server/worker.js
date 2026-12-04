@@ -5,6 +5,7 @@ import { aiPath, aiApi } from './ai.js';
 import { contentPath, contentApi } from './content.js';
 import { planPath, plansApi, plansPublic } from './plans.js';
 import { toolSettingsPath, toolSettingsApi } from './tool-settings.js';
+import { channelPath, channelScope, channelsTenant } from "./channels.js";
 import { identityRoot, identityOps, identityTenant, identityParentScope, identityPath, identityErrorCode, identityLabels, clearRootCookie } from "./identity.js";
 import { platformPhoneIndex, phoneIndex } from "./crypto.js";
 import { tenantLifecycle } from "./tenant-lifecycle.js";
@@ -423,7 +424,7 @@ async function consoleApi(req, env, url) {
   return neutral404();
 }
 const tenantAuthenticatedApi = (path) =>
-    identityPath(path) || toolSettingsPath(path) || planPath(path) || contentPath(path) || aiPath(path) || growthPath(path) || styleAssetPath(path) ||
+    channelPath(path) || identityPath(path) || toolSettingsPath(path) || planPath(path) || contentPath(path) || aiPath(path) || growthPath(path) || styleAssetPath(path) ||
     ["/api/read-batch", "/api/schedule-templates"].includes(path) ||
     /^\/api\/c[23]\//.test(path) ||
     /^\/api\/students\/[^/]+\/fixed-rules$/.test(path) ||
@@ -568,11 +569,15 @@ async function tenantApi(req, env, resolved, url, context) {
   if (!tenantAuthenticatedApi(path)) return neutral404();
   let user = context?.user ?? await authenticate(req, env, t, base, resolved);
   const policy = context?.policy ?? await r.policy();
+  channelScope(user, path, req.method);
   if (
     user.must_change &&
     !["/api/me", "/api/password", "/api/logout", "/api/auth/status"].includes(path)
   )
     fail(403, "请先修改初始密码", "PASSWORD_CHANGE_REQUIRED");
+  const channelResult = await channelsTenant(req, env, t, user, policy, path, url, body);
+  if (channelResult !== undefined)
+    return channelResult instanceof Response ? channelResult : json(channelResult);
   const identityResult = await identityTenant(req, env, resolved, user, policy, url);
   if (identityResult !== undefined) return identityResult;
   const styleAssetResult=await styleAssetsApi(req,env,resolved,user,policy,url);
@@ -809,7 +814,8 @@ async function tenantApi(req, env, resolved, url, context) {
     return json({ ok: true }, 200, { "Set-Cookie": resolved.root ? clearRootCookie() : clearCookie(base) });
   }
   if (path === "/api/password" && req.method === "POST") {
-    requireCan(user, policy, "profile", "update", user);
+    if (!user.roles.includes("channel"))
+      requireCan(user, policy, "profile", "update", user);
     await changeTenantPassword(env, t, user, await body(req));
     return json({ ok: true }, 200, { "Set-Cookie": resolved.root ? clearRootCookie() : clearCookie(base) });
   }
@@ -987,9 +993,11 @@ async function tenantApi(req, env, resolved, url, context) {
         fail(403, "主管账号请联系系统维护管理");
       const previousRoles = JSON.parse(target.roles);
       if (
-        roles.some((x) => ["teacher", "student", "parent"].includes(x)) ||
-        previousRoles.some((x) => ["teacher", "student", "parent"].includes(x))
+        roles.some((x) => ["teacher", "student", "parent", "channel"].includes(x)) ||
+        previousRoles.some((x) => ["teacher", "student", "parent", "channel"].includes(x))
       ) {
+        if (roles.includes("channel") || previousRoles.includes("channel"))
+          fail(400, "外部渠道账号请通过渠道管理维护");
         if (JSON.stringify(roles) !== target.roles)
           fail(400, "个人账号与员工角色不能互换");
         if (d.active && roles[0] !== "parent") {

@@ -21,11 +21,11 @@ export function rolesInput(input) {
     new Set(input).size !== input.length ||
     input.some(
       (x) =>
-        !["supervisor", "consultant", "academic", "finance", "teacher", "student", "parent"].includes(
+        !["supervisor", "consultant", "academic", "finance", "teacher", "student", "parent", "channel"].includes(
           x,
         ),
     ) ||
-    (input.some((x) => ["teacher", "student", "parent"].includes(x)) &&
+    (input.some((x) => ["teacher", "student", "parent", "channel"].includes(x)) &&
       input.length !== 1)
   )
     fail(400, "角色组合不正确");
@@ -41,6 +41,7 @@ export async function createAccount(
 ) {
   const roles = rolesInput(data.roles);
   if (roles.includes("parent")) fail(422, "请从学员家长绑定入口开通家长账号", "validation_failed");
+  if (roles.includes("channel")) fail(400, "请从渠道管理入口创建外部渠道账号");
   if (!platform) {
     requireCan(
       actor,

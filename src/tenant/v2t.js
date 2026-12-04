@@ -393,10 +393,21 @@
   // ---------- 招生线索看板 ----------
   // 阶段固定：新咨询 / 跟进中 / 已试听 / 已转正 / 已流失（标签取服务器 lead_stages）。
   const STAGES = ["new", "contacted", "trial", "enrolled", "lost"];
-  const lState = { view: "board", source: "", q: "", showAllLost: false };
+  const lState = { view: "board", source: "", channel: "", q: "", showAllLost: false };
   const stageLabel = (s) => me.labels.lead_stages?.[s] || s;
   async function leads(c) {
-    const [rows, summary] = await Promise.all([R().take("tools/leads"), api("c3/leads-summary")]);
+    if (globalThis.__yxtLeadChannelFilter !== undefined) {
+      lState.channel = String(globalThis.__yxtLeadChannelFilter || "");
+      delete globalThis.__yxtLeadChannelFilter;
+    }
+    const [rows, summary, channels] = await Promise.all([
+      R().take("tools/leads"),
+      api("c3/leads-summary"),
+      typeof globalThis.ChannelV2Channels?.loadChannelsSafe === "function"
+        ? globalThis.ChannelV2Channels.loadChannelsSafe()
+        : Promise.resolve([]),
+    ]);
+    const chNameById = new Map((channels || []).map((ch) => [ch.id, ch.name]));
     const today = todayBJ(),
       monthStart = Date.parse(today.slice(0, 7) + "-01T00:00:00+08:00");
     const open = rows.filter((r) => !["lost", "enrolled"].includes(r.stage));
@@ -443,23 +454,45 @@
     );
     const filterBar = n("div", null, { class: "v-lead-filter" });
     const pills = n("div", null, { class: "v-lead-pills", role: "group", "aria-label": "按来源筛选" });
+    const filterTools = n("div", null, { class: "v-lead-filter-tools" });
+    const channelSelect = n("select", null, {
+      class: "ui-control v-lead-ch-select",
+      "aria-label": "按渠道筛选",
+    });
+    channelSelect.append(
+      n("option", "全部渠道", { value: "" }),
+      n("option", "无渠道", { value: "none" }),
+    );
+    for (const ch of channels) {
+      channelSelect.append(
+        n("option", ch.name + (ch.status === "disabled" ? "（已停用）" : ""), { value: ch.id }),
+      );
+    }
+    if (lState.channel && lState.channel !== "none" && !chNameById.has(lState.channel)) {
+      lState.channel = "";
+    }
+    channelSelect.value = lState.channel;
     const contentHost = n("div", null, { class: "v-lead-body" });
     const searchInput = n("input", null, {
       type: "search",
       class: "ui-control v-lead-search",
-      placeholder: "搜姓名、年级、方向或备注…",
+      placeholder: "搜姓名、年级、方向、渠道或备注…",
       "aria-label": "搜索线索",
       value: lState.q,
     });
-    filterBar.append(pills, searchInput);
+    filterTools.append(channelSelect, searchInput);
+    filterBar.append(pills, filterTools);
     c.append(filterBar, contentHost);
 
     const filterRows = () => {
       const q = lState.q.trim().toLowerCase();
       return rows.filter((r) => {
         if (lState.source && (r.source || "未填来源") !== lState.source) return false;
+        if (lState.channel === "none" && r.channel_id) return false;
+        if (lState.channel && lState.channel !== "none" && r.channel_id !== lState.channel) return false;
         if (!q) return true;
-        return [r.name, r.grade, r.direction, r.source, r.note].some((v) => String(v || "").toLowerCase().includes(q));
+        const chName = r.channel_name || (r.channel_id ? chNameById.get(r.channel_id) : "") || "";
+        return [r.name, r.grade, r.direction, r.source, r.note, chName].some((v) => String(v || "").toLowerCase().includes(q));
       });
     };
 
@@ -508,6 +541,18 @@
             { key: "stage", label: "阶段", render: (r) => stageLabel(r.stage) },
             { key: "grade", label: "年级", render: (r) => r.grade || "—" },
             { key: "source", label: "来源", render: (r) => r.source || "未填来源" },
+            {
+              key: "channel_name",
+              label: "外部渠道",
+              render: (r) => {
+                const name = r.channel_name || (r.channel_id ? chNameById.get(r.channel_id) : "");
+                if (!name) return "—";
+                const wrap = n("span", null, { class: "v-lead-tags" });
+                wrap.append(chip("渠道：" + name, "ch"));
+                if (r.channel_message_count > 0) wrap.append(chip("留言 " + r.channel_message_count, "info"));
+                return wrap;
+              },
+            },
             { key: "direction", label: "意向方向", render: (r) => r.direction || "待补充" },
             { key: "next_followup", label: "下次回访", render: (r) => (r.next_followup ? P().dayLabel(r.next_followup) : "—") },
           ],
@@ -542,7 +587,7 @@
         });
         const list = n("div", null, { class: "v-lead-list" });
         const shown = stage === "lost" && !lState.showAllLost ? items.slice(0, 2) : items;
-        for (const r of shown) list.append(leadCard(c, r, stage, (x) => (dragging = x), moveLead, ADJ));
+        for (const r of shown) list.append(leadCard(c, r, stage, (x) => (dragging = x), moveLead, ADJ, chNameById));
         if (!items.length) list.append(n("p", stage === "enrolled" ? "试听后转为学员的会出现在这里。" : "暂无", { class: "v-lead-empty" }));
         col.append(list);
         if (stage === "lost" && items.length > 2) {
@@ -565,6 +610,10 @@
       contentHost.append(board, n("p", "拖动卡片或点击阶段切换按钮可在相邻阶段间移动；“已转正”需在已试听卡片上点“转为正式学员”。", { class: "v-muted v-lead-hint" }));
     };
 
+    channelSelect.addEventListener("change", () => {
+      lState.channel = channelSelect.value;
+      renderBody();
+    });
     searchInput.addEventListener("input", () => {
       lState.q = searchInput.value;
       renderBody();
@@ -572,7 +621,7 @@
     renderPills();
     renderBody();
   }
-  function leadCard(c, r, stage, setDrag, moveLead, adj = ["new", "contacted", "trial", "lost"]) {
+  function leadCard(c, r, stage, setDrag, moveLead, adj = ["new", "contacted", "trial", "lost"], chNameById = null) {
     const today = todayBJ();
     const card = n("article", null, { class: "v-lead-card" + (stage === "lost" ? " is-lost" : ""), tabindex: "0", role: "button" });
     const top = n("div", null, { class: "v-lead-top" });
@@ -580,6 +629,9 @@
     const tags = n("div", null, { class: "v-lead-tags" });
     if (r.direction) tags.append(chip(r.direction, "info"));
     tags.append(chip(r.source || "未填来源", "muted"));
+    const chName = r.channel_name || (r.channel_id ? chNameById?.get(r.channel_id) : "");
+    if (chName) tags.append(chip("渠道：" + chName, "ch"));
+    if (r.channel_message_count > 0) tags.append(chip("留言 " + r.channel_message_count, "info"));
     card.append(top, tags);
     let line = null;
     if (stage === "enrolled") line = n("p", "已转为学员 · " + bjDate(r.updated_at).slice(5), { class: "v-muted" });
@@ -1357,6 +1409,7 @@
         grade: row.grade || "",
         direction: row.direction || "",
         source: row.source || "",
+        channel_id: row.channel_id || null,
         note: row.note || "",
         stage: row.stage,
         next_followup: row.next_followup || null,
@@ -1407,6 +1460,9 @@
       );
     pair("手机", phoneBox);
     pair("来源", row.source);
+    if (row.channel_id || row.channel_name) {
+      pair("外部渠道", chip("渠道：" + (row.channel_name || "已绑定渠道"), "ch"));
+    }
     pair("年级", row.grade);
     pair("意向方向", row.direction);
     pair("试听时间", row.trial_at ? P().dayLabel(row.trial_at.slice(0, 10)) + " " + row.trial_at.slice(11, 16) : "");
@@ -1437,7 +1493,7 @@
     view.body.append(next);
     // 跟进备注：时间线解析 + 直接编辑
     const noteSec = n("section", null, { class: "v-ld-sec" });
-    noteSec.append(n("h4", "回访记录与备注"));
+    noteSec.append(n("h4", "回访记录与内部备注（仅机构内部可见）"));
     const noteLines = String(row.note || "")
       .split(/\r?\n/)
       .map((s) => s.trim())
@@ -1457,7 +1513,7 @@
       noteSec.append(tl);
     }
     if (canEdit) {
-      const area = n("textarea", null, { class: "ui-control", rows: "4", maxlength: "6000", "aria-label": "跟进备注", placeholder: "家长关心什么、上次聊到哪、下一步做什么" });
+      const area = n("textarea", null, { class: "ui-control", rows: "4", maxlength: "6000", "aria-label": "跟进备注（仅机构内部可见）", placeholder: "家长关心什么、上次聊到哪、下一步做什么（仅机构内部可见）" });
       area.value = row.note || "";
       noteSec.append(area);
       noteSec.append(
@@ -1469,6 +1525,19 @@
       );
     } else if (!noteLines.length) noteSec.append(n("p", "没有备注。", { class: "preserve-text" }));
     view.body.append(noteSec);
+    if (row.channel_id && typeof globalThis.ChannelV2Channels?.renderLeadChannelMessages === "function") {
+      const chMsgSec = n("section", null, { class: "v-ld-sec v-ch-lead-msg-sec" });
+      view.body.append(chMsgSec);
+      void globalThis.ChannelV2Channels.renderLeadChannelMessages(chMsgSec, {
+        channelId: row.channel_id,
+        channelName: row.channel_name || "外部渠道",
+        leadId: row.id,
+        leadName: row.name,
+        onSent: () => {
+          if (c?.isConnected) void leads(c);
+        },
+      });
+    }
     // 操作
     const ops = n("div", null, { class: "v-ld-ops" });
     if (row.stage === "lost" && canEdit)

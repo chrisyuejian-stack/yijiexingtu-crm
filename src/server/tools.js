@@ -174,6 +174,21 @@ async function normalize(env, t, r, kind, d, user, old) {
     row.next_followup = d.next_followup ? day(d.next_followup) : null;
     row.trial_at = d.trial_at ? instant(d.trial_at) : null;
     row.student_id = null;
+    if (d.channel_id !== undefined && d.channel_id !== null && d.channel_id !== "") {
+      if (typeof d.channel_id !== "string") fail(400, "渠道格式不正确");
+      const channelId = d.channel_id.trim();
+      if (channelId) {
+        const ch = await r.channelById(channelId);
+        if (!ch) fail(404, "渠道不存在");
+        if (channelId !== (old?.channel_id ?? null) && ch.status !== "active")
+          fail(400, "该渠道已停用，无法绑定新线索");
+        row.channel_id = ch.id;
+      } else {
+        row.channel_id = null;
+      }
+    } else {
+      row.channel_id = null;
+    }
     for (const key of ["phone", "parent_phone"]) {
       if (d[key] !== undefined)
         row[key + "_enc"] = d[key]
@@ -182,6 +197,8 @@ async function normalize(env, t, r, kind, d, user, old) {
     }
     if (d.phone !== undefined)
       row.phone_last4 = d.phone ? d.phone.slice(-4) : "";
+    else if (row.phone_last4 === undefined)
+      row.phone_last4 = "";
   }
   return row;
 }
@@ -195,8 +212,14 @@ function safe(kind, row) {
     "parent_phone_enc",
   ])
     delete out[k];
-  if (kind === "leads")
+  if (kind === "leads") {
     out.phone = row.phone_last4 ? "***" + row.phone_last4 : "";
+    out.channel_id = row.channel_id ?? null;
+    if (Object.hasOwn(row, "channel_name"))
+      out.channel_name = row.channel_name ?? null;
+    if (Object.hasOwn(row, "channel_message_count"))
+      out.channel_message_count = Number(row.channel_message_count || 0);
+  }
   return kind === "class_members" ? withStudentSearchKeys(out) : out;
 }
 export async function toolsApi(req, env, t, user, policy, path, url, readBody) {
@@ -477,8 +500,12 @@ export async function toolsApi(req, env, t, user, policy, path, url, readBody) {
   );
   if (req.method === "GET") {
     if (id) {
-      const row = kind === "class_members"
-        ? await r.pickerRecord(kind, id) : await reference(r, kind, id);
+      const row =
+        kind === "class_members"
+          ? await r.pickerRecord(kind, id)
+          : kind === "leads"
+            ? await r.leadDetail(id)
+            : await reference(r, kind, id);
       if (!row) fail(404, "不存在");
       const result = { record: safe(kind, row) };
       if (kind === "classes")
@@ -491,6 +518,14 @@ export async function toolsApi(req, env, t, user, policy, path, url, readBody) {
       0,
       1000000,
     );
+    if (kind === "leads") {
+      const channelFilter = url.searchParams.get("channel_id");
+      const rows = await r.leadsList(offset, channelFilter || null);
+      return {
+        items: rows.map((row) => safe(kind, row)),
+        next_offset: rows.length === 200 ? offset + 200 : null,
+      };
+    }
     const filter =
       url.searchParams.get("student_id") ||
       url.searchParams.get("class_id") ||
