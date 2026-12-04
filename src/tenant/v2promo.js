@@ -89,7 +89,7 @@
     const s = p.slots;
     if (logo) promoContain(g, logo, s.logo);
     else {
-      g.fillStyle = "#2B4C7E";
+      g.fillStyle = "#6E6282";
       g.fillRect(s.logo.x, s.logo.y, s.logo.width, s.logo.height);
       g.fillStyle = "#fff";
       g.font = "bold " + Math.floor(s.logo.height * 0.55) + "px sans-serif";
@@ -99,17 +99,17 @@
     }
     if (qr) promoContain(g, qr, s.qr);
     else {
-      // 缺二维码：红色虚线占位，提醒机构上传
-      g.strokeStyle = "#B42318";
+      // 缺二维码：柔和琥珀虚线占位，提醒机构上传
+      g.strokeStyle = "#9A6700";
       g.lineWidth = 4;
       g.setLineDash([14, 10]);
       g.strokeRect(s.qr.x + 2, s.qr.y + 2, s.qr.width - 4, s.qr.height - 4);
       g.setLineDash([]);
-      g.fillStyle = "#B42318";
+      g.fillStyle = "#9A6700";
       g.font = Math.floor(s.qr.width / 7) + "px sans-serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText("缺二维码", s.qr.x + s.qr.width / 2, s.qr.y + s.qr.height / 2);
+      g.fillText("待传二维码", s.qr.x + s.qr.width / 2, s.qr.y + s.qr.height / 2);
     }
     const t = s.text;
     g.textAlign = t.align;
@@ -189,6 +189,894 @@
     return false;
   }
 
+  // ---------- 校区日常自助海报工坊（6 套主题与模板 + 1080×1920 实时画布合成） ----------
+  const POSTER_THEMES = {
+    obsidian: {
+      key: "obsidian",
+      label: "黑金音乐厅",
+      bg: ["#18151F", "#241E31", "#120F18"],
+      accent: "#E5C17B",
+      accentInk: "#1B1524",
+      glow: "rgba(229, 193, 123, 0.16)",
+      motif: "rgba(229, 193, 123, 0.14)",
+      border: "rgba(229, 193, 123, 0.42)",
+      pillBg: "rgba(229, 193, 123, 0.16)",
+      pillText: "#F2D494",
+      title: "#FFFDF9",
+      sub: "rgba(246, 238, 224, 0.84)",
+      cardBg: "rgba(255, 255, 255, 0.07)",
+      cardBorder: "rgba(229, 193, 123, 0.28)",
+      cardText: "#F8F4EC",
+      infoBg: "rgba(229, 193, 123, 0.09)",
+      footerAccent: "#7A591E",
+    },
+    crimson: {
+      key: "crimson",
+      label: "喜报红金",
+      bg: ["#7C191E", "#962228", "#591014"],
+      accent: "#F5D08A",
+      accentInk: "#5C1115",
+      glow: "rgba(245, 208, 138, 0.20)",
+      motif: "rgba(245, 208, 138, 0.16)",
+      border: "rgba(245, 208, 138, 0.46)",
+      pillBg: "rgba(245, 208, 138, 0.20)",
+      pillText: "#FFE3AA",
+      title: "#FFFBF4",
+      sub: "rgba(255, 238, 214, 0.88)",
+      cardBg: "rgba(255, 248, 235, 0.10)",
+      cardBorder: "rgba(245, 208, 138, 0.34)",
+      cardText: "#FFF8EE",
+      infoBg: "rgba(245, 208, 138, 0.12)",
+      footerAccent: "#8C1D22",
+    },
+    coral: {
+      key: "coral",
+      label: "暖阳珊瑚",
+      bg: ["#FFF5EC", "#FDE8D7", "#FFF2E6"],
+      accent: "#C8522B",
+      accentInk: "#FFFFFF",
+      glow: "rgba(200, 82, 43, 0.11)",
+      motif: "rgba(200, 82, 43, 0.10)",
+      border: "rgba(200, 82, 43, 0.28)",
+      pillBg: "rgba(200, 82, 43, 0.12)",
+      pillText: "#B8431E",
+      title: "#2D1811",
+      sub: "#6E4538",
+      cardBg: "rgba(255, 255, 255, 0.86)",
+      cardBorder: "rgba(200, 82, 43, 0.20)",
+      cardText: "#382119",
+      infoBg: "rgba(255, 255, 255, 0.72)",
+      footerAccent: "#C8522B",
+    },
+    navy: {
+      key: "navy",
+      label: "学院藏青",
+      bg: ["#162544", "#1F3560", "#101C35"],
+      accent: "#F0C674",
+      accentInk: "#152340",
+      glow: "rgba(240, 198, 116, 0.16)",
+      motif: "rgba(240, 198, 116, 0.14)",
+      border: "rgba(240, 198, 116, 0.40)",
+      pillBg: "rgba(240, 198, 116, 0.16)",
+      pillText: "#F7D794",
+      title: "#F7FAFF",
+      sub: "rgba(226, 236, 252, 0.85)",
+      cardBg: "rgba(255, 255, 255, 0.08)",
+      cardBorder: "rgba(240, 198, 116, 0.28)",
+      cardText: "#F2F6FC",
+      infoBg: "rgba(240, 198, 116, 0.10)",
+      footerAccent: "#1B335E",
+    },
+    sage: {
+      key: "sage",
+      label: "雅致青绿",
+      bg: ["#EFF6F2", "#E0EEE7", "#ECF5F0"],
+      accent: "#1F5C43",
+      accentInk: "#FFFFFF",
+      glow: "rgba(31, 92, 67, 0.10)",
+      motif: "rgba(31, 92, 67, 0.10)",
+      border: "rgba(31, 92, 67, 0.26)",
+      pillBg: "rgba(31, 92, 67, 0.12)",
+      pillText: "#1A503A",
+      title: "#153427",
+      sub: "#446757",
+      cardBg: "rgba(255, 255, 255, 0.88)",
+      cardBorder: "rgba(31, 92, 67, 0.18)",
+      cardText: "#1E3E30",
+      infoBg: "rgba(255, 255, 255, 0.74)",
+      footerAccent: "#1F5C43",
+    },
+    royal: {
+      key: "royal",
+      label: "紫金名师",
+      bg: ["#271F3A", "#372A52", "#1C152B"],
+      accent: "#DFBE7F",
+      accentInk: "#231B36",
+      glow: "rgba(223, 190, 127, 0.16)",
+      motif: "rgba(223, 190, 127, 0.14)",
+      border: "rgba(223, 190, 127, 0.40)",
+      pillBg: "rgba(223, 190, 127, 0.18)",
+      pillText: "#EDD096",
+      title: "#FAF7FF",
+      sub: "rgba(235, 226, 248, 0.85)",
+      cardBg: "rgba(255, 255, 255, 0.08)",
+      cardBorder: "rgba(223, 190, 127, 0.28)",
+      cardText: "#F6F2FC",
+      infoBg: "rgba(223, 190, 127, 0.10)",
+      footerAccent: "#463269",
+    },
+  };
+
+  const SELF_POSTER_TEMPLATES = [
+    {
+      id: "trial_recruit",
+      title: "周末/春季体验课招募",
+      category: "日常获客",
+      theme: "coral",
+      eyebrow: "日常获客 · 限额体验",
+      headline: "零基础艺术启蒙体验课",
+      sub: "名师 1v1 潜能测评 · 限额招募中",
+      bullets: ["45分钟沉浸式互动课堂", "专属艺术潜能测评报告", "到店即赠精美艺术教具礼包"],
+      timeText: "每周六 / 周日 09:30 - 18:00（敬请提前预约）",
+      addrText: "本校区艺术教室 · 欢迎扫码预约席位",
+      qrCaption: "长按识别二维码 · 预约测评与名额",
+    },
+    {
+      id: "exam_pass",
+      title: "考级通过 / 赛事获奖喜报",
+      category: "口碑喜报",
+      theme: "crimson",
+      eyebrow: "荣耀喜报 · 实力见证",
+      headline: "热烈祝贺我校学员荣创佳绩",
+      sub: "专业考级通过率再创新高 · 星光不负热爱",
+      bullets: ["英皇/音协/美院考级优秀通过", "名师一对一考前精修指导", "下一期考级冲刺班火热预约"],
+      timeText: "本年度考级与展演季 · 荣誉榜单持续更新",
+      addrText: "本校区教研中心 · 欢迎预约考级规划测评",
+      qrCaption: "长按识别二维码 · 预约考级规划评估",
+    },
+    {
+      id: "recital_invite",
+      title: "阶段汇报演出 / 画展邀请函",
+      category: "校区活动",
+      theme: "obsidian",
+      eyebrow: "诚挚邀约 · 舞台高光",
+      headline: "星途之夜 · 年度师生音乐会",
+      sub: "诚邀各位家长莅临见证孩子的舞台高光时刻",
+      bullets: ["剧场级灯光音响舞台呈现", "全程专业摄影摄像记录", "凭邀请函扫码预留嘉宾席位"],
+      timeText: "本周日 19:00 签到入场 · 19:30 正式启幕",
+      addrText: "校区音乐厅 / 艺术展厅 · 凭预约信息入场",
+      qrCaption: "长按识别二维码 · 预留观演嘉宾席位",
+    },
+    {
+      id: "camp_open",
+      title: "寒暑假集训营开班招募",
+      category: "集训转化",
+      theme: "navy",
+      eyebrow: "假期集训 · 小班突破",
+      headline: "暑期艺术强化集训营火热开营",
+      sub: "集中突破基本功与作品表现力 · 小班满额即止",
+      bullets: ["每日基本功+曲目/作品精讲", "阶段小测与结营成果展演", "早鸟报名享课时立减福利"],
+      timeText: "暑期第一期：7月10日 — 7月24日（小班授课）",
+      addrText: "本校区专业琴房 / 画室 · 满额即止",
+      qrCaption: "长按识别二维码 · 锁定早鸟立减福利",
+    },
+    {
+      id: "holiday_notice",
+      title: "节假日停复课温馨通知",
+      category: "教务通知",
+      theme: "sage",
+      eyebrow: "教务通知 · 课表安排",
+      headline: "节假日调休与停复课温馨提示",
+      sub: "请各位家长留意课表安排 · 祝假期愉快",
+      bullets: ["停课日期：10月1日 — 10月5日", "复课日期：10月6日（按原课表行课）", "如需补课或请假请联系教务老师"],
+      timeText: "假期教务值班：每日 09:30 - 17:30 在线答疑",
+      addrText: "温馨提示：假期出行请注意安全，祝阖家愉快",
+      qrCaption: "长按识别二维码 · 联系教务老师请假调课",
+    },
+    {
+      id: "star_teacher",
+      title: "明星教师风采展示卡",
+      category: "师资背书",
+      theme: "royal",
+      eyebrow: "名师风采 · 匠心教学",
+      headline: "首席导师面对面 · 师资风采",
+      sub: "名校科班出身 · 一线教学经验沉淀",
+      bullets: ["国内外专业艺术院校硕士背景", "多位学员斩获省市级展演金奖", "因材施教定制个性化成长路径"],
+      timeText: "本周开放 5 个名师 1v1 专业诊断体验名额",
+      addrText: "本校区名师工作室 · 敬请提前扫码预约",
+      qrCaption: "长按识别二维码 · 预约名师 1v1 试听课",
+    },
+  ];
+
+  const assetsPage = (c) => brandPage(c);
+
+  function rrect(g, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    if (typeof g.roundRect === "function") g.roundRect(x, y, w, h, rad);
+    else {
+      g.moveTo(x + rad, y);
+      g.arcTo(x + w, y, x + w, y + h, rad);
+      g.arcTo(x + w, y + h, x, y + h, rad);
+      g.arcTo(x, y + h, x, y, rad);
+      g.arcTo(x, y, x + w, y, rad);
+      g.closePath();
+    }
+  }
+
+  function drawCoverPhoto(g, img, x, y, w, h, r) {
+    if (!img) return;
+    g.save();
+    rrect(g, x, y, w, h, r);
+    g.clip();
+    const iw = img.naturalWidth || img.width || 1,
+      ih = img.naturalHeight || img.height || 1,
+      sc = Math.max(w / iw, h / ih),
+      dw = iw * sc,
+      dh = ih * sc;
+    g.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    g.restore();
+  }
+
+  function readLocalImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type?.startsWith("image/")) return reject(Error("请选择图片文件"));
+      if (file.size > 8 * 1024 * 1024) return reject(Error("图片大小请勿超过 8MB"));
+      const reader = new FileReader();
+      reader.onerror = () => reject(Error("读取图片失败"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(Error("图片格式无法解析"));
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function drawSelfServicePoster(canvas, st) {
+    const W = 1080,
+      H = 1920,
+      g = canvas.getContext("2d"),
+      th = POSTER_THEMES[st.theme] || POSTER_THEMES.coral;
+    g.clearRect(0, 0, W, H);
+
+    // 1. 多段渐变背景 + 柔和光晕 + 几何弧线与五线谱装饰纹
+    const bgGrad = g.createLinearGradient(0, 0, W * 0.45, H);
+    bgGrad.addColorStop(0, th.bg[0]);
+    bgGrad.addColorStop(0.52, th.bg[1]);
+    bgGrad.addColorStop(1, th.bg[2]);
+    g.fillStyle = bgGrad;
+    g.fillRect(0, 0, W, H);
+
+    const glow1 = g.createRadialGradient(920, 210, 20, 920, 210, 520);
+    glow1.addColorStop(0, th.glow);
+    glow1.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = glow1;
+    g.fillRect(0, 0, W, 820);
+
+    const glow2 = g.createRadialGradient(140, 1460, 20, 140, 1460, 480);
+    glow2.addColorStop(0, th.glow);
+    glow2.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = glow2;
+    g.fillRect(0, 960, W, 960);
+
+    g.save();
+    g.strokeStyle = th.motif;
+    g.lineWidth = 2;
+    for (const rad of [210, 290, 370]) {
+      g.beginPath();
+      g.arc(980, 150, rad, Math.PI * 0.45, Math.PI * 1.08);
+      g.stroke();
+    }
+    for (let i = 0; i < 5; i++) {
+      const y0 = 260 + i * 16;
+      g.beginPath();
+      g.moveTo(640, y0);
+      g.bezierCurveTo(780, y0 - 34, 910, y0 + 34, 1042, y0 - 12);
+      g.stroke();
+    }
+    g.restore();
+
+    // 双层精致画框与四角菱形装饰
+    g.save();
+    g.strokeStyle = th.border;
+    g.lineWidth = 3;
+    rrect(g, 38, 38, W - 76, H - 76, 32);
+    g.stroke();
+    g.lineWidth = 1.5;
+    rrect(g, 54, 54, W - 108, H - 108, 24);
+    g.stroke();
+    g.restore();
+
+    // 2. 顶部机构品牌栏
+    const orgName = (st.orgName || "").trim() || "艺界星途艺术中心";
+    if (st.logoImg) {
+      g.save();
+      g.fillStyle = "rgba(255, 255, 255, 0.92)";
+      rrect(g, 92, 94, 74, 74, 20);
+      g.fill();
+      promoContain(g, st.logoImg, { x: 100, y: 102, width: 58, height: 58 });
+      g.restore();
+    } else {
+      g.save();
+      g.fillStyle = th.accent;
+      g.beginPath();
+      g.arc(129, 131, 36, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = th.accentInk;
+      g.font = "bold 36px sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(Array.from(orgName)[0] || "艺", 129, 133);
+      g.restore();
+    }
+    g.fillStyle = th.title;
+    g.font = "bold 36px sans-serif";
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+    g.fillText(orgName, 184, 131, 780);
+
+    // 3. 顶部胶片标签 + 主标题 + 副标题
+    let yCur = 204;
+    const tagStr = "✦  " + ((st.eyebrow || "").trim() || "校区精选活动");
+    g.font = "bold 26px sans-serif";
+    const pillW = Math.min(896, Math.max(230, g.measureText(tagStr).width + 60));
+    g.fillStyle = th.pillBg;
+    rrect(g, 92, yCur, pillW, 54, 27);
+    g.fill();
+    g.strokeStyle = th.border;
+    g.lineWidth = 1.5;
+    rrect(g, 92, yCur, pillW, 54, 27);
+    g.stroke();
+    g.fillStyle = th.pillText;
+    g.textBaseline = "middle";
+    g.fillText(tagStr, 122, yCur + 28, pillW - 56);
+    yCur += 90;
+
+    const rawTitle = (st.headline || "").trim() || "零基础艺术启蒙体验课";
+    let titleSize = 72;
+    g.font = "bold " + titleSize + "px sans-serif";
+    let titleLines = wrapCanvasText(g, rawTitle, 896);
+    if (titleLines.length > 2) {
+      titleSize = 60;
+      g.font = "bold " + titleSize + "px sans-serif";
+      titleLines = wrapCanvasText(g, rawTitle, 896).slice(0, 3);
+    }
+    g.fillStyle = th.title;
+    g.textBaseline = "top";
+    const titleStep = Math.round(titleSize * 1.26);
+    for (const line of titleLines) {
+      g.fillText(line, 92, yCur, 896);
+      yCur += titleStep;
+    }
+    yCur += 14;
+
+    // 装饰金线
+    g.fillStyle = th.accent;
+    rrect(g, 92, yCur, 96, 6, 3);
+    g.fill();
+    g.beginPath();
+    g.arc(206, yCur + 3, 4, 0, Math.PI * 2);
+    g.fill();
+    yCur += 28;
+
+    const rawSub = (st.sub || "").trim();
+    if (rawSub) {
+      g.font = "34px sans-serif";
+      g.fillStyle = th.sub;
+      const subLines = wrapCanvasText(g, rawSub, 896).slice(0, 2);
+      for (const line of subLines) {
+        g.fillText(line, 92, yCur, 896);
+        yCur += 48;
+      }
+      yCur += 16;
+    } else {
+      yCur += 10;
+    }
+
+    // 4. 可选中部配图 + 核心亮点圆角卡 + 时间地址信息带
+    const footerTop = 1512;
+    const timeVal = (st.timeText || "").trim(),
+      addrVal = (st.addrText || "").trim();
+    const infoRows = [
+      timeVal ? ["时间", timeVal] : null,
+      addrVal ? ["地点", addrVal] : null,
+    ].filter(Boolean);
+    const infoH = infoRows.length ? 38 + infoRows.length * 54 : 0;
+    const bottomLimit = footerTop - (infoH ? infoH + 22 : 0) - 24;
+
+    if (st.heroImg) {
+      const heroH = Math.max(210, Math.min(320, bottomLimit - yCur - 380));
+      drawCoverPhoto(g, st.heroImg, 92, yCur, 896, heroH, 24);
+      g.strokeStyle = th.cardBorder;
+      g.lineWidth = 2;
+      rrect(g, 92, yCur, 896, heroH, 24);
+      g.stroke();
+      yCur += heroH + 24;
+    }
+
+    const bullets = String(st.bulletsText || "")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    if (bullets.length) {
+      const bFont = st.heroImg || bullets.length >= 4 ? 30 : 34;
+      const bLineH = Math.round(bFont * 1.38);
+      g.font = "500 " + bFont + "px sans-serif";
+      const wrappedBullets = bullets.map((b) => wrapCanvasText(g, b, 748).slice(0, 2));
+      const innerRowsH = wrappedBullets.reduce((sum, lines) => sum + lines.length * bLineH + 22, 0);
+      const cardH = Math.min(bottomLimit - yCur, Math.max(200, 98 + innerRowsH));
+      g.fillStyle = th.cardBg;
+      rrect(g, 92, yCur, 896, cardH, 28);
+      g.fill();
+      g.strokeStyle = th.cardBorder;
+      g.lineWidth = 2;
+      rrect(g, 92, yCur, 896, cardH, 28);
+      g.stroke();
+
+      g.fillStyle = th.accent;
+      g.font = "bold 24px sans-serif";
+      g.textBaseline = "top";
+      g.fillText(st.tplId === "holiday_notice" ? "✦  通知要点与温馨提醒" : "✦  核心亮点与专属权益", 132, yCur + 32, 816);
+
+      let by = yCur + 82;
+      for (const lines of wrappedBullets) {
+        if (by + bLineH > yCur + cardH - 22) break;
+        g.save();
+        g.fillStyle = th.accent;
+        g.beginPath();
+        g.arc(150, by + Math.round(bLineH * 0.48), 16, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = th.accentInk;
+        g.font = "bold 20px sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText("✓", 150, by + Math.round(bLineH * 0.5));
+        g.restore();
+
+        g.fillStyle = th.cardText;
+        g.font = "500 " + bFont + "px sans-serif";
+        g.textAlign = "left";
+        g.textBaseline = "top";
+        for (const l of lines) {
+          g.fillText(l, 184, by, 760);
+          by += bLineH;
+        }
+        by += 20;
+      }
+      yCur += cardH + 22;
+    }
+
+    if (infoRows.length) {
+      const infoY = Math.min(Math.max(yCur, footerTop - infoH - 24), footerTop - infoH - 18);
+      g.fillStyle = th.infoBg;
+      rrect(g, 92, infoY, 896, infoH, 22);
+      g.fill();
+      g.strokeStyle = th.cardBorder;
+      g.lineWidth = 1.5;
+      rrect(g, 92, infoY, 896, infoH, 22);
+      g.stroke();
+      let iy = infoY + 24;
+      for (const [k, v] of infoRows) {
+        g.fillStyle = th.accent;
+        g.font = "bold 26px sans-serif";
+        g.textAlign = "left";
+        g.textBaseline = "top";
+        g.fillText(k, 132, iy);
+        g.fillStyle = th.cardText;
+        g.font = "28px sans-serif";
+        g.fillText(v, 208, iy - 1, 744);
+        iy += 52;
+      }
+    }
+
+    // 5. 底部高对比纯白扫码卡（无论深色/浅色主题均保证微信长按秒识别）
+    g.save();
+    g.shadowColor = "rgba(16, 12, 24, 0.22)";
+    g.shadowBlur = 32;
+    g.shadowOffsetY = 10;
+    g.fillStyle = "#FFFFFF";
+    rrect(g, 92, footerTop, 896, 304, 28);
+    g.fill();
+    g.restore();
+
+    g.strokeStyle = th.border;
+    g.lineWidth = 1.5;
+    rrect(g, 92, footerTop, 896, 304, 28);
+    g.stroke();
+
+    g.fillStyle = "#1D1826";
+    g.font = "bold 36px sans-serif";
+    g.textAlign = "left";
+    g.textBaseline = "top";
+    g.fillText(orgName, 136, footerTop + 48, 536);
+
+    const qrCap = (st.qrCaption || "").trim() || "长按识别二维码 · 预约测评与名额";
+    g.fillStyle = th.footerAccent;
+    g.font = "bold 30px sans-serif";
+    const capLines = wrapCanvasText(g, qrCap, 536).slice(0, 2);
+    let cy = footerTop + 112;
+    for (const l of capLines) {
+      g.fillText(l, 136, cy, 536);
+      cy += 42;
+    }
+
+    g.fillStyle = "#7A7288";
+    g.font = "24px sans-serif";
+    g.fillText("微信长按识别右侧二维码 · 即刻联系老师", 136, footerTop + 226, 536);
+
+    const qx = 708,
+      qy = footerTop + 32,
+      qw = 240,
+      qh = 240;
+    if (st.qrImg) {
+      g.fillStyle = "#FFFFFF";
+      rrect(g, qx, qy, qw, qh, 20);
+      g.fill();
+      g.strokeStyle = "rgba(30, 26, 38, 0.10)";
+      g.lineWidth = 1.5;
+      rrect(g, qx, qy, qw, qh, 20);
+      g.stroke();
+      promoContain(g, st.qrImg, { x: qx + 12, y: qy + 12, width: qw - 24, height: qh - 24 });
+    } else {
+      g.fillStyle = "#FAF8F4";
+      rrect(g, qx, qy, qw, qh, 20);
+      g.fill();
+      g.save();
+      g.strokeStyle = "#B8AD99";
+      g.lineWidth = 2.5;
+      g.setLineDash([10, 8]);
+      rrect(g, qx + 6, qy + 6, qw - 12, qh - 12, 16);
+      g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = "rgba(138, 129, 117, 0.34)";
+      g.lineWidth = 3;
+      for (const [fx, fy] of [
+        [qx + 26, qy + 26],
+        [qx + qw - 56, qy + 26],
+        [qx + 26, qy + qh - 56],
+      ]) {
+        rrect(g, fx, fy, 30, 30, 6);
+        g.stroke();
+      }
+      g.fillStyle = "#7D7365";
+      g.font = "bold 24px sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("上传微信码", qx + qw / 2, qy + qh / 2 - 16);
+      g.font = "22px sans-serif";
+      g.fillText("即刻显示", qx + qw / 2, qy + qh / 2 + 18);
+      g.restore();
+    }
+  }
+
+  function openSelfPosterStudio(tpl, data) {
+    const defaultOrg = data?.brand?.display_name || me?.tenant?.name || brand?.display_name || "艺界星途艺术中心";
+    const st = {
+      tplId: tpl.id,
+      theme: tpl.theme,
+      orgName: defaultOrg,
+      eyebrow: tpl.eyebrow,
+      headline: tpl.headline,
+      sub: tpl.sub,
+      bulletsText: tpl.bullets.join("\n"),
+      timeText: tpl.timeText,
+      addrText: tpl.addrText,
+      qrCaption: data?.assets?.qr_caption || tpl.qrCaption,
+      logoImg: null,
+      qrImg: null,
+      qrSource: "none",
+      qrFile: null,
+      heroImg: null,
+    };
+
+    const dlg = UI.overlay({ title: "校区自助海报工坊 · " + tpl.title, kind: "modal" });
+    dlg.element.classList.add("v-poster-studio-dialog");
+
+    const wrap = n("div", null, { class: "v-studio-split" });
+    const left = n("div", null, { class: "v-studio-preview-col" });
+    const frame = n("div", null, { class: "v-studio-canvas-frame" });
+    const canvas = n("canvas", null, {
+      width: "1080",
+      height: "1920",
+      class: "v-self-poster-canvas",
+      "aria-label": tpl.title + " 海报实时预览",
+    });
+    frame.append(canvas);
+    left.append(
+      frame,
+      n("p", "1080 × 1920 高清竖版 · 修改右侧任意文字或二维码实时合成", { class: "v-muted v-studio-preview-tip" }),
+    );
+
+    const right = n("div", null, { class: "v-studio-form-col" });
+    let raf = 0;
+    const scheduleDraw = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => drawSelfServicePoster(canvas, st));
+    };
+
+    // 1. 配色主题切换
+    const themeSec = n("div", null, { class: "v-studio-group" });
+    themeSec.append(n("span", "配色主题切换", { class: "v-studio-label" }));
+    const themeBar = n("div", null, { class: "v-studio-themes", role: "group", "aria-label": "海报配色主题" });
+    const themeBtns = new Map();
+    for (const th of Object.values(POSTER_THEMES)) {
+      const b = n("button", null, {
+        type: "button",
+        class: "v-studio-theme-pill" + (st.theme === th.key ? " is-on" : ""),
+        "aria-pressed": String(st.theme === th.key),
+      });
+      b.append(n("i", null, { class: "v-theme-dot is-" + th.key, "aria-hidden": "true" }), n("span", th.label));
+      b.addEventListener("click", () => {
+        st.theme = th.key;
+        for (const [k, btn] of themeBtns) {
+          btn.classList.toggle("is-on", k === th.key);
+          btn.setAttribute("aria-pressed", String(k === th.key));
+        }
+        scheduleDraw();
+      });
+      themeBtns.set(th.key, b);
+      themeBar.append(b);
+    }
+    themeSec.append(themeBar);
+    right.append(themeSec);
+
+    // 2. 文案自由编辑
+    const fOrg = UI.field({ label: "机构名称", value: st.orgName });
+    const fEyebrow = UI.field({ label: "顶部标签", value: st.eyebrow });
+    const fQrCap = UI.field({ label: "底部扫码引导语", value: st.qrCaption });
+    const fHead = UI.field({ label: "主标题", value: st.headline });
+    const fSub = UI.field({ label: "副标题", value: st.sub });
+    const fBullets = UI.field({
+      label: "核心亮点 / 通知要点（每行一条，最多 5 条）",
+      type: "textarea",
+      value: st.bulletsText,
+    });
+    fBullets.input.rows = 4;
+    const fTime = UI.field({ label: "活动 / 上课时间", value: st.timeText });
+    const fAddr = UI.field({ label: "校区地址 / 咨询电话", value: st.addrText });
+
+    const bindField = (ctrl, key) => {
+      ctrl.input.addEventListener("input", () => {
+        st[key] = ctrl.input.value;
+        scheduleDraw();
+      });
+    };
+    bindField(fOrg, "orgName");
+    bindField(fEyebrow, "eyebrow");
+    bindField(fQrCap, "qrCaption");
+    bindField(fHead, "headline");
+    bindField(fSub, "sub");
+    bindField(fBullets, "bulletsText");
+    bindField(fTime, "timeText");
+    bindField(fAddr, "addrText");
+
+    const rowTop = n("div", null, { class: "v-studio-row2" });
+    rowTop.append(fOrg.element, fEyebrow.element);
+    const rowTimeAddr = n("div", null, { class: "v-studio-row2" });
+    rowTimeAddr.append(fTime.element, fAddr.element);
+
+    right.append(
+      rowTop,
+      fHead.element,
+      fSub.element,
+      fBullets.element,
+      rowTimeAddr,
+      fQrCap.element,
+    );
+
+    // 3. 二维码与配图自由更换（顾问/教务/主管零门槛本地渲染，绝不因权限阻塞）
+    const mediaBox = n("div", null, { class: "v-studio-media-box" });
+    const mediaHead = n("div", null, { class: "v-studio-media-head" });
+    const qrBadge = chip("待传二维码", "warn");
+    mediaHead.append(n("strong", "二维码与配图自由更换"), qrBadge);
+
+    const updateQrBadge = () => {
+      const next =
+        st.qrSource === "custom"
+          ? chip("已载入本单二维码", "ok")
+          : st.qrSource === "default"
+            ? chip("已用机构默认码", "ok")
+            : chip("待传二维码", "warn");
+      mediaHead.replaceChild(next, mediaHead.lastChild);
+    };
+
+    const qrInput = n("input", null, { type: "file", accept: "image/*", class: "v-pr-file", "aria-label": "上传本单二维码" });
+    const heroInput = n("input", null, { type: "file", accept: "image/*", class: "v-pr-file", "aria-label": "上传顶部配图" });
+    const mediaOps = n("div", null, { class: "v-studio-media-ops" });
+
+    const saveAsDefaultBtn = enabled("promo", "update")
+      ? link("同步存为机构默认二维码", async () => {
+          if (!st.qrFile) return;
+          const uploaded = await promoUpload(st.qrFile);
+          const fresh = (await api("promo/assets")).assets;
+          await api("promo/assets", "PUT", {
+            version: fresh?.version,
+            logo_key: fresh?.logo_key || null,
+            qr_key: uploaded.id,
+          });
+          if (data?.assets) data.assets.qr_key = uploaded.id;
+          else if (data) data.assets = { qr_key: uploaded.id };
+          saveAsDefaultBtn.hidden = true;
+          notice("已同步保存为机构默认招生二维码", "success");
+        })
+      : null;
+    if (saveAsDefaultBtn) saveAsDefaultBtn.hidden = true;
+
+    const clearHeroBtn = button("清除配图", () => {
+      st.heroImg = null;
+      heroInput.value = "";
+      clearHeroBtn.hidden = true;
+      scheduleDraw();
+    });
+    clearHeroBtn.hidden = true;
+
+    qrInput.addEventListener("change", async () => {
+      const file = qrInput.files?.[0];
+      if (!file) return;
+      try {
+        st.qrImg = await readLocalImageFile(file);
+        st.qrFile = file;
+        st.qrSource = "custom";
+        updateQrBadge();
+        if (saveAsDefaultBtn && file.size <= 2097152) saveAsDefaultBtn.hidden = false;
+        scheduleDraw();
+        notice("本单二维码已实时合成到海报", "success");
+      } catch (e) {
+        notice(e.message);
+      }
+    });
+
+    heroInput.addEventListener("change", async () => {
+      const file = heroInput.files?.[0];
+      if (!file) return;
+      try {
+        st.heroImg = await readLocalImageFile(file);
+        clearHeroBtn.hidden = false;
+        scheduleDraw();
+        notice("海报配图已添加", "success");
+      } catch (e) {
+        notice(e.message);
+      }
+    });
+
+    const applyDefaultQr = async (silent = false) => {
+      try {
+        const img = await load(data?.assets?.qr_key, data?.brand?.consultant_qr);
+        if (!img) {
+          if (!silent) notice("机构暂未设置默认二维码，请直接点“上传本单二维码”选择您的微信码或活动群码");
+          return;
+        }
+        st.qrImg = img;
+        st.qrFile = null;
+        st.qrSource = "default";
+        if (saveAsDefaultBtn) saveAsDefaultBtn.hidden = true;
+        updateQrBadge();
+        scheduleDraw();
+        if (!silent) notice("已切换为机构默认二维码", "success");
+      } catch {
+        if (!silent) notice("默认二维码加载失败，可直接上传本地二维码图片");
+      }
+    };
+
+    mediaOps.append(
+      button("上传本单二维码（个人微信/活动群码）", () => qrInput.click(), "primary"),
+      button("上传顶部配图 / 学员风采照", () => heroInput.click()),
+      clearHeroBtn,
+      button("使用机构默认码", () => applyDefaultQr(false)),
+    );
+    mediaBox.append(
+      mediaHead,
+      n("p", "顾问可随时换上本人微信码、活动群码或现场照片，直接生成高清海报，不影响其他同事。", { class: "v-muted v-studio-media-hint" }),
+      mediaOps,
+      ...(saveAsDefaultBtn ? [saveAsDefaultBtn] : []),
+      qrInput,
+      heroInput,
+    );
+    right.append(mediaBox);
+
+    wrap.append(left, right);
+    dlg.body.append(wrap);
+
+    dlg.footer.append(
+      button("恢复模板默认", () => {
+        st.theme = tpl.theme;
+        st.orgName = defaultOrg;
+        st.eyebrow = tpl.eyebrow;
+        st.headline = tpl.headline;
+        st.sub = tpl.sub;
+        st.bulletsText = tpl.bullets.join("\n");
+        st.timeText = tpl.timeText;
+        st.addrText = tpl.addrText;
+        st.qrCaption = data?.assets?.qr_caption || tpl.qrCaption;
+        fOrg.input.value = st.orgName;
+        fEyebrow.input.value = st.eyebrow;
+        fHead.input.value = st.headline;
+        fSub.input.value = st.sub;
+        fBullets.input.value = st.bulletsText;
+        fTime.input.value = st.timeText;
+        fAddr.input.value = st.addrText;
+        fQrCap.input.value = st.qrCaption;
+        for (const [k, btn] of themeBtns) {
+          btn.classList.toggle("is-on", k === st.theme);
+          btn.setAttribute("aria-pressed", String(k === st.theme));
+        }
+        scheduleDraw();
+      }),
+      button("关闭", () => dlg.close()),
+      button(
+        "下载高清海报 PNG (1080×1920)",
+        async () => {
+          drawSelfServicePoster(canvas, st);
+          const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+          const dlUrl = blob ? URL.createObjectURL(blob) : canvas.toDataURL("image/png");
+          const a = n("a", null, { href: dlUrl, download: tpl.title + ".png" });
+          document.body.append(a);
+          a.click();
+          a.remove();
+          if (blob) setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+          notice("高清海报已生成并开始下载", "success");
+        },
+        "primary",
+      ),
+    );
+
+    // 首次绘制并异步加载机构默认 Logo 与二维码
+    drawSelfServicePoster(canvas, st);
+    load(data?.assets?.logo_key, data?.brand?.logo)
+      .then((img) => {
+        if (img) {
+          st.logoImg = img;
+          scheduleDraw();
+        }
+      })
+      .catch(() => {});
+    void applyDefaultQr(true);
+    return dlg;
+  }
+
+  function renderStudioCard(tpl, data) {
+    const card = n("button", null, {
+      type: "button",
+      class: "v-poster-tpl-card",
+      "aria-label": tpl.title + " · 点此改字出图",
+    });
+    const mini = n("div", null, { class: "v-poster-mini is-" + tpl.theme });
+    const miniTop = n("div", null, { class: "v-poster-mini-top" });
+    miniTop.append(
+      n("span", tpl.category, { class: "v-poster-mini-pill" }),
+      n("span", "9:16", { class: "v-poster-mini-ratio" }),
+    );
+    const miniBody = n("div", null, { class: "v-poster-mini-body" });
+    miniBody.append(
+      n("strong", tpl.headline, { class: "v-poster-mini-title" }),
+      n("span", tpl.sub, { class: "v-poster-mini-sub" }),
+    );
+    const miniList = n("div", null, { class: "v-poster-mini-bullets" });
+    for (const b of tpl.bullets.slice(0, 2)) {
+      const line = n("span", null, { class: "v-poster-mini-bullet" });
+      line.append(n("i", "✓", { "aria-hidden": "true" }), n("em", b));
+      miniList.append(line);
+    }
+    const miniFoot = n("div", null, { class: "v-poster-mini-foot" });
+    miniFoot.append(
+      n("span", "扫码咨询预约", { class: "v-poster-mini-qrtext" }),
+      n("span", "码", { class: "v-poster-mini-qrbox", "aria-hidden": "true" }),
+    );
+    mini.append(miniTop, miniBody, miniList, miniFoot);
+
+    const meta = n("div", null, { class: "v-poster-tpl-meta" });
+    meta.append(
+      n("strong", tpl.title),
+      n("span", "点此改字出图 ›", { class: "v-poster-tpl-cta" }),
+    );
+    card.append(mini, meta);
+    card.addEventListener("click", () => openSelfPosterStudio(tpl, data));
+    return card;
+  }
+
   // ---------- 首页 ----------
   const hState = { type: "" };
   async function home(c, type) {
@@ -203,21 +1091,82 @@
     c._promoRender = token;
     const data = await promoList();
     const items = data.items;
-    vHead?.actions(button("海报与品牌素材", () => brandPage(c)));
+    if (typeof vHead !== "undefined") {
+      vHead?.bar?.();
+      vHead?.actions?.(button("海报与品牌素材", () => assetsPage(c, data)));
+    }
     c.replaceChildren();
     const ctx = { assets: data.assets, brand: data.brand };
     const hasQr = !!(data.assets?.qr_key || data.brand.consultant_qr),
-      hasLogo = !!(data.assets?.logo_key || data.brand.logo);
-    if (!hasQr) {
-      const bar = n("div", null, { class: "v-pr-alert", role: "status" });
-      const t = n("p");
-      t.append(n("strong", "还没有上传招生二维码。"), "海报会自动放上机构 Logo 和二维码，缺二维码时海报上只显示机构名。");
-      bar.append(UI.icon("warning"), t, chip(hasLogo ? "Logo 已上传" : "Logo 未上传", hasLogo ? "ok" : "warn"), chip("二维码未上传", "bad"), button("上传二维码", () => brandPage(c), "primary"));
-      c.append(bar);
-    }
+      hasLogo = !!(data.assets?.logo_key || data.brand.logo),
+      brandReady = hasLogo && hasQr,
+      unreadCount = data.unread_count || 0;
+
+    // 顶部磨砂概览与品牌就绪条（4 卡）
+    const kpis = n("section", null, { class: "v-promo-kpis", "aria-label": "推广中心概览" });
+    const addKpi = (label, value, unit, sub, extraCls = "") => {
+      const box = n("div", null, { class: "v-promo-kpi" + (extraCls ? " " + extraCls : "") });
+      const valRow = n("p", null, { class: "v-promo-kpi-val" });
+      valRow.append(n("strong", String(value)));
+      if (unit) valRow.append(n("span", unit));
+      box.append(n("span", label, { class: "v-promo-kpi-label" }), valRow, n("small", sub));
+      kpis.append(box);
+      return box;
+    };
+    addKpi("校区自助海报模板", "6 套", "", "日常招生/喜报/通知即改即下", "is-accent");
+    addKpi("总部合作推广活动", items.length, "项", "大师课 · 集训 · 赛事展演");
+    addKpi("待查看新活动", unreadCount, "条", "总部最新推送动态", unreadCount ? "is-unread" : "");
+
+    const brandCard = n("div", null, { class: "v-promo-kpi v-promo-kpi-brand" });
+    const brandTop = n("div", null, { class: "v-promo-brand-top" });
+    brandTop.append(
+      n("span", "机构品牌与二维码", { class: "v-promo-kpi-label" }),
+      brandReady ? chip("已就绪", "ok") : chip("待补齐", "warn"),
+    );
+    const brandSub = n(
+      "small",
+      brandReady
+        ? "Logo 与默认二维码均已就绪，海报自动带出"
+        : !hasQr && !hasLogo
+          ? "建议上传机构 Logo 与默认微信码"
+          : !hasQr
+            ? "Logo 已就绪 · 待补充默认招生二维码"
+            : "默认码已就绪 · 待补充机构 Logo",
+    );
+    const brandAct = n("div", null, { class: "v-promo-brand-act" });
+    brandAct.append(button("设置品牌与二维码", () => assetsPage(c, data)));
+    brandCard.append(brandTop, brandSub, brandAct);
+    kpis.append(brandCard);
+    c.append(kpis);
+
+    // 模块一：校区日常自助海报工坊（常驻核心功能，不依赖总部推送）
+    const studioSec = n("section", null, { class: "v-panel v-promo-studio-sec" });
+    const studioHead = n("div", null, { class: "v-promo-studio-head" });
+    const studioCopy = n("div", null, { class: "v-promo-studio-copy" });
+    studioCopy.append(
+      n("h3", "校区日常自助海报工坊"),
+      n(
+        "p",
+        "顾问与教务可自由修改全部标题、亮点、时间地点，支持上传个人微信二维码或活动码，一键生成 1080×1920 高清竖版海报",
+        { class: "v-muted" },
+      ),
+    );
+    studioHead.append(studioCopy, chip("即改即下 · 6 套常驻", "info"));
+    const studioGrid = n("div", null, { class: "v-poster-studio-grid" });
+    for (const tpl of SELF_POSTER_TEMPLATES) studioGrid.append(renderStudioCard(tpl, data));
+    studioSec.append(studioHead, studioGrid);
+    c.append(studioSec);
+
+    // 模块二：总部合作大师课与推广活动
+    const hqSec = n("section", null, { class: "v-promo-hq-sec" });
+    const hqHead = n("div", null, { class: "v-promo-hq-head" });
+    const hqTitleWrap = n("div", null, { class: "v-promo-hq-title" });
+    hqTitleWrap.append(
+      n("h3", "总部合作大师课与推广活动"),
+      n("span", "艺界星途每月发布，新内容带“新”标记", { class: "v-muted" }),
+    );
     const counts = { course: 0, material: 0, message: 0 };
-    for (const r of items) counts[r.type]++;
-    const bar = n("div", null, { class: "v-fin-bar" });
+    for (const r of items) if (counts[r.type] !== undefined) counts[r.type]++;
     const chips = n("div", null, { class: "v-filter-chips", role: "group", "aria-label": "推广内容分类" });
     for (const [k, t] of [
       ["", "全部"],
@@ -230,24 +1179,27 @@
       b.addEventListener("click", () => home(c, k));
       chips.append(b);
     }
-    bar.append(chips, n("span", null, { class: "v-spacer" }), n("span", "艺界星途每月发布，新内容带“新”标记", { class: "v-muted v-fin-cut" }));
-    if (typeof vHead !== "undefined" && vHead?.bar && inPage(c)) vHead.bar(bar);
-    else c.append(bar);
+    hqHead.append(hqTitleWrap, chips);
+    hqSec.append(hqHead);
+
     const show = (k) => !hState.type || hState.type === k;
     const jobs = [];
+    let shownBlocks = 0;
     // 合作课与讲座
     const courses = items.filter((r) => r.type === "course");
     if (show("course") && courses.length) {
+      shownBlocks++;
       const sec = n("section", null, { class: "v-pr-sec" });
       sec.append(n("h2", "合作课与讲座"));
       const grid = n("div", null, { class: "v-pr-courses" });
       courses.forEach((r, i) => grid.append(courseCard(c, r, i, jobs)));
       sec.append(grid);
-      c.append(sec);
+      hqSec.append(sec);
     }
     // 招生物料（每张已合成本机构 Logo 和二维码）
     const posters = items.filter((r) => r.preview && r.type !== "message");
     if (show("material") && posters.length) {
+      shownBlocks++;
       const sec = n("section", null, { class: "v-pr-sec" });
       const h = n("div", null, { class: "v-pr-sec-head" });
       const t = n("h2", "招生物料");
@@ -284,11 +1236,12 @@
         grid.append(card);
       }
       sec.append(grid);
-      c.append(sec);
+      hqSec.append(sec);
     }
     // 通知
     const msgs = items.filter((r) => r.type === "message");
     if (show("message") && msgs.length) {
+      shownBlocks++;
       const sec = n("section", null, { class: "v-pr-sec" });
       sec.append(n("h2", "通知"));
       const list = n("div", null, { class: "v-panel v-pr-msgs" });
@@ -300,9 +1253,22 @@
         list.append(row);
       }
       sec.append(list);
-      c.append(sec);
+      hqSec.append(sec);
     }
-    if (!items.length) c.append(UI.empty({ text: "艺界星途发布的合作课、讲座、招生物料和通知会出现在这里。" }));
+    if (!items.length) {
+      const emptyBox = n("div", null, { class: "v-promo-hq-empty" });
+      emptyBox.append(
+        UI.icon("info"),
+        n("span", "当前暂无总部新推送的合作活动，上方 6 套校区日常海报可随时制作下载"),
+      );
+      hqSec.append(emptyBox);
+    } else if (!shownBlocks) {
+      const emptyBox = n("div", null, { class: "v-promo-hq-empty" });
+      emptyBox.append(UI.icon("info"), n("span", "当前分类下暂无合作内容，可切换“全部”查看其余活动"));
+      hqSec.append(emptyBox);
+    }
+    c.append(hqSec);
+
     // 逐个加载（最多 3 个并行），避免一次性解码太多大图
     const run = async () => {
       while (jobs.length && c._promoRender === token) {
@@ -968,5 +1934,22 @@
     oldDetail = promoDetail;
   promoCenter = (c, type, offset) => (inPage(c) ? home(c, type) : oldCenter(c, type, offset));
   promoDetail = (c, id) => (inPage(c) ? promoDetailV(c, id) : oldDetail(c, id));
-  globalThis.ChannelV2Promo = { home, promoDetailV, brandPage, compose, classNotice, recommend, navBadge, openPromo };
+  globalThis.promoCenterV = home;
+  globalThis.promoDetailV = promoDetailV;
+  globalThis.promoOpenFromHomeV = openPromo;
+  globalThis.ChannelV2Promo = {
+    home,
+    promoCenterV: home,
+    promoDetailV,
+    promoOpenFromHomeV: openPromo,
+    brandPage,
+    assetsPage,
+    compose,
+    classNotice,
+    recommend,
+    navBadge,
+    openPromo,
+    openSelfPosterStudio,
+    SELF_POSTER_TEMPLATES,
+  };
 })();

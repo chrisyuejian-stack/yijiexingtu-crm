@@ -2,8 +2,28 @@
 // 反馈仍走旧的提交 / 确认流程：老师提交 → 教务确认（或机构开了自动确认）→ 家长才看到。
 
 const YXG_STATUS = { not_submitted: ["待反馈", "warn"], pending: ["待确认", "info"], returned: ["已退回", "bad"], confirmed: ["已反馈", "ok"] };
-const YXG_TAGS = ["新曲目完成", "读谱进步", "节奏稳定", "状态很好", "需要多练", "布置作业"];
+const YXG_TAG_PRESETS = [
+  ["music", "音乐/器乐", ["新曲目完成", "读谱进步", "节奏稳定", "手型放松", "音准提升", "课后需慢练", "状态很好", "布置作业"]],
+  ["art", "美术/书画", ["构图饱满", "色彩敏锐", "线条流畅", "造型准确", "笔墨稳健", "观察细致", "想象力丰富", "画面完整"]],
+  ["dance", "舞蹈/形体", ["动作舒展", "软开度进步", "节奏卡点准", "核心稳定", "表现力强", "体态挺拔", "连贯度好", "需练基本功"]],
+  ["vocal", "声乐/语言主持", ["气息稳定", "咬字清晰", "音色明亮", "台风大方", "情感饱满", "语速得当", "眼神自信", "回家练发声"]],
+  ["general", "通用课堂", ["课堂专注", "互动积极", "状态很好", "进步明显", "需要多练", "布置作业"]],
+];
+const YXG_TAGS = YXG_TAG_PRESETS[0][2];
 const YXG_MSG = [["learned", "今天学了"], ["good", "做得好"], ["attention", "要注意"], ["homework", "回家练习"]];
+
+function yxgGuessCat(name, subject) {
+  const s = String(subject || "");
+  if (s === "art_interest" || s === "art_exam" || s === "calligraphy_art") return "art";
+  if (s === "dance_interest") return "dance";
+  if (s === "vocal_host") return "vocal";
+  const t = String(name || "");
+  if (/美术|素描|色彩|速写|水彩|水粉|油画|国画|书画|书法|硬笔|软笔|插画|漫画|创意画|陶艺|手工|写生/.test(t)) return "art";
+  if (/舞|芭蕾|形体|拉丁|街舞|爵士|毯功|软开|古典舞|民族舞/.test(t)) return "dance";
+  if (/声乐|合唱|唱歌|童声|主持|口才|朗诵|播音|演讲|表演|戏剧/.test(t)) return "vocal";
+  if (/钢琴|小提琴|大提琴|古筝|吉他|架子鼓|长笛|萨克斯|单簧管|琵琶|二胡|视唱|练耳|乐理|器乐|音乐/.test(t)) return "music";
+  return s.startsWith("music") ? "music" : "music";
+}
 
 function yxIsTeacher() {
   return me.user.roles.includes("teacher") && !!me.user.teacher_id;
@@ -105,10 +125,14 @@ async function yxFeedbackEditor(c, lessonId, back) {
   c.replaceChildren(UI.tableSkeleton());
   const data = await api("lessons/" + encodeURIComponent(lessonId) + "/review");
   const kind = data.can_submit_attendance ? "attendance" : data.can_submit_comments ? "comments" : null;
-  const tags = new Set(YXG_TAGS);
+  const tagMap = new Map(YXG_TAG_PRESETS.map(([k, , list]) => [k, new Set(list)]));
   try {
     const rc = await api("settings/report-classes?limit=200");
-    for (const r of rc.items || []) for (const d of r.dimensions || []) for (const t of d.feedback_tags || []) tags.add(t);
+    for (const r of rc.items || []) {
+      const cat = yxgGuessCat(r.name, r.subject);
+      const bucket = tagMap.get(cat) || tagMap.get("music");
+      for (const d of r.dimensions || []) for (const t of d.feedback_tags || []) bucket.add(t);
+    }
   } catch {}
   const reps = {};
   await Promise.all(
@@ -123,7 +147,9 @@ async function yxFeedbackEditor(c, lessonId, back) {
     st.lesson = lessonId;
     st.op = "op_" + yxUuid();
     st.applied = [];
+    st.tagCat = yxgGuessCat(data.lesson?.course_name, "");
   }
+  st.tagCat ||= yxgGuessCat(data.lesson?.course_name, "");
   const people = data.participants.map((p) => {
     const old = (data.personal || []).find((x) => x.student_id === p.student_id) || {};
     const draft = data.people.find((x) => x.participant_id === p.id) || {};
@@ -171,7 +197,7 @@ async function yxFeedbackEditor(c, lessonId, back) {
     st.who = i;
     tabs.querySelectorAll("button").forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
     host.replaceChildren(
-      yxgStudentCard(data, people[i], kind, tags, reps[people[i].p.student_id] || [], st, confirmed, () => {
+      yxgStudentCard(data, people[i], kind, tagMap, reps[people[i].p.student_id] || [], st, confirmed, () => {
         dirty = true;
         drawTabs();
       }),
@@ -232,7 +258,7 @@ async function yxFeedbackEditor(c, lessonId, back) {
   bar.append(el("small", autoConfirm ? "本机构开了自动确认：提交即销课并发给家长。" : "教务确认后，家长端才会看到，这时才能复制到微信", { class: "v-muted" }));
   c.append(bar);
 }
-function yxgStudentCard(data, x, kind, tags, reps, st, confirmed, changed) {
+function yxgStudentCard(data, x, kind, tagMap, reps, st, confirmed, changed) {
   const ro = !kind,
     sid = x.p.student_id;
   const card = el("section", null, { class: "yxg-card yxg-v3card", "aria-label": x.p.name });
@@ -256,45 +282,80 @@ function yxgStudentCard(data, x, kind, tags, reps, st, confirmed, changed) {
     b.addEventListener("click", () => b.setAttribute("aria-pressed", String(toggle())));
     return b;
   };
-  // 今天学了：来自学员曲目单
-  card.append(el("small", "今天学了 · 来自学员曲目单", { class: "yxg-label" }));
+  // 今天学了：来自学员曲目 / 作品单
+  const isArt = st.tagCat === "art",
+    isDance = st.tagCat === "dance";
+  const repLabel = el("small", isArt ? "今天学了 · 来自学员作品单" : isDance ? "今天学了 · 来自剧目与基本功单" : "今天学了 · 来自学员曲目单", { class: "yxg-label" });
+  card.append(repLabel);
   const rp = el("div", null, { class: "yxg-chips" });
   const live = reps.filter((r) => r.status === "learning" || x.reps.has(r.id));
   const repChip = (r) => chip(r.name, x.reps.has(r.id), () => (x.reps.has(r.id) ? x.reps.delete(r.id) : x.reps.add(r.id), x.reps.has(r.id)));
   for (const r of live) rp.append(repChip(r));
+  let addRepBtn = null;
   if (!ro) {
-    const addRep = el("button", "＋ 新曲目", { type: "button", class: "yxg-chip is-add" });
-    addRep.addEventListener("click", () =>
-      yxgAsk(addRep, "曲目或作品名称", async (name) => {
+    addRepBtn = el("button", isArt ? "＋ 新作品" : isDance ? "＋ 新剧目" : "＋ 新曲目", { type: "button", class: "yxg-chip is-add" });
+    addRepBtn.addEventListener("click", () =>
+      yxgAsk(addRepBtn, "曲目、剧目或作品名称", async (name) => {
         const r = await api("students/" + encodeURIComponent(sid) + "/repertoire", "POST", { name, status: "learning", start_date: new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" }), completed_date: null, image_ids: [] });
         reps.push(r);
         x.reps.add(r.id);
-        addRep.before(repChip(r));
+        addRepBtn.before(repChip(r));
       }),
     );
-    rp.append(addRep);
+    rp.append(addRepBtn);
   }
   if (!live.length && ro) rp.append(el("span", "—", { class: "v-muted" }));
   card.append(rp);
-  // 表现：按打分维度的常用要点
-  card.append(el("small", "表现 · 按打分维度", { class: "yxg-label" }));
+  // 表现：支持按学科切换常用要点 + 自定义输入
+  card.append(el("small", "表现 · 按学科与打分维度选要点", { class: "yxg-label" }));
+  const catRow = el("div", null, { class: "yxv-seg yxg-cat-seg", role: "tablist", "aria-label": "学科快捷词分类" });
   const chips = el("div", null, { class: "yxg-chips" });
+  const syncRepLabels = () => {
+    const art = st.tagCat === "art",
+      dance = st.tagCat === "dance";
+    repLabel.textContent = art ? "今天学了 · 来自学员作品单" : dance ? "今天学了 · 来自剧目与基本功单" : "今天学了 · 来自学员曲目单";
+    if (addRepBtn && addRepBtn.isConnected) addRepBtn.textContent = art ? "＋ 新作品" : dance ? "＋ 新剧目" : "＋ 新曲目";
+  };
+  const drawCatTabs = () => {
+    catRow.replaceChildren();
+    for (const [catKey, catLabel] of YXG_TAG_PRESETS) {
+      const cb = el("button", catLabel, { type: "button", role: "tab", "aria-selected": String(st.tagCat === catKey), "aria-pressed": String(st.tagCat === catKey) });
+      cb.addEventListener("click", () => {
+        st.tagCat = catKey;
+        syncRepLabels();
+        drawCatTabs();
+        drawChips();
+      });
+      catRow.append(cb);
+    }
+  };
   const drawChips = () => {
     chips.replaceChildren();
-    for (const t of new Set([...tags, ...x.tags])) chips.append(chip(t, x.tags.has(t), () => (x.tags.has(t) ? x.tags.delete(t) : x.tags.add(t), x.tags.has(t))));
+    const activeTags = tagMap instanceof Map ? tagMap.get(st.tagCat) || tagMap.get("music") || YXG_TAGS : tagMap;
+    for (const t of new Set([...activeTags, ...x.tags])) {
+      chips.append(
+        chip(t, x.tags.has(t), () => {
+          x.tags.has(t) ? x.tags.delete(t) : x.tags.add(t);
+          changed?.();
+          return x.tags.has(t);
+        }),
+      );
+    }
     if (!ro) {
       const add = el("button", "＋ 自己写", { type: "button", class: "yxg-chip is-add" });
       add.addEventListener("click", () =>
         yxgAsk(add, "写一个要点", (v) => {
           x.tags.add(v.slice(0, 20));
+          changed?.();
           drawChips();
         }),
       );
       chips.append(add);
     }
   };
+  drawCatTabs();
   drawChips();
-  card.append(chips);
+  card.append(catRow, chips);
   // 补充一句
   const note = el("input", null, { type: "text", class: "yxg-note", value: x.note, placeholder: "补充：作业、要提醒家长的事（可用键盘语音输入）", "aria-label": "补充一句", maxlength: "300" });
   note.disabled = ro;

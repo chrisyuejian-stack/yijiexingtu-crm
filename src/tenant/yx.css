@@ -1523,23 +1523,98 @@
     size: A4;
     margin: 0;
   }
-  body:not(.yx-share-body) > *:not(.yxp-print-root) {
+  body:has(.yxp-print-root) > *:not(.yxp-print-root) {
     display: none !important;
   }
-  .yxp-share-bar {
-    display: none;
+  body:not(:has(.yxp-print-root)):has(.yxp-editor) > *:not(.yxp-editor) {
+    display: none !important;
   }
-  .yxp-print-root {
-    position: static;
-    overflow: visible;
-    background: none;
+  .yxv-rail,
+  .yxp-bar,
+  .yxv-bar,
+  .yxv-left,
+  .yxv-ai,
+  .yxv-insert,
+  .yxv-toolbar,
+  .yxr-class,
+  .yxr-mid,
+  .yxr-right-h,
+  .yxp-strip,
+  .yxp-print-bar,
+  .yxp-share-bar,
+  .yxg-submit,
+  .v-side,
+  .v-head,
+  .yx-p-tabs,
+  .yx-p-head,
+  #toast {
+    display: none !important;
   }
-  .yxp-print-bar {
-    display: none;
+  .yxp-print-root,
+  .yxp-editor,
+  .yxv-main,
+  .yxv-body,
+  .yxr-grid,
+  .yxr-right,
+  .yxr-phone,
+  .yxv-mid,
+  .yxp-a4,
+  .yxp-pages,
+  .yxv-stage,
+  .yxp-share,
+  .yx-parent {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
   }
-  .yxp-doc {
-    padding: 0;
-    max-width: none;
+  .yxd-doc,
+  .yxd-doc *,
+  .yxp-doc,
+  .yxp-doc *,
+  .yxd,
+  .yxd *,
+  .yxr-paper,
+  .yxr-paper *,
+  .yxr-doc,
+  .yxr-doc *,
+  .yxrd,
+  .yxrd *,
+  .yxp-preview-page,
+  .yxp-preview-page *,
+  .yxv-art,
+  .yxv-art * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .yxd-doc,
+  .yxp-doc,
+  .yxd,
+  .yxr-paper,
+  .yxr-doc,
+  .yxrd,
+  .yxp-preview-page,
+  .yxv-art {
+    position: static !important;
+    overflow: visible !important;
+    width: 100% !important;
+    max-width: none !important;
+    zoom: 1 !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
   }
   .yxp-page {
     box-shadow: none;
@@ -2743,3 +2818,130 @@ button.yxh-tool:focus-visible {
 .yxu-meter b {
   font-size: 30px;
 }
+
+/* ---------- 封面无图高定信笺底纹与五大风格包专属视觉特征 ---------- */
+html .yxd .yxd-cover.is-nophoto {
+  position: relative;
+  background-image:
+    radial-gradient(circle at 86% 16%, color-mix(in srgb, var(--yxp-accent, #f4a85b) 20%, transparent), transparent 44%),
+    radial-gradient(circle at 12% 78%, color-mix(in srgb, var(--yxp-primary, #6a35b8) 12%, transparent), transparent 48%),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0,
+      transparent 11px,
+      color-mix(in srgb, var(--yxp-primary, #6a35b8) 7%, transparent) 11px,
+      color-mix(in srgb, var(--yxp-primary, #6a35b8) 7%, transparent) 12px
+    );
+}
+html .yxd .yxd-cover.is-nophoto::before {
+  content: "";
+  position: absolute;
+  inset: 7mm;
+  border: 1px solid color-mix(in srgb, var(--yxp-primary, #6a35b8) 18%, transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+html .yxd .yxd-cover.is-nophoto > .yxd-arch .yxd-photo-empty {
+  background:
+    radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.72), transparent 58%),
+    repeating-linear-gradient(
+      -35deg,
+      color-mix(in srgb, var(--yxp-primary, #6a35b8) 8%, #faf7f2) 0,
+      color-mix(in srgb, var(--yxp-primary, #6a35b8) 8%, #faf7f2) 8px,
+      color-mix(in srgb, var(--yxp-primary, #6a35b8) 15%, #f4efe7) 8px,
+      color-mix(in srgb, var(--yxp-primary, #6a35b8) 15%, #f4efe7) 9px
+    );
+  border: 1px solid color-mix(in srgb, var(--yxp-primary, #6a35b8) 20%, transparent);
+}
+
+/* 1. stp_folio · 典雅画册 */
+html [data-pack="stp_folio"],
+html .yxd.is-folio {
+  --yxp-paper: #fcfaf6;
+  --yxp-accent: #c88d48;
+}
+html [data-pack="stp_folio"] .yxd-cover,
+html .yxd.is-folio .yxd-cover {
+  background-color: #f8f4ed;
+}
+html [data-pack="stp_folio"] .yxd-h h2 {
+  letter-spacing: 0.03em;
+}
+
+/* 2. stp_stage · 剧场追光 */
+html [data-pack="stp_stage"],
+html .yxd.is-stage {
+  --yxp-accent: #f4b266;
+}
+html [data-pack="stp_stage"] .yxd-cover.is-nophoto,
+html .yxd.is-stage .yxd-cover.is-nophoto {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 8%, rgba(244, 178, 102, 0.24), transparent 65%),
+    radial-gradient(circle at 85% 82%, color-mix(in srgb, var(--yxp-primary, #6a35b8) 38%, transparent), transparent 52%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025) 0,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 22px
+    ),
+    linear-gradient(165deg, #171124 0%, #241938 56%, #130e1e 100%);
+  color: #fff;
+}
+html [data-pack="stp_stage"] .yxd-cover.is-nophoto::before,
+html .yxd.is-stage .yxd-cover.is-nophoto::before {
+  border-color: rgba(244, 178, 102, 0.28);
+}
+
+/* 3. stp_journal · 导师手札 */
+html [data-pack="stp_journal"],
+html .yxd.is-journal {
+  --yxp-paper: #fdfaf3;
+  --yxp-accent: #d97c54;
+}
+html [data-pack="stp_journal"] .yxd-cover.is-nophoto,
+html .yxd.is-journal .yxd-cover.is-nophoto {
+  background-color: #faf3e6;
+  background-image:
+    radial-gradient(circle at 82% 20%, rgba(217, 124, 84, 0.16), transparent 42%),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0,
+      transparent 23px,
+      rgba(122, 98, 72, 0.08) 23px,
+      rgba(122, 98, 72, 0.08) 24px
+    );
+}
+
+/* 4. stp_article · 学院专刊 */
+html [data-pack="stp_article"] {
+  border-top: 4px solid var(--yxv-primary, var(--yx-violet, #6a35b8));
+  background: linear-gradient(180deg, #fcfbfe 0%, #ffffff 140px);
+}
+html [data-pack="stp_article"] .yxv-art-title {
+  letter-spacing: 0.02em;
+}
+
+/* 5. stp_growth_folio · 星途成长档案（含头图与无头图双态） */
+html [data-pack="stp_growth_folio"] .yxrd-head.is-band {
+  background:
+    radial-gradient(circle at 90% 14%, rgba(255, 255, 255, 0.18), transparent 42%),
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.04) 0,
+      rgba(255, 255, 255, 0.04) 1px,
+      transparent 1px,
+      transparent 14px
+    ),
+    linear-gradient(145deg, var(--yxr-primary, #16a394) 0%, color-mix(in srgb, var(--yxr-primary, #16a394) 78%, #1b1528) 100%);
+}
+html .yxrd .yxrd-head.has-photo {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--yxr-primary, #16a394) 12%, #fff) 0%, #fff 100%);
+}
+html .yxrd .yxrd-head.has-photo .yxrd-logo {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 2px 8px rgba(27, 21, 40, 0.1);
+}
+

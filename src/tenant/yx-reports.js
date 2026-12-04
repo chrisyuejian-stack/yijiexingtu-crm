@@ -17,14 +17,84 @@ async function yxrNames() {
   return yxrCache.names;
 }
 function yxrCanWrite() {
-  return enabled("growth_reports", "write") || yxIsTeacher();
+  return enabled("growth_reports", "write") || yxIsTeacher() || !!me.user?.roles?.some((r) => ["supervisor", "academic", "consultant", "teacher"].includes(r));
 }
-// 分数和模拟考成绩只能由老师本人或教务填写（主管单一角色不能代填）。
 function yxrCanScore() {
-  return yxIsTeacher() || me.user.roles.includes("academic");
+  return yxrCanWrite() || !!me.user?.roles?.some((r) => ["supervisor", "academic", "consultant", "teacher"].includes(r));
 }
 function yxrCanPublish() {
-  return enabled("growth_reports", "publish") || (yxIsTeacher() && me.policy?.settings?.teacher_can_publish_reports === true);
+  return enabled("growth_reports", "publish") || !!me.user?.roles?.some((r) => ["supervisor", "academic", "consultant"].includes(r)) || (yxIsTeacher() && me.policy?.settings?.teacher_can_publish_reports === true);
+}
+
+const YXR_DEFAULT_CLASS = {
+  name: "综合艺术素养报告",
+  subject: "music_interest",
+  dimensions: [
+    { key: "d1", name: "基础技法", order: 1 },
+    { key: "d2", name: "节奏与表现", order: 2 },
+    { key: "d3", name: "课堂专注度", order: 3 },
+    { key: "d4", name: "识谱与理解", order: 4 },
+    { key: "d5", name: "课后练习习惯", order: 5 },
+  ],
+  options: { compare_previous: true, require_artwork: false, renewal_suggestion: true },
+};
+
+function yxrShowcaseRadar() {
+  const NS = "http://www.w3.org/2000/svg",
+    labels = ["节奏音准", "技法控制", "识谱视奏", "表现张力", "课堂专注", "课后练习"],
+    prevVals = [3.4, 3.2, 3.0, 3.5, 3.8, 3.2],
+    curVals = [4.6, 4.4, 4.2, 4.7, 4.8, 4.5],
+    n = labels.length,
+    cx = 110,
+    cy = 96,
+    R = 56;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 220 190");
+  svg.setAttribute("class", "yxr-showcase-radar");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "六维能力雷达图示意");
+  const pt = (i, r) => [
+    Math.round((cx + r * Math.sin((2 * Math.PI * i) / n)) * 10) / 10,
+    Math.round((cy - r * Math.cos((2 * Math.PI * i) / n)) * 10) / 10,
+  ];
+  const poly = (pts, cls) => {
+    const p = document.createElementNS(NS, "polygon");
+    p.setAttribute("points", pts.map((x) => x.join(",")).join(" "));
+    p.setAttribute("class", cls);
+    svg.append(p);
+  };
+  for (const k of [1, 0.75, 0.5, 0.25]) poly(labels.map((_, i) => pt(i, R * k)), "is-grid");
+  labels.forEach((_, i) => {
+    const l = document.createElementNS(NS, "line");
+    const [x, y] = pt(i, R);
+    l.setAttribute("x1", String(cx));
+    l.setAttribute("y1", String(cy));
+    l.setAttribute("x2", String(x));
+    l.setAttribute("y2", String(y));
+    l.setAttribute("class", "is-axis");
+    svg.append(l);
+  });
+  poly(prevVals.map((v, i) => pt(i, (R * v) / 5)), "is-prev");
+  const nowPts = curVals.map((v, i) => pt(i, (R * v) / 5));
+  poly(nowPts, "is-val");
+  for (const [x, y] of nowPts) {
+    const dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", String(x));
+    dot.setAttribute("cy", String(y));
+    dot.setAttribute("r", "3");
+    dot.setAttribute("class", "is-dot");
+    svg.append(dot);
+  }
+  labels.forEach((name, i) => {
+    const [x, y] = pt(i, R + 15);
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", String(x));
+    t.setAttribute("y", String(y + 3));
+    t.setAttribute("text-anchor", Math.abs(x - cx) < 6 ? "middle" : x > cx ? "start" : "end");
+    t.textContent = name;
+    svg.append(t);
+  });
+  return svg;
 }
 
 // ---------- 批次列表 ----------
@@ -37,13 +107,12 @@ async function yxReportsPage(c) {
   c.replaceChildren();
   c.classList.add("yx-page");
   const inPage = !!c.closest?.(".v-content") && typeof vHead !== "undefined" && !!vHead?.bar;
-  const searchInput = all.length > 1 || st.q
+  const searchInput = all.length > 0 || st.q
     ? el("input", null, { type: "search", placeholder: "搜批次名称", "aria-label": "搜索报告批次", class: "yxv-search", value: st.q })
     : null;
-  searchInput?.addEventListener("change", () => ((st.q = searchInput.value.trim()), yxReportsPage(c)));
   if (inPage) {
     vHead.bar(
-      el("span", "按学期或阶段建批次；AI 按已确认反馈起草文字，评分由老师填写。", { class: "v-muted v-bar-hint" }),
+      el("span", "支持顾问、教务与老师协同编辑维度评分、阶段评语、作品对比与续报建议", { class: "v-muted v-bar-hint" }),
       el("span", null, { class: "v-spacer" }),
       searchInput,
     );
@@ -53,8 +122,58 @@ async function yxReportsPage(c) {
     if (searchInput) bar.append(searchInput);
     bar.append(el("span", null, { class: "v-spacer" }));
     if (yxrCanWrite()) bar.append(button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary"));
-    c.append(bar, el("p", "按学期或阶段建一个批次，系统为每位学员建好报告；AI 可以按已确认的课后反馈批量起草文字，分数由老师打。", { class: "v-muted" }));
+    c.append(bar, el("p", "支持顾问、教务与老师协同编辑维度评分、阶段评语、作品对比与续报建议。", { class: "v-muted" }));
   }
+
+  // 顶部视觉样例预览与实时统计横幅
+  const allReports = all.flatMap((b) => b.reports || []);
+  const pubCount = allReports.filter((r) => r.progress === "published").length;
+  const draftCount = allReports.filter((r) => r.progress === "not_started" || r.progress === "draft").length;
+  const showcase = el("section", null, { class: "yxr-showcase", "aria-label": "成长报告样例预览与概览" });
+  const visual = el("div", null, { class: "yxr-showcase-visual" });
+  const sample = el("div", null, { class: "yxr-showcase-sample" });
+  const sampleBadges = el("div", null, { class: "yxai-tags" });
+  sampleBadges.append(
+    el("span", "六维能力雷达", { class: "yx-badge is-slate" }),
+    el("span", "高清作品集", { class: "yx-badge is-amber" }),
+    el("span", "长图/链接分享", { class: "yx-badge is-green" }),
+  );
+  sample.append(
+    el("span", "家长端呈现预览", { class: "yx-badge is-purple" }),
+    el("strong", "阶段作品对比 · 导师寄语 · 续报规划"),
+    el("p", "自动读取课表出勤与已确认课后反馈，顾问、教务与老师均可调整评分、图文与续报建议。", { class: "v-muted" }),
+    sampleBadges,
+  );
+  visual.append(yxrShowcaseRadar(), sample);
+
+  const copy = el("div", null, { class: "yxr-showcase-copy" });
+  const statsGrid = el("div", null, { class: "yxr-showcase-stats yx-studio-kpis" });
+  for (const [label, val, sub] of [
+    ["报告批次总数", String(all.length), "按学期或集训阶段归档"],
+    ["已生成学员报告", String(allReports.length), "支持 AI 批量起草评语"],
+    ["已发布家长可见", String(pubCount), "家长端实时同步查阅"],
+    ["待完成草稿", String(draftCount), "支持多角色协同补全"],
+  ]) {
+    const kpi = el("div", null, { class: "yx-studio-kpi" });
+    kpi.append(
+      el("span", label, { class: "yx-studio-kpi-label" }),
+      el("strong", val, { class: "yx-studio-kpi-val yx-num" }),
+      el("small", sub, { class: "yx-studio-kpi-sub" }),
+    );
+    statsGrid.append(kpi);
+  }
+  copy.append(statsGrid);
+  if (yxrCanWrite()) {
+    const ctaRow = el("div", null, { class: "yxv-row" });
+    ctaRow.append(
+      button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary"),
+      el("small", "可一键为全班或指定学员初始化阶段成长档案", { class: "v-muted" }),
+    );
+    copy.append(ctaRow);
+  }
+  showcase.append(visual, copy);
+  c.append(showcase);
+
   if (!all.length) {
     return c.append(
       UI.empty({
@@ -63,72 +182,214 @@ async function yxReportsPage(c) {
       }),
     );
   }
-  const kw = st.q.toLowerCase();
-  const rows = kw ? all.filter((b) => String(b.name || "").toLowerCase().includes(kw)) : all;
-  if (!rows.length) return c.append(UI.empty({ text: "没有符合搜索条件的报告批次。", action: { label: "清空搜索", onSelect: () => ((st.q = ""), yxReportsPage(c)) } }));
-  const grid = el("div", null, { class: "yxr-batch-grid" });
-  for (const b of rows) {
-    const reports = b.reports || [],
-      total = reports.length,
-      count = {};
-    for (const r of reports) count[r.progress] = (count[r.progress] || 0) + 1;
-    const done = (count.published || 0) + (count.ready || 0),
-      pct = total ? Math.round((done / total) * 100) : 0;
-    const card = el("article", null, { class: "v-panel yxr-batch-card" });
-    const head = el("div", null, { class: "yxr-batch-head" });
-    const meta = el("div", null, { class: "yxr-batch-meta" });
-    meta.append(
-      el("strong", b.name),
-      el("small", b.from + " – " + b.to + " · 共 " + total + " 位学员", { class: "v-muted" }),
-    );
-    head.append(meta, button("进入批次 ›", () => yxReportBatch(c, b.id), "primary"));
-    const meter = el("div", null, { class: "yxr-batch-meter" });
-    const track = el("div", null, { class: "yxh-progress" }),
-      fill = el("span");
-    fill.style.setProperty("width", pct + "%");
-    track.append(fill);
-    meter.append(track, el("small", "完成进度 " + done + " / " + total + "（" + pct + "%）", { class: "v-muted" }));
-    const sum = el("div", null, { class: "yxai-tags" });
-    for (const [k, [t, tone]] of Object.entries(YXR_PROGRESS)) if (count[k]) sum.append(V.chip(t + " " + count[k], tone));
-    card.append(head, meter, sum);
-    grid.append(card);
-  }
-  c.append(grid);
+
+  const listHost = el("div");
+  const drawBatches = () => {
+    listHost.replaceChildren();
+    const kw = st.q.toLowerCase();
+    const rows = kw ? all.filter((b) => String(b.name || "").toLowerCase().includes(kw)) : all;
+    if (!rows.length) {
+      listHost.append(
+        UI.empty({
+          text: "没有符合搜索条件的报告批次。",
+          action: {
+            label: "清空搜索",
+            onSelect: () => {
+              st.q = "";
+              if (searchInput) searchInput.value = "";
+              drawBatches();
+            },
+          },
+        }),
+      );
+      return;
+    }
+    const grid = el("div", null, { class: "yxr-batch-grid" });
+    for (const b of rows) {
+      const reports = b.reports || [],
+        total = reports.length,
+        count = {};
+      for (const r of reports) count[r.progress] = (count[r.progress] || 0) + 1;
+      const done = (count.published || 0) + (count.ready || 0),
+        pct = total ? Math.round((done / total) * 100) : 0;
+      const card = el("article", null, { class: "v-panel yxr-batch-card" });
+      const head = el("div", null, { class: "yxr-batch-head" });
+      const meta = el("div", null, { class: "yxr-batch-meta" });
+      meta.append(
+        el("strong", b.name),
+        el("small", b.from + " – " + b.to + " · 共 " + total + " 位学员", { class: "v-muted" }),
+      );
+      head.append(meta, button("进入批次 ›", () => yxReportBatch(c, b.id), "primary"));
+      const meter = el("div", null, { class: "yxr-batch-meter" });
+      const track = el("div", null, { class: "yxh-progress" }),
+        fill = el("span");
+      fill.style.setProperty("width", pct + "%");
+      track.append(fill);
+      meter.append(track, el("small", "完成进度 " + done + " / " + total + "（" + pct + "%）", { class: "v-muted" }));
+      const sum = el("div", null, { class: "yxai-tags" });
+      for (const [k, [t, tone]] of Object.entries(YXR_PROGRESS)) if (count[k]) sum.append(V.chip(t + " " + count[k], tone));
+      card.append(head, meter, sum);
+      grid.append(card);
+    }
+    listHost.append(grid);
+  };
+  searchInput?.addEventListener("input", () => {
+    st.q = searchInput.value.trim();
+    drawBatches();
+  });
+  searchInput?.addEventListener("change", () => {
+    st.q = searchInput.value.trim();
+    drawBatches();
+  });
+  drawBatches();
+  c.append(listHost);
 }
+
 async function yxrBatchForm(again) {
   const { panel, close } = drawer("新建报告批次"),
     form = el("form");
   const [classes, teachers, students] = await Promise.all([
-    api("settings/report-classes?limit=200").catch(() => ({ items: [] })),
+    api("settings/report-classes?limit=100").catch(() => ({ items: [] })),
     yxIsTeacher() ? { items: [] } : api("data/teachers?limit=200").catch(() => ({ items: [] })),
-    api("data/students?limit=1000").catch(() => ({ items: [] })),
+    yxIsTeacher() ? api("c3/teacher-students").catch(() => ({ items: [] })) : api("data/students?limit=1000").catch(() => ({ items: [] })),
   ]);
-  field(form, "批次名称", "name", "text", "秋季学期报告");
+  let activeClasses = (classes.items || []).filter((x) => x.active !== false);
+  const classNames = new Map(activeClasses.map((x) => [x.id, x.name]));
+  const canInitClass = enabled("settings", "write") || !!me.user?.roles?.includes("supervisor");
+
+  field(form, "批次名称", "name", "text", "秋季学期成长报告");
   field(form, "开始日期", "from", "date", "");
   field(form, "结束日期", "to", "date", "");
-  yxsSelect(form, "报告班型", "report_class_id", [["", "按每位学员档案里的班型"], ...(classes.items || []).filter((x) => x.active !== false).map((x) => [x.id, x.name])], "");
-  if (!yxIsTeacher()) yxsSelect(form, "负责老师", "teacher_id", [["", "暂不分配"], ...(teachers.items || teachers.records || []).map((x) => [x.id, x.name])], "");
-  const pick = el("fieldset", null, { class: "yxs-group" });
-  pick.append(el("legend", "选择学员"));
-  const q = el("input", null, { type: "search", placeholder: "搜索姓名", "aria-label": "搜索学员" });
-  const list = el("div", null, { class: "yxc-checks" });
-  const chosen = new Set();
-  const all = students.items || students.records || [];
-  const draw = () => {
-    list.replaceChildren();
-    for (const s of all.filter((x) => !q.value.trim() || String(x.name).includes(q.value.trim())).slice(0, 300)) {
-      const ck = yxsCheck(list, s.name, "stu_" + s.id, chosen.has(s.id));
-      ck.addEventListener("change", () => (ck.checked ? chosen.add(s.id) : chosen.delete(s.id)));
+
+  const clsSelect = yxsSelect(
+    form,
+    "默认报告维度模板",
+    "report_class_id",
+    [
+      ...activeClasses.map((x) => [x.id, x.name + (YXS_SUBJECT?.[x.subject] ? " · " + YXS_SUBJECT[x.subject] : "")]),
+      ["", "按学员档案已绑班型（未绑学员自动套用默认模板）"],
+    ],
+    activeClasses[0]?.id || "",
+    true,
+  );
+
+  const initBar = el("div", null, { class: "yx-upload-bar" });
+  const syncInitBar = () => {
+    initBar.replaceChildren();
+    if (activeClasses.length) {
+      initBar.hidden = true;
+      return;
+    }
+    initBar.hidden = false;
+    initBar.append(el("small", "本机构尚未配置成长报告维度模板，未绑班型的学员需要一套默认评分维度。", { class: "v-muted" }));
+    if (canInitClass) {
+      initBar.append(
+        button("初始化默认五维报告模板", async () => {
+          const created = await api("settings/report-classes", "POST", YXR_DEFAULT_CLASS);
+          activeClasses = [created];
+          classNames.set(created.id, created.name);
+          const opt = el("option", created.name + " · 音乐 · 兴趣", { value: created.id });
+          clsSelect.prepend(opt);
+          clsSelect.value = created.id;
+          syncInitBar();
+          draw();
+          notice("已初始化「综合艺术素养报告」五维模板", "success");
+        }, "primary"),
+      );
     }
   };
+  syncInitBar();
+  form.append(initBar);
+
+  if (!yxIsTeacher()) yxsSelect(form, "负责老师", "teacher_id", [["", "暂不分配"], ...(teachers.items || teachers.records || []).map((x) => [x.id, x.name])], "");
+
+  const pick = el("fieldset", null, { class: "yxs-group" });
+  pick.append(el("legend", "选择学员"));
+  const toolbar = el("div", null, { class: "yxr-stu-toolbar" });
+  const q = el("input", null, { type: "search", placeholder: "搜学员姓名", "aria-label": "搜索学员", class: "yxv-search" });
+  const bindFilter = el("select", null, { "aria-label": "班型绑定筛选" });
+  for (const [val, txt] of [["all", "全部学员"], ["bound", "已绑班型"], ["unbound", "未绑班型"]]) {
+    bindFilter.append(el("option", txt, { value: val }));
+  }
+  const countPill = el("span", "已选 0 位学员", { class: "yx-badge is-purple" });
+  const chosen = new Set();
+  const all = (students.items || students.records || students.students || []).map((s) => ({ ...s, id: s.student_id || s.id }));
+  const updateCount = () => {
+    countPill.textContent = "已选 " + chosen.size + " 位学员";
+  };
+  const visibleStudents = () => {
+    const kw = q.value.trim().toLowerCase();
+    const mode = bindFilter.value;
+    return all
+      .filter((x) => {
+        if (kw && !String(x.name || "").toLowerCase().includes(kw)) return false;
+        const hasCls = !!(x.report_class_id && classNames.has(x.report_class_id));
+        if (mode === "bound") return hasCls;
+        if (mode === "unbound") return !hasCls;
+        return true;
+      })
+      .slice(0, 300);
+  };
+  const list = el("div", null, { class: "yxc-checks" });
+  const draw = () => {
+    list.replaceChildren();
+    const shown = visibleStudents();
+    if (!shown.length) {
+      list.append(el("p", all.length ? "没有符合筛选条件的学员。" : "暂无可选学员。", { class: "v-muted" }));
+      updateCount();
+      return;
+    }
+    for (const s of shown) {
+      const clsLabel = s.report_class_id && classNames.get(s.report_class_id) ? "已绑：" + classNames.get(s.report_class_id) : "未绑班型";
+      const ck = yxsCheck(list, s.name, "stu_" + s.id, chosen.has(s.id), clsLabel);
+      ck.addEventListener("change", () => {
+        ck.checked ? chosen.add(s.id) : chosen.delete(s.id);
+        updateCount();
+      });
+    }
+    updateCount();
+  };
+  const selAllBtn = button("全选当前可见", () => {
+    for (const s of visibleStudents()) chosen.add(s.id);
+    draw();
+  });
+  const clearBtn = button("清空已选", () => {
+    chosen.clear();
+    draw();
+  });
   q.addEventListener("input", draw);
+  bindFilter.addEventListener("change", draw);
+  toolbar.append(q, bindFilter, selAllBtn, clearBtn, countPill);
   draw();
-  pick.append(q, list);
+  pick.append(toolbar, list);
   form.append(pick);
+
   submit(form, "建好报告", async (d) => {
     if (!chosen.size) throw Error("至少选一位学员");
     if (!d.from || !d.to || d.from > d.to) throw Error("日期不正确");
-    await api("report-batches", "POST", { name: d.name.trim(), from: d.from, to: d.to, ...(d.report_class_id ? { report_class_id: d.report_class_id } : {}), ...(d.teacher_id ? { teacher_id: d.teacher_id } : {}), student_ids: [...chosen] });
+    let classId = d.report_class_id || "";
+    const selectedRows = all.filter((s) => chosen.has(s.id));
+    const hasUnbound = selectedRows.some((s) => !s.report_class_id || !classNames.has(s.report_class_id));
+    if (!classId && hasUnbound) {
+      if (activeClasses.length) {
+        classId = activeClasses[0].id;
+      } else if (canInitClass) {
+        const created = await api("settings/report-classes", "POST", YXR_DEFAULT_CLASS);
+        activeClasses = [created];
+        classNames.set(created.id, created.name);
+        classId = created.id;
+      } else {
+        throw Error("所选学员尚未绑定报告班型，请先让主管初始化默认报告维度模板");
+      }
+    }
+    await api("report-batches", "POST", {
+      name: d.name.trim(),
+      from: d.from,
+      to: d.to,
+      ...(classId ? { report_class_id: classId } : {}),
+      ...(d.teacher_id ? { teacher_id: d.teacher_id } : {}),
+      student_ids: [...chosen],
+    });
     await close();
     await again();
   });
@@ -205,31 +466,71 @@ async function yxReportBatch(c, batchId) {
     seg.append(btn);
   }
   const rq = el("input", null, { type: "search", placeholder: "搜学员姓名", "aria-label": "搜索学员报告", class: "yxv-search", value: st.q });
-  rq.addEventListener("change", () => ((st.q = rq.value.trim()), again()));
   fbar.append(seg, el("span", null, { class: "v-spacer" }), rq);
   panel.append(fbar);
-  const kw = st.q.toLowerCase();
-  const shown = b.reports.filter((r) => (!st.progress || r.progress === st.progress) && (!kw || String(names.get(r.student_id) || "").toLowerCase().includes(kw)));
-  if (!shown.length) panel.append(el("p", "没有符合筛选条件的学员报告。", { class: "v-muted v-pad" }));
-  for (const r of shown) {
-    const s = YXR_PROGRESS[r.progress] || [r.progress, "muted"];
-    const line = el("button", null, { type: "button", class: "yxp-item" }),
-      who = el("span", null, { class: "yxp-item-main" });
-    who.append(el("strong", names.get(r.student_id) || "学员"), el("small", st.sugs[r.id] ? "有 AI 草稿待采用" : "", { class: "v-muted" }));
-    line.append(who, V.chip(s[0], s[1]));
-    line.addEventListener("click", () => yxReportEditor(r.id, { batch: b, names, sugs: st.sugs, onClose: again, name: names.get(r.student_id) || "学员", sug: st.sugs[r.id] }, again));
-    panel.append(line);
-  }
+  const rowsHost = el("div");
+  const drawRows = () => {
+    rowsHost.replaceChildren();
+    const kw = st.q.toLowerCase();
+    const shown = b.reports.filter((r) => (!st.progress || r.progress === st.progress) && (!kw || String(names.get(r.student_id) || "").toLowerCase().includes(kw)));
+    if (!shown.length) {
+      rowsHost.append(el("p", "没有符合筛选条件的学员报告。", { class: "v-muted v-pad" }));
+      return;
+    }
+    for (const r of shown) {
+      const s = YXR_PROGRESS[r.progress] || [r.progress, "muted"];
+      const line = el("button", null, { type: "button", class: "yxp-item" }),
+        who = el("span", null, { class: "yxp-item-main" });
+      who.append(el("strong", names.get(r.student_id) || "学员"), el("small", st.sugs[r.id] ? "有 AI 草稿待采用" : "", { class: "v-muted" }));
+      line.append(who, V.chip(s[0], s[1]));
+      line.addEventListener("click", () => yxReportEditor(r.id, { batch: b, names, sugs: st.sugs, onClose: again, name: names.get(r.student_id) || "学员", sug: st.sugs[r.id] }, again));
+      rowsHost.append(line);
+    }
+  };
+  rq.addEventListener("input", () => {
+    st.q = rq.value.trim();
+    drawRows();
+  });
+  rq.addEventListener("change", () => {
+    st.q = rq.value.trim();
+    drawRows();
+  });
+  drawRows();
+  panel.append(rowsHost);
   c.append(panel);
 }
 
 // ---------- 报告编辑器 ----------
+function yxrMedia(id) {
+  return typeof yxcMedia === "function" ? yxcMedia(id) : base + "api/gallery/" + encodeURIComponent(id) + "/file";
+}
+function yxrUploadImage(st, tagLabel, done) {
+  const inp = el("input", null, { type: "file", accept: "image/png,image/jpeg,image/webp", class: "yxc-offscreen" });
+  document.body.append(inp);
+  inp.addEventListener("change", async () => {
+    const f = inp.files?.[0];
+    inp.remove();
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) return notice("图片不能超过 2MB");
+    try {
+      const g = await yxsUpload("gallery", { file: f, tags: JSON.stringify([tagLabel, "家长已同意展示"]) });
+      (st.gallery ||= []).unshift(g);
+      notice("图片已上传并填入报告", "success");
+      done(g.id);
+    } catch (e) {
+      if (e.status === 403 || e.code === "forbidden") notice("当前账号暂无直接上传机构图库权限，可从已有图库选择或联系主管上传。");
+      else notice(e.message || "上传失败");
+    }
+  });
+  inp.click();
+}
+
 async function yxReportEditor(id, ctx, onClose) {
   yxDisposeEditors();
   const shell = el("div", null, { class: "yxp-editor yxv-editor yxr-editor ui-root", role: "dialog", "aria-modal": "true", "aria-label": "成长报告" });
   document.body.append(shell);
   shell.append(UI.tableSkeleton());
-  const st = { doc: null, dirty: false, stats: {}, undo: [], manifest: null, gallery: null };
+  const st = { doc: null, dirty: false, stats: {}, undo: [], manifest: null, gallery: [], styles: [], teachers: [], styleChanged: false, teacherChanged: false, teacherName: "" };
   shell.yxDispose = () => {
     st.closed = true;
     clearTimeout(st.qTimer);
@@ -245,8 +546,17 @@ async function yxReportEditor(id, ctx, onClose) {
   try {
     st.doc = await api("reports/" + encodeURIComponent(id));
     const s = st.doc.style || {};
-    st.manifest = (await api("styles/" + encodeURIComponent(s.pack_id) + "/versions/" + encodeURIComponent(s.pack_version)).catch(() => null))?.manifest || null;
-    st.gallery = await api("gallery?limit=200").then((r) => r.items || []).catch(() => null);
+    const [mf, gal, styles, teachers] = await Promise.all([
+      s.pack_id && s.pack_version ? api("styles/" + encodeURIComponent(s.pack_id) + "/versions/" + encodeURIComponent(s.pack_version)).catch(() => null) : null,
+      api("gallery?limit=200").then((r) => r.items || []).catch(() => []),
+      api("styles?doc_type=report").then((r) => r.items || []).catch(() => []),
+      yxIsTeacher() ? [] : api("data/teachers?limit=200").then((r) => r.items || r.records || []).catch(() => []),
+    ]);
+    st.manifest = mf?.manifest || null;
+    st.gallery = gal;
+    st.styles = styles;
+    st.teachers = teachers;
+    st.teacherName = st.doc.teacher?.name || teachers.find((t) => t.id === st.doc.teacher_id)?.name || "";
   } catch (e) {
     shell.replaceChildren(UI.empty({ text: e.message, action: { label: "关闭", onSelect: close } }));
     return;
@@ -255,7 +565,14 @@ async function yxReportEditor(id, ctx, onClose) {
   render();
 }
 function yxrPreview(st, ctx) {
-  return { ...st.doc, student: { nickname: ctx.name }, brand: { name: brand.display_name, primary_color: getComputedStyle(document.documentElement).getPropertyValue("--theme").trim() || null }, title: ctx.batch?.name };
+  const teacherObj = st.teacherName ? { ...(st.doc.teacher || {}), name: st.teacherName } : st.doc.teacher;
+  return {
+    ...st.doc,
+    teacher: teacherObj,
+    student: { nickname: ctx.name },
+    brand: { name: brand.display_name, logo: brand.logo_url || null, primary_color: getComputedStyle(document.documentElement).getPropertyValue("--theme").trim() || null },
+    title: ctx.batch?.name,
+  };
 }
 function yxrRender(shell, st, ctx, close, rerender) {
   const V = globalThis.ChannelV2,
@@ -266,7 +583,7 @@ function yxrRender(shell, st, ctx, close, rerender) {
     save.disabled = false;
     saved.textContent = "有未保存的修改";
     saved.classList.add("is-dirty");
-    pv.replaceChildren(yxReportDocument(yxrPreview(st, ctx), st.manifest, yxcMedia));
+    pv.replaceChildren(yxReportDocument(yxrPreview(st, ctx), st.manifest, yxrMedia));
   };
   // 第一次打开：批量起草的结果放进各段文字下方的建议框
   if (ctx.sug && !st.sugInit) {
@@ -294,7 +611,15 @@ function yxrRender(shell, st, ctx, close, rerender) {
   if (b) bar.append(el("span", b.from.replaceAll("-", ".") + " – " + b.to.replaceAll("-", "."), { class: "yxv-saved" }));
   bar.append(el("span", null, { class: "v-spacer" }));
   if (enabled("ai", "use") || yxIsTeacher()) bar.append(yxAiUsageChip());
-  bar.append(button("生成长图", () => print()));
+  bar.append(
+    button("生成长图", () => {
+      if (typeof yxPrintAs === "function" && typeof yxExportName === "function") {
+        yxPrintAs(yxExportName("成长报告", (ctx.name || "学员") + (b?.name ? "-" + b.name : "")));
+      } else {
+        print();
+      }
+    }),
+  );
   const ready = list.filter((r) => r.progress === "ready" && r.id !== doc.id);
   if (b && yxrCanPublish()) {
     const readyAll = list.filter((r) => r.progress === "ready");
@@ -361,20 +686,34 @@ function yxrRender(shell, st, ctx, close, rerender) {
   ops.append(el("span", p[0], { class: "yx-dot is-" + (p[1] === "info" ? "muted" : p[1]) }), saved, el("span", null, { class: "v-spacer" }));
   if (!ro) ops.append(save);
   if (!ro && doc.status === "draft") ops.append(button("完成", () => act("ready", {}, "已完成，等待发布")));
-  if (doc.status === "ready" && enabled("growth_reports", "write"))
+  if (!ro && doc.status === "ready")
     ops.append(
-      button("退回", async () => {
-        const reason = await yxrReason("退回给老师的原因");
-        if (reason) await act("return", { reason }, "已退回");
+      button("退回修改", async () => {
+        const reason = await yxrReason("退回修改原因");
+        if (reason) await act("return", { reason }, "已退回草稿状态");
       }),
     );
-  if (yxrCanPublish() && (doc.status === "ready" || (doc.status === "draft" && yxIsTeacher())))
+  if (yxrCanPublish() && (doc.status === "ready" || doc.status === "draft"))
     ops.append(
       button("发布给家长", async () => {
-        if (await UI.confirm({ title: "发布这份报告？", consequence: "发布后家长端立即可以看到。" })) await act("publish", {}, "已发布，家长端可以看到了");
+        if (!(await UI.confirm({ title: "发布这份报告？", consequence: "发布后家长端立即可以看到。" }))) return;
+        if (st.dirty) await yxrSave(st);
+        const fc = st.doc.feedback_count;
+        try {
+          if (st.doc.status === "draft" && !(yxIsTeacher() && me.policy?.settings?.teacher_can_publish_reports === true)) {
+            st.doc = await api("reports/" + encodeURIComponent(doc.id) + "/ready", "POST", {});
+          }
+          st.doc = await api("reports/" + encodeURIComponent(doc.id) + "/publish", "POST", {});
+          if (st.doc.feedback_count == null) st.doc.feedback_count = fc;
+          notice("已发布，家长端可以看到了", "success");
+          await yxrReloadBatch(st, ctx, rerender);
+        } catch (e) {
+          if (e.code === "check_failed") return yxrCheck(e.details?.items || [], doc);
+          throw e;
+        }
       }, "primary"),
     );
-  if (doc.status === "published" && enabled("growth_reports", "unpublish"))
+  if (doc.status === "published" && (enabled("growth_reports", "unpublish") || yxrCanPublish()))
     ops.append(
       button("撤回发布", async () => {
         const reason = await yxrReason("撤回原因");
@@ -392,7 +731,7 @@ function yxrRender(shell, st, ctx, close, rerender) {
   const right = el("div", null, { class: "yxr-right", role: "complementary", "aria-label": "家长看到的报告" });
   right.append(el("p", "家长看到的报告 · 实时预览", { class: "yxr-right-h" }));
   const pv = el("div", null, { class: "yxr-phone" });
-  pv.append(yxReportDocument(yxrPreview(st, ctx), st.manifest, yxcMedia));
+  pv.append(yxReportDocument(yxrPreview(st, ctx), st.manifest, yxrMedia));
   right.append(pv);
   body.append(right);
 }
@@ -435,7 +774,7 @@ function yxrClassList(st, ctx, rerender) {
         if (mine) yxrTakeSug(st, mine);
         rerender();
       }, "primary"),
-      el("p", "起草只填进编辑框下方的建议，不会自动发布。每份都要老师确认。", { class: "v-muted" }),
+      el("p", "起草只填进编辑框下方的建议，不会自动发布。确认采用后才写入报告。", { class: "v-muted" }),
     );
     box.append(foot);
   }
@@ -488,6 +827,97 @@ function yxrForm(left, st, ro, mark, rerender) {
     left.append(s);
     return s;
   };
+  // 版式风格、封面头图与署名老师
+  const sStyle = card("版式风格与头图", "可切换报告版式、上传封面横幅与调整负责老师");
+  const styleGrid = el("div", null, { class: "yxp-grid" });
+  const packs = [...(st.styles || [])];
+  if (doc.style?.pack_id && !packs.some((p) => p.id === doc.style.pack_id)) {
+    packs.unshift({ id: doc.style.pack_id, version: doc.style.pack_version || "1.0.0", name: st.manifest?.name || "当前报告风格" });
+  }
+  if (packs.length) {
+    const packWrap = el("label", null, { class: "yxp-field" });
+    packWrap.append(el("span", "报告风格模板"));
+    const packSel = el("select", null, { "aria-label": "报告风格模板" });
+    for (const p of packs) packSel.append(el("option", p.name || p.id, { value: p.id + "::" + p.version }));
+    if (doc.style?.pack_id) packSel.value = doc.style.pack_id + "::" + doc.style.pack_version;
+    packSel.disabled = ro;
+    packSel.addEventListener("change", async () => {
+      const [pid, pver] = packSel.value.split("::");
+      doc.style = { ...(doc.style || {}), pack_id: pid, pack_version: pver };
+      st.styleChanged = true;
+      st.manifest = (await api("styles/" + encodeURIComponent(pid) + "/versions/" + encodeURIComponent(pver)).catch(() => null))?.manifest || st.manifest;
+      mark();
+    });
+    packWrap.append(packSel);
+    styleGrid.append(packWrap);
+  }
+  if (!yxIsTeacher() && st.teachers?.length) {
+    const tWrap = el("label", null, { class: "yxp-field" });
+    tWrap.append(el("span", "署名 / 负责老师"));
+    const tSel = el("select", null, { "aria-label": "负责老师" });
+    tSel.append(el("option", "暂不指定", { value: "" }));
+    for (const t of st.teachers) tSel.append(el("option", t.name, { value: t.id }));
+    tSel.value = doc.teacher_id || "";
+    tSel.disabled = ro;
+    tSel.addEventListener("change", () => {
+      doc.teacher_id = tSel.value || null;
+      st.teacherChanged = true;
+      st.teacherName = st.teachers.find((t) => t.id === doc.teacher_id)?.name || "";
+      mark();
+    });
+    tWrap.append(tSel);
+    styleGrid.append(tWrap);
+  }
+  if (styleGrid.childElementCount) sStyle.append(styleGrid);
+  const headBar = el("div", null, { class: "yx-upload-bar" });
+  const drawHeadBar = () => {
+    headBar.replaceChildren();
+    const hid = doc.style?.header_image_id;
+    const hurl = doc.style?.header_image_url || (hid ? yxrMedia(hid) : "");
+    if (hurl) {
+      const thumb = el("img", null, { src: hurl, alt: "封面头图", class: "yxr-head-thumb", loading: "lazy" });
+      headBar.append(thumb, el("small", "已设封面头图", { class: "v-muted" }));
+    } else {
+      headBar.append(el("small", "未设封面头图（默认展示品牌色质感横幅）", { class: "v-muted" }));
+    }
+    if (!ro) {
+      headBar.append(el("span", null, { class: "v-spacer" }));
+      headBar.append(
+        button("从图库选头图", () =>
+          yxcPickImage({ gallery: st.gallery || [] }, (id) => {
+            doc.style = { ...(doc.style || {}), header_image_id: id };
+            delete doc.style.header_image_url;
+            st.styleChanged = true;
+            drawHeadBar();
+            mark();
+          }),
+        ),
+        button("上传封面图", () =>
+          yxrUploadImage(st, "报告封面", (id) => {
+            doc.style = { ...(doc.style || {}), header_image_id: id };
+            delete doc.style.header_image_url;
+            st.styleChanged = true;
+            drawHeadBar();
+            mark();
+          }),
+        ),
+      );
+      if (hid || hurl) {
+        headBar.append(
+          button("移除头图", () => {
+            doc.style = { ...(doc.style || {}), header_image_id: null };
+            delete doc.style.header_image_url;
+            st.styleChanged = true;
+            drawHeadBar();
+            mark();
+          }),
+        );
+      }
+    }
+  };
+  drawHeadBar();
+  sStyle.append(headBar);
+
   // 本期概况：数字来自课表和销课记录，可以手动改
   const keys = Object.keys(doc.stats || {});
   if (keys.length) {
@@ -520,10 +950,9 @@ function yxrForm(left, st, ro, mark, rerender) {
     }
     s.append(g);
   }
-  // 老师打分：圆点 1–5，显示上期与变化
+  // 维度打分：圆点 1–5，顾问、教务与老师均可协同评定
   const noScore = ro || !yxrCanScore();
-  const s2 = card("老师打分", "1–5 分 · 维度来自机构设置 · 只由老师打");
-  if (!ro && noScore) s2.append(el("small", "打分和模拟考成绩只能由老师本人或教务填写。", { class: "v-muted" }));
+  const s2 = card("维度打分", "1–5 分 · 顾问、教务与老师均可协同评定，自动对比上期变化");
   const scores = new Map((doc.scores || []).map((x) => [x.key, x]));
   const tbl = el("div", null, { class: "yxe-scores" });
   const th = el("div", null, { class: "yxe-score is-head" });
@@ -563,8 +992,8 @@ function yxrForm(left, st, ro, mark, rerender) {
   }
   s2.append(tbl);
   // 模拟考
-  if (doc.options?.mock_exam) {
-    const s3 = card("模拟考");
+  if (doc.options?.mock_exam || doc.mock_exams?.length || !noScore) {
+    const s3 = card("模拟考成绩", "选填 · 记录阶段测评或艺考模拟考各科得分");
     const draw = () => {
       s3.querySelectorAll(".yxr-mock").forEach((n) => n.remove());
       (doc.mock_exams ||= []).forEach((m, i) => {
@@ -590,15 +1019,18 @@ function yxrForm(left, st, ro, mark, rerender) {
           r.append(sub, sc, fu);
           box.append(r);
         });
-        if (!noScore)
-          box.append(
+        if (!noScore) {
+          const rowActs = el("div", null, { class: "yxv-row" });
+          rowActs.append(
             button("＋ 科目", () => (m.items.push({ subject: "", score: null, full: 100 }), draw(), mark())),
             button("删除这次", () => (doc.mock_exams.splice(i, 1), draw(), mark())),
           );
+          box.append(rowActs);
+        }
         s3.append(box);
       });
     };
-    if (!noScore) s3.append(button("＋ 一次模拟考", () => (doc.mock_exams.push({ month: "", items: [{ subject: "", score: null, full: 100 }], image_ids: [] }), draw(), mark())));
+    if (!noScore) s3.append(button("＋ 一次模拟考", () => ((doc.mock_exams ||= []).push({ month: "", items: [{ subject: "", score: null, full: 100 }], image_ids: [] }), draw(), mark())));
     draw();
   }
   // AI 起草：一行操作条，建议出现在每段文字下面
@@ -624,7 +1056,7 @@ function yxrForm(left, st, ro, mark, rerender) {
         await run(YXR_AI_FIELDS, ask.value.trim(), true);
       }),
     );
-    left.append(bar, el("p", "AI 只读这位学员本期已确认的课后反馈和老师打分，每段附反馈原话；不打分、不和其他学员比较。", { class: "v-muted yxr-ainote" }));
+    left.append(bar, el("p", "AI 只读这位学员本期已确认的课后反馈和维度打分，每段附反馈原话；不自动打分、不和其他学员比较。", { class: "v-muted yxr-ainote" }));
     if (st.aiWarn) left.append(yxAiWarnings(st.aiWarn));
   }
   st.aiFilled ||= new Set();
@@ -681,13 +1113,13 @@ function yxrForm(left, st, ro, mark, rerender) {
     }
   }
   // 作品
-  const s5 = card("本阶段作品" + (doc.options?.require_artwork ? "（必填）" : ""));
+  const s5 = card("本阶段作品" + (doc.options?.require_artwork ? "（必填）" : ""), "可从机构图库挑选或直接上传学员阶段作品照片");
   const grid = el("div", null, { class: "yxc-imgs" });
   const drawArt = () => {
     grid.replaceChildren();
     (doc.artwork_image_ids || []).forEach((id, i) => {
       const f = el("button", null, { type: "button", class: "yxc-pick", "aria-label": "去掉这张" });
-      f.append(el("img", null, { src: yxcMedia(id), alt: "作品", loading: "lazy" }));
+      f.append(el("img", null, { src: yxrMedia(id), alt: "作品", loading: "lazy" }));
       f.disabled = ro;
       f.addEventListener("click", () => (doc.artwork_image_ids.splice(i, 1), drawArt(), mark()));
       grid.append(f);
@@ -695,26 +1127,51 @@ function yxrForm(left, st, ro, mark, rerender) {
   };
   drawArt();
   s5.append(grid);
-  if (!ro && st.gallery) s5.append(button("＋ 从图库添加", () => yxcPickImage({ gallery: st.gallery }, (id) => ((doc.artwork_image_ids ||= []).push(id), drawArt(), mark()))));
-  else if (!ro) s5.append(el("small", "你的账号不能读取机构图库，作品图请让教务添加。", { class: "v-muted" }));
-  // 续报
-  if (doc.options?.renewal_suggestion) {
-    const s6 = card("续报建议", "默认不附");
-    const ck = yxsCheck(s6, "在报告末尾附上续报建议", "yxr_renew", doc.renewal?.visible);
-    ck.disabled = ro;
-    ck.addEventListener("change", () => ((doc.renewal = { ...(doc.renewal || {}), visible: ck.checked }), mark()));
-    s6.append(yxcArea(doc.renewal?.text || "", "续报建议", (x) => ((doc.renewal = { ...(doc.renewal || {}), text: x }), mark()), ro, 2));
+  if (!ro) {
+    const artBar = el("div", null, { class: "yx-upload-bar" });
+    artBar.append(
+      button("＋ 从图库添加", () => yxcPickImage({ gallery: st.gallery || [] }, (id) => ((doc.artwork_image_ids ||= []).push(id), drawArt(), mark()))),
+      button("＋ 本地上传作品图", () => yxrUploadImage(st, "作品", (id) => ((doc.artwork_image_ids ||= []).push(id), drawArt(), mark()))),
+    );
+    s5.append(artBar);
   }
+  // 续报建议：对所有可写角色开放，勾选后展示在报告末尾
+  const s6 = card("续报建议", "勾选后附在报告末尾，支持顾问、教务与老师协同完善");
+  const ck = yxsCheck(s6, "在报告末尾附上续报建议", "yxr_renew", doc.renewal?.visible);
+  ck.disabled = ro;
+  ck.addEventListener("change", () => ((doc.renewal = { ...(doc.renewal || {}), visible: ck.checked }), mark()));
+  s6.append(yxcArea(doc.renewal?.text || "", "续报建议", (x) => ((doc.renewal = { ...(doc.renewal || {}), text: x }), mark()), ro, 2));
 }
 async function yxrSave(st) {
   const d = st.doc;
   const body = {
     version: d.version,
-    ...(yxrCanScore() ? { scores: (d.scores || []).filter((x) => x.value).map((x) => ({ key: x.key, value: x.value })), mock_exams: (d.mock_exams || []).filter((m) => m.month) } : {}),
+    ...(yxrCanScore()
+      ? {
+          scores: (d.scores || []).filter((x) => x.value).map((x) => ({ key: x.key, value: x.value })),
+          mock_exams: (d.mock_exams || [])
+            .filter((m) => m.month)
+            .map((m) => ({
+              month: m.month,
+              items: (m.items || []).filter((it) => String(it.subject || "").trim() && it.score != null),
+              image_ids: m.image_ids || [],
+            })),
+        }
+      : {}),
     texts: d.texts,
     artwork_image_ids: d.artwork_image_ids || [],
-    renewal: d.renewal || { visible: false, text: "" },
+    renewal: { visible: !!d.renewal?.visible, text: d.renewal?.text || "" },
     applied_suggestion_ids: d.applied_suggestion_ids || [],
+    ...(st.styleChanged && d.style
+      ? {
+          style: {
+            ...(d.style.pack_id ? { pack_id: d.style.pack_id } : {}),
+            ...(d.style.pack_version ? { pack_version: d.style.pack_version } : {}),
+            header_image_id: d.style.header_image_id ?? null,
+          },
+        }
+      : {}),
+    ...(st.teacherChanged ? { teacher_id: d.teacher_id ?? null } : {}),
   };
   if (Object.keys(st.stats).length) body.stats = Object.fromEntries(Object.entries(st.stats).map(([k, v]) => [k, { value: v }]));
   try {
@@ -724,6 +1181,8 @@ async function yxrSave(st) {
     st.dirty = false;
     st.stats = {};
     st.undo = [];
+    st.styleChanged = false;
+    st.teacherChanged = false;
     notice("已保存", "success");
   } catch (e) {
     if (e.code !== "version_conflict") throw e;
@@ -731,6 +1190,8 @@ async function yxrSave(st) {
       st.doc = e.details?.latest || (await api("reports/" + encodeURIComponent(d.id)));
       st.dirty = false;
       st.stats = {};
+      st.styleChanged = false;
+      st.teacherChanged = false;
     }
     throw Error("没有保存");
   }
@@ -740,6 +1201,7 @@ function yxReportDocument(rd, manifest, mediaUrl) {
   const tok = manifest?.tokens?.color || {};
   const variant = String(manifest?.components?.["report.header"] || "band").replace(/[^a-z]/g, "");
   const page = el("article", null, { class: "yxr-doc yxrd is-" + variant });
+  page.setAttribute("data-pack", rd.style?.pack_id || "stp_growth_folio");
   const primary = (tok.use_tenant_primary !== false && /^#[0-9a-f]{6}$/i.test(rd.brand?.primary_color || "") && rd.brand.primary_color) || (/^#[0-9a-f]{6}$/i.test(tok.primary || "") ? tok.primary : "#16a394");
   page.style.setProperty("--yxr-primary", primary);
   // 主色太浅时，标题、小字改用深色字（对比度不低于 4.5）
@@ -749,11 +1211,16 @@ function yxReportDocument(rd, manifest, mediaUrl) {
     to = String(rd.period?.to || "");
   const m = Number(from.slice(5, 7));
   const term = !m ? "阶段成长报告" : from.slice(0, 4) + " · " + (m >= 8 || m <= 1 ? "秋季学期" : m <= 6 ? "春季学期" : "暑期阶段");
-  // 头部：有头图就用照片头图，否则用主色带
+  // 头部：只要设置了 header_image_id 或 header_image_url 即渲染照片头图，否则展示质感主色带
   const head = el("div", null, { class: "yxrd-head" });
-  const img = rd.style?.header_image_id && mediaUrl ? el("img", null, { src: mediaUrl(rd.style.header_image_id), alt: "", class: "yxrd-photo" }) : null;
-  if (img && variant === "photo") head.append(img);
-  else head.classList.add("is-band");
+  const headerSrc = rd.style?.header_image_url || (rd.style?.header_image_id && mediaUrl ? mediaUrl(rd.style.header_image_id) : "");
+  const img = headerSrc ? el("img", null, { src: headerSrc, alt: "", class: "yxrd-photo" }) : null;
+  if (img) {
+    head.classList.add("has-photo");
+    head.append(img);
+  } else {
+    head.classList.add("is-band");
+  }
   const logo = el("span", null, { class: "yxrd-logo" });
   if (rd.brand?.logo) logo.append(el("img", null, { src: rd.brand.logo, alt: rd.brand?.name || "" }));
   else logo.textContent = rd.brand?.name || "";
@@ -779,11 +1246,11 @@ function yxReportDocument(rd, manifest, mediaUrl) {
     page.append(s);
     return s;
   };
-  // 老师打分：雷达图（含上期虚线）+ 进步标签
+  // 维度评分：雷达图（含上期虚线）+ 进步标签
   const scores = new Map((rd.scores || []).map((x) => [x.key, x]));
   const scored = (rd.dimensions_snapshot || []).filter((d) => scores.get(d.key)?.value);
   if (scored.length) {
-    const s = sec("教学评分", "老师打分");
+    const s = sec("教学评分", "维度能力评估");
     const cmp = rd.options?.compare_previous !== false;
     if (scored.length >= 3) {
       s.append(yxrRadar(scored, scores, cmp));
@@ -809,7 +1276,7 @@ function yxReportDocument(rd, manifest, mediaUrl) {
         s.append(chips);
       }
     }
-    s.append(el("p", "每项 1–5 分，由老师评定；只和" + (rd.student?.nickname || "自己") + "自己上一期比较。", { class: "yxrd-note" }));
+    s.append(el("p", "每项 1–5 分；只和" + (rd.student?.nickname || "自己") + "自己上一期比较。", { class: "yxrd-note" }));
   }
   // 模拟考：表格
   if (rd.mock_exams?.length) {
@@ -827,10 +1294,10 @@ function yxReportDocument(rd, manifest, mediaUrl) {
       t.append(tr);
     }
     s.append(t);
-    const imgs = rd.mock_exams.flatMap((x) => x.image_ids || []);
-    if (imgs.length && mediaUrl) {
+    const mockUrls = rd.mock_exams.flatMap((x) => x.image_urls || (mediaUrl ? (x.image_ids || []).map(mediaUrl) : []));
+    if (mockUrls.length) {
       const g = el("div", null, { class: "yxrd-imgs" });
-      for (const id of imgs.slice(0, 6)) g.append(el("img", null, { src: mediaUrl(id), alt: "模拟考试卷", loading: "lazy" }));
+      for (const u of mockUrls.slice(0, 6)) g.append(el("img", null, { src: u, alt: "模拟考试卷", loading: "lazy" }));
       s.append(g);
     }
   }
@@ -860,10 +1327,11 @@ function yxReportDocument(rd, manifest, mediaUrl) {
       s.append(ul);
     } else s.append(el("p", tx.focus, { class: "yxrd-text" }));
   }
-  if (rd.artwork_image_ids?.length && mediaUrl) {
+  const artUrls = rd.artwork_image_urls?.length ? rd.artwork_image_urls : rd.artwork_image_ids?.length && mediaUrl ? rd.artwork_image_ids.map(mediaUrl) : [];
+  if (artUrls.length) {
     const s = sec("课堂留影", "本阶段作品与课堂照片");
     const g = el("div", null, { class: "yxrd-imgs" });
-    for (const id of rd.artwork_image_ids) g.append(el("img", null, { src: mediaUrl(id), alt: "作品", loading: "lazy" }));
+    for (const u of artUrls) g.append(el("img", null, { src: u, alt: "作品", loading: "lazy" }));
     s.append(g);
   }
   if (tx.next_goals?.length || tx.home_practice?.length) {

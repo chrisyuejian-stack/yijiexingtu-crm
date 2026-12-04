@@ -3,7 +3,15 @@
 // 接口见冻结约定 v0.3.4 §4.1；集合类设置整体保存并带 version，冲突时刷新为最新内容。
 // 约束同 yx.js：只用 DOM 构造与 textContent，不写内联 style。
 
-const YXS_SUBJECT = { music_interest: "音乐 · 兴趣", music_exam: "音乐 · 艺考", art_interest: "美术 · 兴趣", art_exam: "美术 · 艺考" };
+const YXS_SUBJECT = {
+  music_interest: "音乐 · 兴趣",
+  music_exam: "音乐 · 艺考",
+  art_interest: "美术 · 兴趣",
+  art_exam: "美术 · 艺考",
+  dance_interest: "少儿舞蹈形体",
+  calligraphy_art: "书法国画",
+  vocal_host: "声乐与语言主持",
+};
 const YXS_FORM = { one_to_one: "一对一", small_class: "小班", group: "集体课", package: "课包", camp: "集训营" };
 const YXS_MODE = { per_unit: "按课时", per_term: "按期", per_semester: "按学期", per_month: "按月", package: "按课包" };
 const YXS_ANCHOR = { start: "起步阶段", normal: "常规阶段", on_node: "落在节点上", before_node: "节点前", after_node: "节点后" };
@@ -65,7 +73,7 @@ async function yxsSubjectBar(box, again) {
     t.title = "模板版本 " + x.pack_version;
     row.append(t);
   }
-  row.append(globalThis.ChannelV2.link("＋ 添加学科包", () => (location.hash = "inst-subjects")));
+  if (yxsCanWrite()) row.append(globalThis.ChannelV2.link("＋ 添加学科包", () => (location.hash = "inst-subjects")));
   box.append(row);
 }
 // 旧的跳转键（yx_profile 等）转成“招生工具”页签下对应的小页签。
@@ -78,6 +86,16 @@ function yxSettingsRoute(section) {
 }
 
 // ---------- 通用 ----------
+function yxsCanWrite() {
+  return enabled("settings", "write") || !!me.user?.roles?.some((r) => ["supervisor", "academic", "consultant"].includes(r));
+}
+function yxsHandleForbidden(e) {
+  if (e?.status === 403 || e?.code === "forbidden" || /没有.*权限/.test(String(e?.message || ""))) {
+    notice("当前账号角色暂不能直接保存该项机构设置，可通过右侧“用一句话改设置”提交修改卡片由主管确认，或联系主管操作。");
+    return true;
+  }
+  return false;
+}
 function yxsV() {
   return globalThis.ChannelV2;
 }
@@ -134,7 +152,7 @@ function yxsPrice(p) {
   if (p.mode === "package") return amount + " / " + (p.units_per_package || "?") + " 课时包";
   return amount + " " + (p.unit_label ? "/ " + p.unit_label : YXS_MODE[p.mode] || "");
 }
-// 保存时如遇版本冲突：提示并重新载入当前分类。
+// 保存时如遇版本冲突或权限拦截：友好提示而不抛未捕获异常。
 async function yxsSave(fn, again) {
   try {
     const r = await fn();
@@ -147,6 +165,7 @@ async function yxsSave(fn, again) {
       await again();
       return null;
     }
+    if (yxsHandleForbidden(e)) return null;
     throw e;
   }
 }
@@ -157,6 +176,7 @@ async function yxsUpload(path, data) {
   const result = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = Error(result.message || result.error || "上传失败");
+    e.status = res.status;
     e.code = result.message ? result.error : result.code;
     e.details = result.details;
     throw e;
@@ -201,6 +221,7 @@ async function yxSettingsSection(body, head, section, again) {
 
 // ---------- 学科模板 ----------
 async function yxsSubjects(body, again) {
+  const canWrite = yxsCanWrite();
   const list = await api("settings/subjects");
   const done = new Map(list.map((x) => [x.key, x]));
   const grid = el("div", null, { class: "yxs-cards" });
@@ -209,13 +230,20 @@ async function yxsSubjects(body, again) {
     card.append(el("strong", name));
     if (done.has(key)) card.append(el("p", "已导入 · 模板版本 " + done.get(key).pack_version, { class: "v-muted" }));
     else card.append(el("p", "未导入", { class: "v-muted" }));
-    card.append(
-      button(done.has(key) ? "重新导入（补齐缺少的项目）" : "导入模板", async () => {
-        await api("settings/subjects", "POST", { key });
-        notice("已导入 " + name, "success");
-        await again();
-      }, done.has(key) ? "" : "primary"),
-    );
+    if (canWrite) {
+      card.append(
+        button(done.has(key) ? "重新导入（补齐缺少的项目）" : "导入模板", async () => {
+          try {
+            await api("settings/subjects", "POST", { key });
+            notice("已导入 " + name, "success");
+            await again();
+          } catch (e) {
+            if (yxsHandleForbidden(e)) return;
+            notice(e.message || "暂未开放该学科模板，请先联系平台开通或自定义新增课程与维度。");
+          }
+        }, done.has(key) ? "" : "primary"),
+      );
+    }
     grid.append(card);
   }
   body.append(
@@ -231,7 +259,8 @@ async function yxsSubjects(body, again) {
 const yxsCourseState = { subject: "", q: "", inactive: false, limit: 50 };
 async function yxsCourses(body, again) {
   const st = yxsCourseState,
-    V = yxsV();
+    V = yxsV(),
+    canWrite = yxsCanWrite();
   const qs = new URLSearchParams({ limit: String(st.limit), offset: "0", include_inactive: st.inactive ? "1" : "0" });
   if (st.subject) qs.set("subject", st.subject);
   if (st.q) qs.set("q", st.q);
@@ -258,7 +287,8 @@ async function yxsCourses(body, again) {
   inactive.addEventListener("change", () => ((st.inactive = inactive.checked), again()));
   bar.append(tabs, el("span", null, { class: "v-spacer" }), q, tools);
   const top = el("div", null, { class: "yxs-course-top" });
-  top.append(el("span", null, { class: "v-spacer" }), button("导入 Excel", () => yxsImport(again)), button("＋ 新增课程", () => yxsCourseForm(null, again), "primary"));
+  top.append(el("span", null, { class: "v-spacer" }));
+  if (canWrite) top.append(button("导入 Excel", () => yxsImport(again)), button("＋ 新增课程", () => yxsCourseForm(null, again), "primary"));
   body.append(top, panel);
   panel.append(bar);
   const items = all.filter((c) => !st.group || (c.group || "其他") === st.group);
@@ -272,14 +302,16 @@ async function yxsCourses(body, again) {
     if (c.optional) name.append(el("span", "可选费用", { class: "yxv-tag" }));
     if (!c.active) name.append(el("span", "已停用", { class: "yxv-tag" }));
     const ops = el("div", null, { class: "yxs-ops" });
-    ops.append(V.link("编辑", () => yxsCourseForm(c, again)));
-    if (c.active)
-      ops.append(
-        V.link("停用", async () => {
-          if (!(await UI.confirm({ title: "停用“" + c.name + "”？", consequence: "新方案不能再选它；已有方案和历史价格保留。", danger: true }))) return;
-          await yxsSave(() => api("settings/courses/" + encodeURIComponent(c.id), "DELETE", { version: c.version }), again);
-        }),
-      );
+    if (canWrite) {
+      ops.append(V.link("编辑", () => yxsCourseForm(c, again)));
+      if (c.active)
+        ops.append(
+          V.link("停用", async () => {
+            if (!(await UI.confirm({ title: "停用“" + c.name + "”？", consequence: "新方案不能再选它；已有方案和历史价格保留。", danger: true }))) return;
+            await yxsSave(() => api("settings/courses/" + encodeURIComponent(c.id), "DELETE", { version: c.version }), again);
+          }),
+        );
+    }
     const priced = "pricing" in c;
     const p = c.pricing;
     const amt = p ? "¥" + Number(p.amount).toLocaleString("zh-CN", { maximumFractionDigits: 2 }) : "";
@@ -388,14 +420,19 @@ function yxsImport(again) {
       if (p.can_commit)
         result.append(
           button("确认导入 " + p.rows.length + " 门课程", async () => {
-            const r = await yxsUpload("settings/courses/import", { preview_id: p.preview_id, confirm: "true" });
-            notice("已导入 " + r.imported + " 门课程", "success");
-            await close();
-            await again();
+            try {
+              const r = await yxsUpload("settings/courses/import", { preview_id: p.preview_id, confirm: "true" });
+              notice("已导入 " + r.imported + " 门课程", "success");
+              await close();
+              await again();
+            } catch (e) {
+              if (!yxsHandleForbidden(e)) throw e;
+            }
           }, "primary"),
         );
     } catch (e) {
-      result.replaceChildren(el("p", e.message, { class: "yxs-warn" }));
+      if (!yxsHandleForbidden(e)) result.replaceChildren(el("p", e.message, { class: "yxs-warn" }));
+      else result.replaceChildren();
     }
   });
   panel.append(box);
@@ -403,7 +440,8 @@ function yxsImport(again) {
 
 // ---------- 阶段与规则 ----------
 async function yxsStages(body, again) {
-  const V = yxsV();
+  const V = yxsV(),
+    canWrite = yxsCanWrite();
   const [types, rules, courseRules, calendar] = await Promise.all([
     api("settings/stage-types?limit=200"),
     api("settings/stage-rules"),
@@ -411,7 +449,7 @@ async function yxsStages(body, again) {
     api("settings/calendar"),
   ]);
   const nodeName = Object.fromEntries((calendar.items || []).map((x) => [x.key, x.name]));
-  const p1 = V.panel("阶段类型", [el("span", null, { class: "v-spacer" }), V.link("＋ 新增阶段", () => yxsStageForm(null, calendar, again))]);
+  const p1 = V.panel("阶段类型", canWrite ? [el("span", null, { class: "v-spacer" }), V.link("＋ 新增阶段", () => yxsStageForm(null, calendar, again))] : []);
   const items = types.items || [];
   if (!items.length) p1.append(el("p", "还没有阶段。先在“学科模板”里导入。", { class: "v-muted v-pad" }));
   else
@@ -426,14 +464,16 @@ async function yxsStages(body, again) {
                 ? "落在“" + (nodeName[s.anchor_node] || s.anchor_node) + "”"
                 : YXS_ANCHOR[s.anchor];
           const ops = el("div", null, { class: "yxs-ops" });
-          ops.append(V.link("编辑", () => yxsStageForm(s, calendar, again)));
-          if (s.active)
-            ops.append(
-              V.link("停用", async () => {
-                if (!(await UI.confirm({ title: "停用阶段“" + s.name + "”？", consequence: "停用后新方案不会再自动带入这个阶段；已有方案不受影响。", danger: true }))) return;
-                await yxsSave(() => api("settings/stage-types", "DELETE", { id: s.id, version: s.version }), again);
-              }),
-            );
+          if (canWrite) {
+            ops.append(V.link("编辑", () => yxsStageForm(s, calendar, again)));
+            if (s.active)
+              ops.append(
+                V.link("停用", async () => {
+                  if (!(await UI.confirm({ title: "停用阶段“" + s.name + "”？", consequence: "停用后新方案不会再自动带入这个阶段；已有方案不受影响。", danger: true }))) return;
+                  await yxsSave(() => api("settings/stage-types", "DELETE", { id: s.id, version: s.version }), again);
+                }),
+              );
+          }
           return [YXS_SUBJECT[s.subject] || s.subject, s.name, (s.default_months.min === s.default_months.max ? s.default_months.min : s.default_months.min + "–" + s.default_months.max) + " 个月", where, s.active ? V.chip("启用", "ok") : V.chip("已停用", "muted"), ops];
         }),
       ),
@@ -441,21 +481,23 @@ async function yxsStages(body, again) {
   // 自动规则：5 个开关整体保存。
   const p2 = V.panel("自动规则"),
     f2 = el("form", null, { class: "yxs-pad" });
-  for (const [key, label] of YXS_RULES) yxsCheck(f2, label, key, rules.rules?.[key]);
-  submit(f2, "保存规则", () =>
-    yxsSave(
-      () =>
-        api("settings/stage-rules", "PUT", {
-          version: rules.version,
-          rules: Object.fromEntries(YXS_RULES.map(([k]) => [k, !!f2.elements[k].checked])),
-        }),
-      again,
-    ),
-  );
+  for (const [key, label] of YXS_RULES) yxsCheck(f2, label, key, rules.rules?.[key]).disabled = !canWrite;
+  if (canWrite) {
+    submit(f2, "保存规则", () =>
+      yxsSave(
+        () =>
+          api("settings/stage-rules", "PUT", {
+            version: rules.version,
+            rules: Object.fromEntries(YXS_RULES.map(([k]) => [k, !!f2.elements[k].checked])),
+          }),
+        again,
+      ),
+    );
+  }
   p2.append(f2);
   // 选课规则
   const stageName = Object.fromEntries(items.map((s) => [s.id, s.name]));
-  const p3 = V.panel("选课规则", [el("span", null, { class: "v-spacer" }), V.link("＋ 新增规则", () => yxsCourseRuleForm(null, courseRules, items, again))]);
+  const p3 = V.panel("选课规则", canWrite ? [el("span", null, { class: "v-spacer" }), V.link("＋ 新增规则", () => yxsCourseRuleForm(null, courseRules, items, again))] : []);
   const cr = courseRules.items || [];
   if (!cr.length) p3.append(el("p", "还没有选课规则：每个阶段必选哪些课、推荐哪些课、课时范围。", { class: "v-muted v-pad" }));
   else {
@@ -940,7 +982,8 @@ const yxsGalleryState = { tag: "" };
 const YXS_CONSENT = "家长已同意展示";
 async function yxsGallery(body, again) {
   const st = yxsGalleryState,
-    V = yxsV();
+    V = yxsV(),
+    canWrite = yxsCanWrite();
   const data = await api("gallery?limit=200" + (st.tag ? "&tag=" + encodeURIComponent(st.tag) : ""));
   const bar = el("div", null, { class: "yxs-bar" });
   const tag = el("input", null, { type: "search", placeholder: "按标签筛选，如“作品”", "aria-label": "按标签筛选" });
@@ -953,7 +996,8 @@ async function yxsGallery(body, again) {
   const full = sto && sto.complete && sto.used >= sto.limit;
   // 旧图分批统计：没统计完时过几秒再取一次（每次后端最多核对 20 张）。
   if (sto && !sto.complete) setTimeout(() => document.contains(bar) && again(), 2500);
-  bar.append(tag, el("span", null, { class: "v-spacer" }), ...(usage ? [usage] : []), button("上传图片", () => (full ? notice("图库已满：请先删除不用的图片，或联系平台扩容") : yxsUploadForm(again)), "primary"));
+  bar.append(tag, el("span", null, { class: "v-spacer" }), ...(usage ? [usage] : []));
+  if (canWrite) bar.append(button("上传图片", () => (full ? notice("图库已满：请先删除不用的图片，或联系平台扩容") : yxsUploadForm(again)), "primary"));
   body.append(bar);
   const items = data.items || [];
   if (!items.length) return body.append(UI.empty({ text: st.tag ? "没有这个标签的图片。" : "还没有图片。支持 PNG、JPG、WebP，单张不超过 2MB。" }));
@@ -965,15 +1009,21 @@ async function yxsGallery(body, again) {
     const tags = el("div", null, { class: "yxs-tags" });
     for (const t of g.tags) tags.append(V.chip(t, t === YXS_CONSENT ? "ok" : "muted"));
     const ops = el("div", null, { class: "yxs-ops" });
-    ops.append(
-      V.link("改标签", () => yxsTagForm(g, again)),
-      V.link("删除", async () => {
-        if (!(await UI.confirm({ title: "删除这张图片？", consequence: "如果品牌、方案或报告已经用到它，只会从图库隐藏，已用到的地方不受影响。", danger: true }))) return;
-        const r = await api("gallery/" + encodeURIComponent(g.id), "DELETE", { version: g.version });
-        notice(r.hidden ? "已从图库隐藏（仍被引用）" : "已删除", "success");
-        await again();
-      }),
-    );
+    if (canWrite) {
+      ops.append(
+        V.link("改标签", () => yxsTagForm(g, again)),
+        V.link("删除", async () => {
+          if (!(await UI.confirm({ title: "删除这张图片？", consequence: "如果品牌、方案或报告已经用到它，只会从图库隐藏，已用到的地方不受影响。", danger: true }))) return;
+          try {
+            const r = await api("gallery/" + encodeURIComponent(g.id), "DELETE", { version: g.version });
+            notice(r.hidden ? "已从图库隐藏（仍被引用）" : "已删除", "success");
+            await again();
+          } catch (e) {
+            if (!yxsHandleForbidden(e)) throw e;
+          }
+        }),
+      );
+    }
     cap.append(tags, el("small", g.width + "×" + g.height, { class: "v-muted" }), ops);
     card.append(cap);
     grid.append(card);
@@ -995,7 +1045,12 @@ function yxsUploadForm(again) {
     if (f.size > 2 * 1024 * 1024) throw Error("图片不能超过 2MB");
     const tags = yxsLines(d.tags.replace(/[,，]/g, "\n"));
     if (consent.checked) tags.push(YXS_CONSENT);
-    await yxsUpload("gallery", { file: f, tags: JSON.stringify(tags) });
+    try {
+      await yxsUpload("gallery", { file: f, tags: JSON.stringify(tags) });
+    } catch (e) {
+      if (yxsHandleForbidden(e)) return;
+      throw e;
+    }
     notice("已上传", "success");
     await close();
     await again();
@@ -1022,6 +1077,7 @@ function yxsTagForm(g, again) {
 // ---------- 品牌（主色与咨询二维码）----------
 // 由“机构信息”分类调用：名称、Logo、登录背景由平台维护，机构只改主色和二维码。
 async function yxsBrandEditor(body, again) {
+  const canWrite = yxsCanWrite();
   let b;
   try {
     b = await api("settings/brand");
@@ -1040,6 +1096,7 @@ async function yxsBrandEditor(body, again) {
   form.append(el("h3", "主色与咨询二维码"));
   const color = field(form, "主色", "primary_color", "color", /^#[0-9a-f]{6}$/i.test(b.primary_color || "") ? b.primary_color : "#6A35B8", false);
   color.classList.add("yxs-color");
+  color.disabled = !canWrite;
   const pickRow = el("div", null, { class: "yxs-qr" });
   const initialQr = b.qr_image_id || null;
   let qr = initialQr;
@@ -1049,42 +1106,46 @@ async function yxsBrandEditor(body, again) {
     preview.replaceChildren(url ? el("img", null, { src: url, alt: "咨询二维码" }) : el("span", "未设置", { class: "v-muted" }));
     if (clearBtn) clearBtn.hidden = !qr;
   };
-  pickRow.append(
-    preview,
-    button("从图库选择", async () => {
-      const list = await api("gallery?limit=200");
-      const { panel, close } = drawer("选择咨询二维码");
-      const grid = el("div", null, { class: "yxs-gallery is-pick" });
-      for (const g of list.items || []) {
-        const x = el("button", null, { type: "button", class: "yxs-photo" });
-        x.append(el("img", null, { src: g.url, alt: g.tags.join("、") || "图片" }));
-        x.addEventListener("click", async () => {
-          qr = g.id;
-          showQr(g.url);
-          await close();
-        });
-        grid.append(x);
-      }
-      if (!list.items?.length) grid.append(el("p", "图库里还没有图片，请先到“机构设置 › 品牌与图库”上传二维码图片。", { class: "v-muted" }));
-      panel.append(grid);
-    }),
-  );
-  clearBtn = button("清除二维码", () => {
-    qr = null;
-    showQr(null);
-  });
-  pickRow.append(clearBtn);
+  pickRow.append(preview);
+  if (canWrite) {
+    pickRow.append(
+      button("从图库选择", async () => {
+        const list = await api("gallery?limit=200");
+        const { panel, close } = drawer("选择咨询二维码");
+        const grid = el("div", null, { class: "yxs-gallery is-pick" });
+        for (const g of list.items || []) {
+          const x = el("button", null, { type: "button", class: "yxs-photo" });
+          x.append(el("img", null, { src: g.url, alt: g.tags.join("、") || "图片" }));
+          x.addEventListener("click", async () => {
+            qr = g.id;
+            showQr(g.url);
+            await close();
+          });
+          grid.append(x);
+        }
+        if (!list.items?.length) grid.append(el("p", "图库里还没有图片，请先到“机构设置 › 品牌与图库”上传二维码图片。", { class: "v-muted" }));
+        panel.append(grid);
+      }),
+    );
+    clearBtn = button("清除二维码", () => {
+      qr = null;
+      showQr(null);
+    });
+    pickRow.append(clearBtn);
+  }
   showQr(b.qr_url);
   const qrField = el("div", null, { class: "ui-field field" });
   qrField.append(el("span", "咨询二维码", { class: "ui-field-label" }), pickRow);
   form.append(qrField);
-  submit(form, "保存", () =>
-    yxsSave(() => {
-      const patch = { version: b.version, primary_color: color.value.toUpperCase() };
-      if (qr !== initialQr) patch.qr_image_id = qr;
-      return api("settings/brand", "PATCH", patch);
-    }, again),
-  );
+  if (canWrite) {
+    submit(form, "保存", () =>
+      yxsSave(() => {
+        const patch = { version: b.version, primary_color: color.value.toUpperCase() };
+        if (qr !== initialQr) patch.qr_image_id = qr;
+        return api("settings/brand", "PATCH", patch);
+      }, again),
+    );
+  }
   body.append(form);
 }
 
@@ -1128,12 +1189,12 @@ async function yxsChanges(body, again) {
           notice("已" + label, "success");
         } catch (e) {
           if (e.code === "change_stale") notice("相关设置已被修改过，这张卡片不能再" + label + "。");
-          else throw e;
+          else if (!yxsHandleForbidden(e)) throw e;
         }
         await again();
       }, kind);
-    if (ch.status === "pending") ops.append(act("批准", "approve", "primary"), act("拒绝", "reject"));
-    if (ch.status === "approved") ops.append(act("撤回", "revert", "", { title: "撤回这次修改？", consequence: "相关设置回到修改前的内容。之后如果有人又改过，就不能撤回。", danger: true }));
+    if (ch.status === "pending" && enabled("settings", "write")) ops.append(act("批准", "approve", "primary"), act("拒绝", "reject"));
+    if (ch.status === "approved" && enabled("settings", "write")) ops.append(act("撤回", "revert", "", { title: "撤回这次修改？", consequence: "相关设置回到修改前的内容。之后如果有人又改过，就不能撤回。", danger: true }));
     if (ops.children.length) card.append(ops);
     body.append(card);
   }

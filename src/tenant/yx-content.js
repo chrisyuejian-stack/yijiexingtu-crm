@@ -17,10 +17,85 @@ const YXC_ICON = { article: "book", moments: "users", xhs: "edit", poster_text: 
 const YXC_BANNED = ["最好", "最佳", "第一", "顶级", "包过", "保过", "保证", "100%", "百分百", "国家级", "唯一", "首选", "万能", "绝对"];
 const yxcListState = { type: "", status: "", author: "", q: "" };
 
+const YXC_CH_TONE = { article: "is-purple", xhs: "is-rose", moments: "is-amber", group_notice: "is-green", poster_text: "is-blue", event_invite: "is-slate" };
+const YXC_ST_BADGE = { draft: ["草稿", "is-slate"], ready: ["待发布", "is-amber"], copied: ["已复制", "is-blue"], published: ["已发布", "is-green"] };
+const YXC_STARTERS = [
+  {
+    type: "article",
+    thumb: "is-obsidian",
+    miniTag: "微信公众号长文",
+    miniTitle: "春季招生 · 为什么学艺术重在体系",
+    miniLines: ["01 科学的阶段成长体系", "02 课堂实景与师资保障", "03 限时潜能测评与试听邀约"],
+    miniFoot: "导语引用 · 双章节拆解 · 扫码转化栏",
+    title: "公众号深度推文",
+    desc: "痛点共鸣导语 + 阶段体系与师资拆解 + 限时到店福利，一键复制到公众号",
+    cta: "一键起草推文 ›",
+    docTitle: "春季招生 · 为什么学艺术重在体系",
+    blocks: [
+      { type: "quote", text: "很多家长在给孩子挑选艺术班时都会问：同样是每周一节课，为什么有的孩子越学越自信、舞台表现力稳步提升？答案往往不在盲目堆砌时长，而在清晰可见的阶段成长体系。" },
+      { type: "heading", text: "一、科学的阶段成长体系", level: 2 },
+      { type: "paragraph", text: "我们按孩子的年龄特点与认知规律拆解学习路径：从启蒙期的兴趣唤醒与审美感知，到进阶期的基本功扎实训练，再到展演与考级阶段的综合表现力打磨，每一阶段都有明确目标与作品沉淀。" },
+      { type: "heading", text: "二、课堂实景与师资保障", level: 2 },
+      { type: "list", ordered: false, items: ["专业全职师资团队执教，具备丰富一线少儿美育与舞台指导经验", "一对一与精品小班精细反馈，每节课同步练习要点，家校沟通透明省心", "定期举办阶段音乐会、画展与汇报展演，让孩子的点滴进步被看见"] },
+      { type: "paragraph", text: "【限时福利】本周预约到店可享一对一专业潜能测评与试听体验，欢迎扫码咨询顾问老师。" },
+    ],
+  },
+  {
+    type: "xhs",
+    thumb: "is-rose",
+    miniTag: "小红书 3:4 笔记",
+    miniTitle: "选艺术班不踩坑！看这 4 点就够了",
+    miniLines: ["✦ 真实试听细节怎么看", "✦ 4 条选班干货避坑清单", "✦ 互动钩子 + 热门话题标签"],
+    miniFoot: "#艺术启蒙 #琴童日常 #美育成长",
+    title: "小红书 3:4 爆款种草卡",
+    desc: "吸睛封面标题 + 4 点选班干货清单 + 话题标签，支持导出高清长图",
+    cta: "生成种草笔记 ›",
+    docTitle: "选艺术班不踩坑！看这 4 点就够了",
+    blocks: [
+      { type: "quote", text: "陪孩子试听了好多家艺术机构才明白：真正值得长期坚持的课堂，进门看这 4 个细节就够了！" },
+      { type: "list", ordered: true, items: ["看老师会不会引导：不是生硬纠正动作，而是先保护孩子的表达欲与好奇心", "看课程有没有阶段目标：每学期学什么、达到什么程度，规划清清楚楚", "看课后有没有专业反馈：上完课能收到具体练习要点，家长回家陪练不焦虑", "看展示机会多不多：定期汇报演出与作品展，帮孩子自然建立舞台自信"] },
+      { type: "paragraph", text: "如果你也在为孩子挑合适的启蒙或进阶班，欢迎在评论区留言「年龄+意向方向」，或私信预约本周一对一体验课～" },
+      { type: "paragraph", text: "#艺术启蒙 #琴童日常 #美育成长" },
+    ],
+  },
+  {
+    type: "moments",
+    thumb: "is-coral",
+    miniTag: "朋友圈动态",
+    miniTitle: "黄金前3行钩子 + 九宫格配图文案",
+    miniLines: ["前3行不折叠吸睛开场", "课堂高光与预约短句", "1–9 号九宫格配图落位指南"],
+    miniFoot: "顾问高频发圈 · 高互动转化",
+    title: "朋友圈九宫格高转化快讯",
+    desc: "黄金前 3 行不折叠钩子 + 九宫格实拍配图指南，顾问复制即可发圈",
+    cta: "生成发圈文案 ›",
+    docTitle: "新学期体验课开放预约 · 课堂高光瞬间",
+    blocks: [
+      { type: "paragraph", text: "专注的眼神，是课堂上动人的风景 ✨\n很多家长问几岁开始学合适？其实当孩子愿意静下心倾听与表达，就是好的起点。\n本周新开时段仅余少量体验名额，私信留「年龄+方向」即可为您预留一对一测评时段 👇" },
+      { type: "list", ordered: false, items: ["配图建议：1-3 课堂专注瞬间 / 4-6 学员作品或舞台照 / 7-8 家长好评 / 9 顾问预约二维码"] },
+    ],
+  },
+  {
+    type: "group_notice",
+    thumb: "is-sage",
+    miniTag: "家长群通知",
+    miniTitle: "考级报名 / 阶段汇演 / 调休温馨通知",
+    miniLines: ["时间地点与场次安排清晰", "需准备教材与演出服清单", "群内接龙与请假协调说明"],
+    miniFoot: "教务与顾问群发标准模板",
+    title: "家长群教务/活动通知",
+    desc: "考级报名、阶段汇演、节假日调休标准通知格式，要素齐全一键群发",
+    cta: "起草群通知 ›",
+    docTitle: "本周课程与阶段活动温馨通知",
+    blocks: [
+      { type: "heading", text: "【温馨通知】本周课程与活动安排", level: 2 },
+      { type: "list", ordered: false, items: ["时间：请填写具体日期时段", "地点：校区音乐厅 / 教学区", "需准备物品：教材、作品袋或演出服"] },
+      { type: "paragraph", text: "请各位家长查收并在群内接龙回复，如需请假或协调时间请私信教务/顾问老师。" },
+    ],
+  },
+];
+
 // ---------- 列表 ----------
 async function yxContentPage(c) {
-  const st = yxcListState,
-    V = globalThis.ChannelV2;
+  const st = yxcListState;
   const [all, scenes, accounts] = await Promise.all([
     api("content?limit=200"),
     api("content/scenes").catch(() => ({ items: [] })),
@@ -39,7 +114,6 @@ async function yxContentPage(c) {
     );
     vHead.actions(enabled("content", "write") ? button("＋ 新建内容", () => yxContentEditor(null, () => yxContentPage(c)), "primary") : null);
   } else {
-    // 顶部：说明 + 今日 AI + 新建
     const top = el("div", null, { class: "yxv-top" });
     const intro = el("div");
     intro.append(el("p", "招生内容工坊", { class: "yx-eyebrow" }), el("p", "公众号、朋友圈、小红书、海报文字、家长群通知。事实只取机构档案和你勾选的资料。", { class: "v-muted" }));
@@ -49,84 +123,207 @@ async function yxContentPage(c) {
     top.append(intro, right);
     c.append(top);
   }
-  // 从场景开始
-  const list = (scenes.items || []).filter((x) => x.months?.length || x.subject).slice(0, 4);
-  if (list.length && enabled("content", "write")) {
-    const h = el("div", null, { class: "yxv-sec-head" });
-    h.append(el("h2", "从场景开始"), el("span", "按学科模板的节点和课程库推荐", { class: "v-muted" }));
-    const grid = el("div", null, { class: "yxv-scenes" });
-    const now = new Date().getMonth() + 1;
-    for (const x of list) {
-      const card = el("button", null, { type: "button", class: "yxv-scene" });
-      const big = el("div", null, { class: "yxv-scene-big" });
-      if (x.months?.length) {
-        const next = [...x.months].sort((a, b) => ((a - now + 12) % 12) - ((b - now + 12) % 12))[0];
-        big.append(el("b", String(next), { class: "yx-num" }), el("small", "月节点"));
-      } else big.append(el("b", String(x.required?.length || 0), { class: "yx-num" }), el("small", "个必有小节"));
-      const body = el("div");
-      body.append(el("strong", x.name.split(" / ")[0]), el("p", (x.required || []).join("、") || "按节点安排起草", { class: "v-muted" }), el("span", "开始起草 ›", { class: "yxv-link" }));
-      card.append(big, body);
-      card.addEventListener("click", () => yxContentEditor(null, () => yxContentPage(c), { scene: x.id, subject: x.subject }));
-      grid.append(card);
-    }
-    c.append(h, grid);
-  }
-  // 表格
   const items = all.items || [];
+  // 1. 顶部 KPI 概览条
+  const kpis = el("div", null, { class: "yx-studio-kpis" });
+  const doneCount = items.filter((x) => ["ready", "copied", "published"].includes(x.status)).length;
+  const pubCount = items.filter((x) => x.status === "published").length;
+  const artXhsCount = items.filter((x) => x.type === "article" || x.type === "xhs").length;
+  const socialNoticeCount = items.filter((x) => x.type === "moments" || x.type === "group_notice").length;
+  for (const [label, val, sub] of [
+    ["全部营销物料", String(items.length), "草稿 " + items.filter((x) => x.status === "draft").length + " · 覆盖 6 类渠道"],
+    ["已定稿与发布", String(doneCount), "已发布 " + pubCount + " · 待发/已复制 " + (doneCount - pubCount)],
+    ["公众号与小红书图文", String(artXhsCount), "公众号 " + items.filter((x) => x.type === "article").length + " · 小红书 " + items.filter((x) => x.type === "xhs").length],
+    ["朋友圈与家长群通知", String(socialNoticeCount), "朋友圈 " + items.filter((x) => x.type === "moments").length + " · 群通知 " + items.filter((x) => x.type === "group_notice").length],
+  ]) {
+    const card = el("div", null, { class: "yx-studio-kpi" });
+    card.append(el("span", label, { class: "yx-studio-kpi-label" }), el("strong", val, { class: "yx-studio-kpi-val yx-num" }), el("small", sub, { class: "yx-studio-kpi-sub" }));
+    kpis.append(card);
+  }
+  c.append(kpis);
+
+  // 2. 常驻 4 大核心渠道视觉起步画廊（零学科包也可一键创建）
+  if (enabled("content", "write")) {
+    const tplSec = el("section", null, { class: "yx-tpl-section" });
+    const tplHead = el("div", null, { class: "yx-tpl-head" });
+    tplHead.append(el("h2", "从四大高频渠道模板开始"), el("span", "无需预先配置学科包，点选卡片即生成完整结构初稿并进入编辑器", { class: "v-muted" }));
+    const tplGrid = el("div", null, { class: "yx-tpl-grid" });
+    let creating = false;
+    for (const tpl of YXC_STARTERS) {
+      const card = el("button", null, { type: "button", class: "yx-tpl-card" });
+      const thumb = el("div", null, { class: "yx-tpl-thumb " + tpl.thumb });
+      const lines = el("div", null, { class: "yx-tpl-mini-lines" });
+      for (const ln of tpl.miniLines) lines.append(el("span", ln, { class: "yx-tpl-mini-line" }));
+      thumb.append(el("span", tpl.miniTag, { class: "yx-tpl-mini-tag" }), el("strong", tpl.miniTitle, { class: "yx-tpl-mini-title" }), lines, el("span", tpl.miniFoot, { class: "yx-tpl-mini-foot" }));
+      const meta = el("div", null, { class: "yx-tpl-meta" });
+      meta.append(el("strong", tpl.title, { class: "yx-tpl-title" }), el("p", tpl.desc, { class: "yx-tpl-desc" }), el("span", tpl.cta, { class: "yx-tpl-cta" }));
+      card.append(thumb, meta);
+      card.addEventListener("click", async () => {
+        if (creating) return;
+        creating = true;
+        try {
+          const subs = await api("settings/subjects").catch(() => []);
+          const subject = subs[0]?.key || "music_interest";
+          const created = await api("content", "POST", {
+            text_format: "inline_v1",
+            type: tpl.type,
+            subject,
+            scene: null,
+            title: tpl.docTitle,
+            brief: "",
+            sources: { profile: true, course_ids: [], gallery_tags: [], prices: false },
+            blocks: yxcClean(yxClone(tpl.blocks)),
+            applied_suggestion_ids: [],
+          });
+          await yxContentEditor(created.id, () => yxContentPage(c));
+        } catch (e) {
+          notice(e.message || "创建营销物料失败");
+        } finally {
+          creating = false;
+        }
+      });
+      tplGrid.append(card);
+    }
+    tplSec.append(tplHead, tplGrid);
+    c.append(tplSec);
+
+    // 保留全部日历月节点与学科场景快捷芯片（不截断前 4 项）
+    const sceneList = (scenes.items || []).filter((x) => x.months?.length || x.subject);
+    if (sceneList.length) {
+      const h = el("div", null, { class: "yxv-sec-head" });
+      h.append(el("h2", "按教学日历与场景节点起草"), el("span", "结合本机构已导入学科的考级、汇演与假期节点", { class: "v-muted" }));
+      const grid = el("div", null, { class: "yxv-scenes" });
+      const now = new Date().getMonth() + 1;
+      for (const x of sceneList) {
+        const card = el("button", null, { type: "button", class: "yxv-scene" });
+        const big = el("div", null, { class: "yxv-scene-big" });
+        if (x.months?.length) {
+          const next = [...x.months].sort((a, b) => ((a - now + 12) % 12) - ((b - now + 12) % 12))[0];
+          big.append(el("b", String(next), { class: "yx-num" }), el("small", "月节点"));
+        } else big.append(el("b", String(x.required?.length || 0), { class: "yx-num" }), el("small", "个必有小节"));
+        const body = el("div");
+        body.append(el("strong", x.name.split(" / ")[0]), el("p", (x.required || []).join("、") || "按节点安排起草", { class: "v-muted" }), el("span", "开始起草 ›", { class: "yxv-link" }));
+        card.append(big, body);
+        card.addEventListener("click", () => yxContentEditor(null, () => yxContentPage(c), { scene: x.id, subject: x.subject }));
+        grid.append(card);
+      }
+      c.append(h, grid);
+    }
+  }
+
+  // 3. 营销物料视觉卡片库 & 实时搜索筛选
   const box = el("div", null, { class: "v-panel yxv-table-box" });
   const bar = el("div", null, { class: "yxv-filter" });
   const tabs = el("div", null, { class: "yxv-seg" });
+  const tabBtns = [];
   for (const [k, t] of [["", "全部"], ...YXC_TYPES]) {
     const n = k ? items.filter((x) => x.type === k).length : items.length;
-    const b = el("button", null, { type: "button", "aria-pressed": String(st.type === k) });
+    const b = el("button", null, { type: "button", "aria-pressed": String(st.type === k), "data-type": k });
     b.append(t + " ", el("span", String(n), { class: "v-muted" }));
-    b.addEventListener("click", () => ((st.type = k), yxContentPage(c)));
+    b.addEventListener("click", () => {
+      st.type = k;
+      for (const btn of tabBtns) btn.setAttribute("aria-pressed", String(btn.dataset.type === st.type));
+      renderCards();
+    });
+    tabBtns.push(b);
     tabs.append(b);
   }
   const q = el("input", null, { type: "search", placeholder: "搜内容标题", "aria-label": "搜索内容", class: "yxv-search" });
   q.value = st.q;
-  q.addEventListener("change", () => ((st.q = q.value.trim()), yxContentPage(c)));
+  q.addEventListener("input", () => {
+    st.q = q.value.trim();
+    renderCards();
+  });
+  q.addEventListener("change", () => {
+    st.q = q.value.trim();
+    renderCards();
+  });
   const ss = el("select", null, { "aria-label": "状态" });
   ss.append(el("option", "状态：全部", { value: "" }));
   for (const [k, [t]] of Object.entries(YXC_STATUS)) ss.append(el("option", "状态：" + t, { value: k }));
   ss.value = st.status;
-  ss.addEventListener("change", () => ((st.status = ss.value), yxContentPage(c)));
+  ss.addEventListener("change", () => {
+    st.status = ss.value;
+    renderCards();
+  });
   const au = el("select", null, { "aria-label": "作者" });
   au.append(el("option", "作者：全部", { value: "" }));
-  for (const id of [...new Set(items.map((x) => x.author_id))]) au.append(el("option", "作者：" + (people.get(id) || "同事"), { value: id }));
+  for (const id of [...new Set(items.map((x) => x.author_id).filter(Boolean))]) au.append(el("option", "作者：" + (people.get(id) || "同事"), { value: id }));
   au.value = st.author;
-  au.addEventListener("change", () => ((st.author = au.value), yxContentPage(c)));
+  au.addEventListener("change", () => {
+    st.author = au.value;
+    renderCards();
+  });
   bar.append(tabs, el("span", null, { class: "v-spacer" }), q, ss, au);
-  box.append(bar);
-  const kw = st.q.toLowerCase();
-  const rows = items.filter((x) => (!st.type || x.type === st.type) && (!st.status || x.status === st.status) && (!st.author || x.author_id === st.author) && (!kw || String(x.title || "").toLowerCase().includes(kw)));
-  if (!rows.length) box.append(el("p", items.length ? "没有符合筛选条件的内容。" : "还没有内容。从上面的场景开始，或点“新建内容”。", { class: "v-muted v-pad" }));
-  else {
-    const t = el("table", null, { class: "yxv-table" });
-    const hr = el("tr");
-    for (const h of ["标题", "类型", "场景", "状态", "作者", "更新"]) hr.append(el("th", h));
-    const tb = el("tbody");
-    const sceneName = (id) => (scenes.items || []).find((x) => x.id === id)?.name.split(" / ")[0] || "—";
-    for (const d of rows) {
-      const tr = el("tr", null, { tabindex: "0" });
-      const ti = el("td", null, { class: "yxv-title-cell" });
-      const ic = el("span", null, { class: "yxv-ico" });
-      ic.append(UI.icon(YXC_ICON[d.type] || "book"));
-      ti.append(ic, el("span", d.title || "（未命名）"));
-      const s = YXC_STATUS[d.status] || [d.status, "muted"];
-      const stc = el("td");
-      stc.append(el("span", s[0], { class: "yx-dot is-" + s[1] }));
-      tr.append(ti, el("td", yxcTypeName(d.type)), el("td", sceneName(d.scene), { class: "v-muted" }), stc, el("td", people.get(d.author_id) || "同事"), el("td", yxhAgo(d.updated_at), { class: "v-muted" }));
-      const open = () => yxContentEditor(d.id, () => yxContentPage(c));
-      tr.addEventListener("click", open);
-      tr.addEventListener("keydown", (e) => e.key === "Enter" && open());
-      tb.append(tr);
+  const listHost = el("div");
+  box.append(bar, listHost);
+
+  const sceneName = (id) => (scenes.items || []).find((x) => x.id === id)?.name.split(" / ")[0] || "";
+  function renderCards() {
+    const kw = st.q.toLowerCase();
+    const rows = items.filter((x) => {
+      if (st.type && x.type !== st.type) return false;
+      if (st.status && x.status !== st.status) return false;
+      if (st.author && x.author_id !== st.author) return false;
+      if (!kw) return true;
+      const ex = x.excerpt || x.summary || (Array.isArray(x.blocks) ? yxcText(x.blocks) : "");
+      return String(x.title || "").toLowerCase().includes(kw) || String(ex).toLowerCase().includes(kw);
+    });
+    listHost.replaceChildren();
+    if (!rows.length) {
+      listHost.append(el("p", items.length ? "没有符合筛选条件的内容。" : "还没有营销物料。可点选上方渠道模板一键生成，或点右上角“＋ 新建内容”。", { class: "v-muted v-pad" }));
+      return;
     }
-    const th = el("thead");
-    th.append(hr);
-    t.append(th, tb);
-    box.append(t);
+    const cards = el("div", null, { class: "yx-content-cards" });
+    for (const d of rows) {
+      const card = el("article", null, { class: "yx-content-card", tabindex: "0" });
+      const topRow = el("div", null, { class: "yx-content-card-top" });
+      const chBadge = el("span", YXC_EN[d.type] || yxcTypeName(d.type), { class: "yx-badge " + (YXC_CH_TONE[d.type] || "is-purple") });
+      const stInfo = YXC_ST_BADGE[d.status] || [d.status || "草稿", "is-slate"];
+      const stBadge = el("span", stInfo[0], { class: "yx-badge " + stInfo[1] });
+      const scName = d.scene ? sceneName(d.scene) : "";
+      topRow.append(chBadge, ...(scName ? [el("span", scName, { class: "yx-badge is-slate" })] : []), el("span", null, { class: "v-spacer" }), stBadge);
+
+      const titleEl = el("h3", d.title || "（未命名）", { class: "yx-content-card-title" });
+      const rawEx = d.excerpt || d.summary || (Array.isArray(d.blocks) ? yxcText(d.blocks) : "") || d.brief || "";
+      const cleanEx = String(rawEx).replace(/\s+/g, " ").trim() || "暂无正文摘要，点击“打开编辑”补充内容或使用 AI 起草。";
+      const excerptEl = el("p", cleanEx, { class: "yx-content-card-excerpt" });
+
+      const foot = el("div", null, { class: "yx-content-card-foot" });
+      const meta = el("small", (people.get(d.author_id) || "同事") + " · " + yxhAgo(d.updated_at), { class: "v-muted" });
+      const acts = el("div", null, { class: "yxv-btnrow" });
+      const open = () => yxContentEditor(d.id, () => yxContentPage(c));
+      const copyBtn = button("复制文案", async (e) => {
+        e?.stopPropagation?.();
+        try {
+          const full = Array.isArray(d.blocks) ? d : await api("content/" + encodeURIComponent(d.id));
+          const txt = yxcText(full.blocks || []).trim() || String(full.title || "").trim();
+          if (!txt) return notice("正文还是空的，请先打开编辑补充内容");
+          await yxcCopyText(txt);
+        } catch (err) {
+          notice(err.message || "复制失败");
+        }
+      });
+      const editBtn = button("打开编辑", (e) => {
+        e?.stopPropagation?.();
+        open();
+      }, "primary");
+      acts.append(copyBtn, editBtn);
+      foot.append(meta, el("span", null, { class: "v-spacer" }), acts);
+
+      card.append(topRow, titleEl, excerptEl, foot);
+      card.addEventListener("click", (e) => {
+        if (e.target.closest?.("button")) return;
+        open();
+      });
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.target.closest?.("button")) open();
+      });
+      cards.append(card);
+    }
+    listHost.append(cards);
   }
+  renderCards();
   c.append(box);
 }
 // 今日 AI：快速 / 深度两条小进度条（设计稿 v3）
@@ -172,7 +369,7 @@ async function yxContentEditor(id, onClose, preset) {
     st.subjects = subjects;
     st.doc = id
       ? await api("content/" + encodeURIComponent(id))
-      : { type: "article", subject: preset?.subject || subjects[0]?.key || null, scene: preset?.scene || null, title: "", brief: "", sources: { profile: true, course_ids: [], gallery_tags: [], prices: false }, blocks: [], status: "draft", applied_suggestion_ids: [] };
+      : { type: preset?.type || "article", subject: preset?.subject || subjects[0]?.key || "music_interest", scene: preset?.scene || null, title: preset?.title || "", brief: "", sources: { profile: true, course_ids: [], gallery_tags: [], prices: false }, blocks: preset?.blocks ? yxClone(preset.blocks) : [], status: "draft", applied_suggestion_ids: [] };
     if (id) st.savedAt = st.doc.updated_at;
     await yxcLoadRefs(st);
     st.styles = await api("styles?doc_type=article")
@@ -251,7 +448,7 @@ function yxcRender(shell, st, close, rerender) {
   const crumbs = el("nav", null, { class: "yxv-crumbs", "aria-label": "位置" });
   const back = button("‹ 返回", close);
   back.classList.add("yxv-back");
-  crumbs.append(back, V.link("招生", close), el("span", "›", { "aria-hidden": "true" }), V.link("招生内容", close), el("span", "›", { "aria-hidden": "true" }));
+  crumbs.append(back, V.link("招生", close), el("span", "›", { "aria-hidden": "true" }), V.link("营销物料", close), el("span", "›", { "aria-hidden": "true" }));
   for (const x of [...crumbs.children].slice(1)) x.classList.add("yxv-crumb");
   const title = el("input", null, { type: "text", class: "yxv-title-input", "aria-label": "内容标题", value: doc.title || "", placeholder: "给这篇内容起个名字", maxlength: "80" });
   title.disabled = ro;
@@ -1198,19 +1395,84 @@ function yxcArea(value, label, on, ro, rows = 3) {
 }
 
 function yxcPickImage(st, done) {
-  if (!st.gallery.length) return notice("图库里还没有图片，先到“机构设置 → 图库”上传");
+  st.gallery ||= [];
   const view = UI.drawer({ title: "选一张图库图片" });
-  const grid = el("div", null, { class: "yxs-gallery" });
-  for (const g of st.gallery) {
-    const b = el("button", null, { type: "button", class: "yxc-pick" });
-    b.append(el("img", null, { src: g.url, alt: (g.tags || []).join("、") || "图库图片", loading: "lazy" }));
-    b.addEventListener("click", () => {
-      view.close?.();
-      done(g.id);
-    });
-    grid.append(b);
+  const uploadBar = el("div", null, { class: "yx-upload-bar" });
+  const fileInput = el("input", null, { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: "hidden", "aria-label": "选择本地图片或二维码" });
+  const tagSel = el("select", null, { "aria-label": "图片分类标签" });
+  for (const [val, label] of [["", "标签：不限"], ["封面图", "标签：封面图"], ["课堂实景", "标签：课堂实景"], ["学员作品", "标签：学员作品"], ["顾问二维码", "标签：顾问二维码"]]) {
+    tagSel.append(el("option", label, { value: val }));
   }
-  view.body.append(grid);
+  const consentWrap = el("label", null, { class: "yxs-check" });
+  const consentBox = el("input", null, { type: "checkbox" });
+  consentBox.checked = true;
+  consentWrap.append(consentBox, el("span", "家长已同意展示（用于学员作品/课堂照）"));
+  const upBtn = button("＋ 上传本地图片 / 二维码", () => fileInput.click(), "primary");
+  uploadBar.append(upBtn, tagSel, consentWrap, fileInput);
+
+  const gridHost = el("div");
+  const drawGrid = () => {
+    gridHost.replaceChildren();
+    if (!st.gallery.length) {
+      gridHost.append(el("p", "图库暂无图片，点击上方“＋ 上传本地图片 / 二维码”即可上传并直接使用（支持 PNG、JPG、WebP，不超过 2MB）。", { class: "v-muted v-pad" }));
+      return;
+    }
+    const grid = el("div", null, { class: "yxs-gallery" });
+    for (const g of st.gallery) {
+      const b = el("button", null, { type: "button", class: "yxc-pick" });
+      const src = g.url || yxcMedia(g.id);
+      b.append(el("img", null, { src, alt: (g.tags || []).join("、") || "图库图片", loading: "lazy" }));
+      b.addEventListener("click", () => {
+        view.close?.();
+        done(g.id);
+      });
+      grid.append(b);
+    }
+    gridHost.append(grid);
+  };
+
+  fileInput.addEventListener("change", async () => {
+    const f = fileInput.files?.[0];
+    fileInput.value = "";
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) return notice("图片不能超过 2MB");
+    const tags = [];
+    if (tagSel.value) tags.push(tagSel.value);
+    if (consentBox.checked) tags.push("家长已同意展示");
+    upBtn.disabled = true;
+    upBtn.textContent = "上传中…";
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("tags", JSON.stringify(tags));
+      const res = await fetch(base + "api/gallery", { method: "POST", body: fd, credentials: "same-origin" });
+      const uploaded = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 403) {
+          notice("素材上传权限正在开通或请由主管上传");
+          return;
+        }
+        throw Error(uploaded.message || uploaded.error || "上传失败");
+      }
+      apiCache?.clear?.();
+      st.gallery.unshift(uploaded);
+      if (Array.isArray(st.tags)) {
+        for (const tg of uploaded.tags || []) if (!st.tags.includes(tg)) st.tags.push(tg);
+      }
+      drawGrid();
+      notice("图片已上传并选中", "success");
+      await view.close?.();
+      done(uploaded.id);
+    } catch (e) {
+      notice(e.message || "上传失败");
+    } finally {
+      upBtn.disabled = false;
+      upBtn.textContent = "＋ 上传本地图片 / 二维码";
+    }
+  });
+
+  drawGrid();
+  view.body.append(uploadBar, gridHost);
 }
 
 function yxcInsertSection(doc, title, blocks) {
