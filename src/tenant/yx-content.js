@@ -11,12 +11,11 @@ const YXC_FACT = { ok: ["一致", "is-ok"], match: ["一致", "is-ok"], mismatch
 const YXC_TONES = [["formal", "严谨"], ["balanced", "平衡"], ["lively", "活泼"], ["playful", "有梗"]];
 const YXC_FLAG = { ad_law: ["广告法", "is-bad"], banned: ["禁用词", "is-bad"], fact_mismatch: ["和资料不符", "is-bad"], needs_confirm: ["请确认", "is-warn"], privacy: ["学员隐私", "is-warn"], placeholder: ["待填", "is-warn"] };
 const YXC_CREATIVE = ["outline", "section", "versions", "rewrite"];
-const YXC_EN = { article: "Article", moments: "Moments", xhs: "Notes", poster_text: "Poster", group_notice: "Notice", event_invite: "Invitation" };
+const YXC_EN = { article: "公众号文章", moments: "朋友圈动态", xhs: "小红书笔记", poster_text: "海报文案", group_notice: "家长群通知", event_invite: "活动邀请" };
 const YXC_ICON = { article: "book", moments: "users", xhs: "edit", poster_text: "eye", group_notice: "bell", event_invite: "calendar" };
 // 广告法常见违禁说法（只做提醒，最终以人工审稿为准）
 const YXC_BANNED = ["最好", "最佳", "第一", "顶级", "包过", "保过", "保证", "100%", "百分百", "国家级", "唯一", "首选", "万能", "绝对"];
-const YXC_MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const yxcListState = { type: "", status: "", author: "" };
+const yxcListState = { type: "", status: "", author: "", q: "" };
 
 // ---------- 列表 ----------
 async function yxContentPage(c) {
@@ -62,7 +61,7 @@ async function yxContentPage(c) {
       const big = el("div", null, { class: "yxv-scene-big" });
       if (x.months?.length) {
         const next = [...x.months].sort((a, b) => ((a - now + 12) % 12) - ((b - now + 12) % 12))[0];
-        big.append(el("b", YXC_MONTH[next - 1], { class: "yx-num" }), el("small", next + " 月"));
+        big.append(el("b", String(next), { class: "yx-num" }), el("small", "月节点"));
       } else big.append(el("b", String(x.required?.length || 0), { class: "yx-num" }), el("small", "个必有小节"));
       const body = el("div");
       body.append(el("strong", x.name.split(" / ")[0]), el("p", (x.required || []).join("、") || "按节点安排起草", { class: "v-muted" }), el("span", "开始起草 ›", { class: "yxv-link" }));
@@ -84,6 +83,9 @@ async function yxContentPage(c) {
     b.addEventListener("click", () => ((st.type = k), yxContentPage(c)));
     tabs.append(b);
   }
+  const q = el("input", null, { type: "search", placeholder: "搜内容标题", "aria-label": "搜索内容", class: "yxv-search" });
+  q.value = st.q;
+  q.addEventListener("change", () => ((st.q = q.value.trim()), yxContentPage(c)));
   const ss = el("select", null, { "aria-label": "状态" });
   ss.append(el("option", "状态：全部", { value: "" }));
   for (const [k, [t]] of Object.entries(YXC_STATUS)) ss.append(el("option", "状态：" + t, { value: k }));
@@ -94,10 +96,11 @@ async function yxContentPage(c) {
   for (const id of [...new Set(items.map((x) => x.author_id))]) au.append(el("option", "作者：" + (people.get(id) || "同事"), { value: id }));
   au.value = st.author;
   au.addEventListener("change", () => ((st.author = au.value), yxContentPage(c)));
-  bar.append(tabs, el("span", null, { class: "v-spacer" }), ss, au);
+  bar.append(tabs, el("span", null, { class: "v-spacer" }), q, ss, au);
   box.append(bar);
-  const rows = items.filter((x) => (!st.type || x.type === st.type) && (!st.status || x.status === st.status) && (!st.author || x.author_id === st.author));
-  if (!rows.length) box.append(el("p", items.length ? "没有符合条件的内容。" : "还没有内容。从上面的场景开始，或点“新建内容”。", { class: "v-muted v-pad" }));
+  const kw = st.q.toLowerCase();
+  const rows = items.filter((x) => (!st.type || x.type === st.type) && (!st.status || x.status === st.status) && (!st.author || x.author_id === st.author) && (!kw || String(x.title || "").toLowerCase().includes(kw)));
+  if (!rows.length) box.append(el("p", items.length ? "没有符合筛选条件的内容。" : "还没有内容。从上面的场景开始，或点“新建内容”。", { class: "v-muted v-pad" }));
   else {
     const t = el("table", null, { class: "yxv-table" });
     const hr = el("tr");
@@ -563,7 +566,7 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
     art.append(f);
   }
   const top = el("div", null, { class: "yxv-art-top" });
-  top.append(el("p", doc.type === "article" ? AV.column : (YXC_EN[doc.type] || "Article") + " · " + new Date().getFullYear(), { class: "yx-eyebrow" }), el("h1", doc.title || "标题", { class: "yxv-art-title" }), el("p", doc.type === "article" ? AV.author + " · " + AV.date : (brand?.display_name || "") + " · " + String(doc.updated_at || new Date().toISOString()).slice(0, 10).replaceAll("-", "."), { class: "yxv-art-meta" }), el("hr"));
+  top.append(el("p", doc.type === "article" ? AV.column : (YXC_EN[doc.type] || "招生文案") + " · " + new Date().getFullYear(), { class: "yx-eyebrow" }), el("h1", doc.title || "标题", { class: "yxv-art-title" }), el("p", doc.type === "article" ? AV.author + " · " + AV.date : (brand?.display_name || "") + " · " + String(doc.updated_at || new Date().toISOString()).slice(0, 10).replaceAll("-", "."), { class: "yxv-art-meta" }), el("hr"));
   art.append(top);
   if (!doc.blocks.length || (doc.blocks.length === 1 && head)) art.append(el("p", "右边“内容助手”选好场景和资料，点“生成大纲”或“生成 3 个版本”；也可以用上面的“插入”直接写。", { class: "v-muted yxv-empty" }));
   let n = 0;
