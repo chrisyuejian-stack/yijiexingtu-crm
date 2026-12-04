@@ -1,17 +1,24 @@
-# 合并到 main 后先核验/备份/迁移 D1，再部署 Pages 并冒烟；任一失败沿用自动开 Issue。
-# 腾讯云 CVM 迁移待域名备案完成后再接入，见 docs/automation/SETUP.md。
+# 合并到 main 后按 vars.DEPLOY_TARGET 自动部署（默认 cloudflare；切换至腾讯云后设为 tencent），再冒烟；任一失败自动开 Issue。
 name: Deploy
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
+      target:
+        description: "可选：覆盖发布目标（留空读取 vars.DEPLOY_TARGET，默认 cloudflare）"
+        required: false
+        type: choice
+        options:
+          - ""
+          - cloudflare
+          - tencent
       smoke_url:
         description: "可选：仅本次冒烟检查使用的 URL（留空读取 vars.PROD_URL）"
         required: false
         type: string
       skip_deploy:
-        description: "跳过构建与 Cloudflare 部署，仅演练冒烟/失败处理（不影响生产）"
+        description: "跳过构建与部署，仅演练冒烟/失败处理（不影响生产）"
         required: false
         type: boolean
         default: false
@@ -25,16 +32,27 @@ jobs:
   build:
     if: github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true
     runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.resolve.outputs.target }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
+      - name: Resolve deploy target
+        id: resolve
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+          VAR_TARGET: ${{ vars.DEPLOY_TARGET }}
+        run: |
+          t="${INPUT_TARGET:-${VAR_TARGET:-cloudflare}}"
+          echo "target=${t}" >> "$GITHUB_OUTPUT"
+          echo "Deploy target: ${t}"
       - run: npm install --no-audit --no-fund
       - run: npm run build && npm test
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist }
   migrate:
-    if: github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true
+    if: (github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true) && needs.build.outputs.target == 'cloudflare'
     needs: build
     runs-on: ubuntu-latest
     env:
@@ -57,7 +75,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
   cloudflare:
-    if: github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true
+    if: (github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true) && needs.build.outputs.target == 'cloudflare'
     needs: [build, migrate]
     runs-on: ubuntu-latest
     env:
@@ -76,9 +94,50 @@ jobs:
       - name: Skipped
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CF_PAGES_PROJECT == ''
         run: echo "未配置 CLOUDFLARE_API_TOKEN 或 CF_PAGES_PROJECT，跳过"
+  tencent:
+    if: (github.event_name != 'workflow_dispatch' || inputs.skip_deploy != true) && needs.build.outputs.target == 'tencent'
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      TENCENT_SSH_KEY: ${{ secrets.TENCENT_SSH_KEY }}
+      TENCENT_SSH_HOST: ${{ vars.TENCENT_SSH_HOST }}
+      TENCENT_SSH_USER: ${{ vars.TENCENT_SSH_USER }}
+      TENCENT_SSH_HOST_KEY: ${{ vars.TENCENT_SSH_HOST_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install --no-audit --no-fund
+      - name: Package Tencent release archive
+        run: |
+          set -euo pipefail
+          short_sha="${GITHUB_SHA:0:7}"
+          version="0.5.0-tencent.${GITHUB_RUN_ID}.${short_sha}"
+          pkg="yijiexingtu-${version}.zip"
+          npm run package:tencent -- --version "$version" --output "deploy/packages/${pkg}"
+          echo "PKG_NAME=${pkg}" >> "$GITHUB_ENV"
+      - name: Upload and apply release on Tencent CVM
+        run: |
+          set -euo pipefail
+          if [ -z "$TENCENT_SSH_KEY" ] || [ -z "$TENCENT_SSH_HOST" ] || [ -z "$TENCENT_SSH_USER" ] || [ -z "$TENCENT_SSH_HOST_KEY" ]; then
+            echo "::error::缺少 TENCENT_SSH_KEY / TENCENT_SSH_HOST / TENCENT_SSH_USER / TENCENT_SSH_HOST_KEY 配置"
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$TENCENT_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$TENCENT_SSH_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          remote_dir="/var/lib/yijiexingtu-ci/releases"
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            "deploy/packages/${PKG_NAME}" "deploy/packages/${PKG_NAME}.sha256" \
+            "${TENCENT_SSH_USER}@${TENCENT_SSH_HOST}:${remote_dir}/"
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            "${TENCENT_SSH_USER}@${TENCENT_SSH_HOST}" \
+            "sudo /usr/bin/bash /opt/yijiexingtu/current/deploy/update.sh ${remote_dir}/${PKG_NAME} && ls -1t ${remote_dir}/*.zip 2>/dev/null | tail -n +4 | xargs -r -I{} rm -f {} {}.sha256"
   smoke:
-    needs: [build, migrate, cloudflare]
-    if: ${{ !cancelled() && (inputs.skip_deploy == true || (needs.migrate.result == 'success' && needs.cloudflare.result == 'success')) }}
+    needs: [build, migrate, cloudflare, tencent]
+    if: ${{ !cancelled() && (inputs.skip_deploy == true || (needs.build.outputs.target == 'cloudflare' && needs.migrate.result == 'success' && needs.cloudflare.result == 'success') || (needs.build.outputs.target == 'tencent' && needs.tencent.result == 'success')) }}
     runs-on: ubuntu-latest
     env:
       BASE_URL: ${{ inputs.smoke_url || vars.PROD_URL }}
@@ -113,7 +172,7 @@ jobs:
           echo "::error::冒烟检查 3 次均未通过（${base}）"
           exit 1
   notify_failure:
-    needs: [build, migrate, cloudflare, smoke]
+    needs: [build, migrate, cloudflare, tencent, smoke]
     if: ${{ failure() }}
     runs-on: ubuntu-latest
     env:

@@ -31,14 +31,22 @@ function canonicalSql(sql) {
 function schema(db) {
   return db.prepare("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL AND type IN('table','view','index','trigger') ORDER BY type,name").all().filter(x=>! /^(?:sqlite_|_cf_|d1_migrations$|schema_migrations$)/i.test(x.name)).map(x=>[x.type,x.name,canonicalSql(x.sql)]);
 }
-export async function recognizeLegacy28(db,legacyDirectory) {
+export async function recognizeLegacy28(db,legacyDirectory,targetFiles=null) {
   const files=(await migrationFiles(legacyDirectory)).slice(0,28);if(files.length!==28)throw Error('Cannot recognize legacy database without original 0001–0028');
   const baseline=JSON.parse(await readFile(new URL('./baseline-sha256.json',import.meta.url),'utf8'));
   for(const file of files)if(baseline['migrations/'+file.name]!==file.sha256)throw Error('Original migration hash mismatch; refusing legacy inference');
   const reference=new DatabaseSync(':memory:',{enableForeignKeyConstraints:true});
-  try{for(const file of files)reference.exec(file.sql);if(JSON.stringify(schema(reference))!==JSON.stringify(schema(db)))throw Error('Untracked database is not the complete known v0.5/0028 schema; refusing to replay historical migrations');}
-  finally{reference.close();}
-  return files;
+  try{
+    for(const file of files)reference.exec(file.sql);
+    const actual=JSON.stringify(schema(db));
+    if(JSON.stringify(schema(reference))===actual)return files;
+    const m29=targetFiles?.[28];
+    if(m29&&m29.version===29&&m29.name==='0029_lesson_unit_minutes.sql'){
+      reference.exec(m29.sql);
+      if(JSON.stringify(schema(reference))===actual)return [...files,m29];
+    }
+    throw Error('Untracked database is not the complete known v0.5/0028–0029 schema; refusing to replay historical migrations');
+  }finally{reference.close();}
 }
 function checkIntegrity(db) {
   const rows=db.prepare('PRAGMA quick_check').all();if(rows.length!==1||Object.values(rows[0])[0]!=='ok')throw Error('Migration quick_check failed');
@@ -61,7 +69,7 @@ export async function migrationPlan(path,files,legacyDirectory) {
       const columns=db.prepare('PRAGMA table_info(schema_migrations)').all().map(x=>x.name);
       if(!['version','name','sha256','applied_at','release','bootstrap'].every(x=>columns.includes(x)))throw Error('Unknown schema_migrations format');
       applied=db.prepare('SELECT version,name,sha256 FROM schema_migrations ORDER BY version').all();if(!applied.length)throw Error('Empty migration ledger cannot prove a database version');
-    }else applied=await recognizeLegacy28(db,legacyDirectory);
+    }else applied=await recognizeLegacy28(db,legacyDirectory,files);
     applied.forEach((row,i)=>{if(row.version!==i+1||files[i]?.name!==row.name||files[i]?.sha256!==row.sha256)throw Error('Applied migration missing/changed or target is a downgrade: '+row.version);});
     const pending=files.slice(applied.length);pending.forEach(validateTransactionSql);
     return {tracked,version:applied.length,applied:applied.map(x=>({version:x.version,name:x.name,sha256:x.sha256})),pending:pending.map(x=>x.version)};

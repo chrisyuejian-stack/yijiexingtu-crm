@@ -107,3 +107,16 @@ test('PLAT real 0029 adds unit selections and replaces duration guards without r
  assert.equal(count(h.f.path,'SELECT COUNT(*) n FROM sessions').n,before);
  assert.equal(count(h.f.path,"SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name LIKE 'course_limits_%'").n,6);
 }));
+
+test('PLAT ledgerless 0029 D1-imported DB bootstraps to 29 without replaying 0029',()=>harness(async h=>{
+ const name='0029_lesson_unit_minutes.sql',sql=await readFile(join('migrations',name),'utf8');
+ mutate(h.f.path,sql);
+ const result=await updateRelease(await h.bundle('0.5.1-d1-29',[[name,sql]]),h.settings);
+ assert.equal(result.migrations.bootstrapped,29);
+ assert.deepEqual(result.migrations.applied,[]);
+ assert.equal(count(h.f.path,'SELECT COUNT(*) n FROM schema_migrations').n,29);
+ const {statementInfo}=await import('../../platform/sql.mjs');
+ assert.equal(statementInfo('CREATE TABLE schema_migrations(number INTEGER PRIMARY KEY, sha256 TEXT);').internal,true);
+ assert.equal(statementInfo('INSERT INTO schema_migrations VALUES(29,\'abc\');').internal,true);
+}));
+

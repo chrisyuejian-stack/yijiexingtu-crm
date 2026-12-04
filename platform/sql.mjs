@@ -27,7 +27,7 @@ export function statementInfo(sql) {
   const value=stripComments(sql);
   if(/^(?:BEGIN|COMMIT|END|ROLLBACK|PRAGMA|ANALYZE)\b/i.test(value))return {kind:'control'};
   const patterns=[['view',new RegExp('^CREATE\\s+VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?'+identifier,'i')],['table',new RegExp('^CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?'+identifier,'i')],['data',new RegExp('^(?:INSERT(?:\\s+OR\\s+\\w+)?|REPLACE)\\s+INTO\\s+'+identifier,'i')],['index',new RegExp('^CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?'+identifier+'\\s+ON\\s+'+identifier,'i')],['trigger',new RegExp('^CREATE\\s+TRIGGER\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?'+identifier+'[\\s\\S]*?\\sON\\s+'+identifier,'i')]];
-  for(const [kind,pattern] of patterns){const m=pattern.exec(value);if(m){const name=m[kind==='index'||kind==='trigger'?2:1].replace(/^['"`\[]|['"`\]]$/g,'').replaceAll('""','"');return {kind,table:name,internal:/^(?:_cf_|sqlite_|d1_migrations$)/i.test(name)};}}
+  for(const [kind,pattern] of patterns){const m=pattern.exec(value);if(m){const name=m[kind==='index'||kind==='trigger'?2:1].replace(/^['"`\[]|['"`\]]$/g,'').replaceAll('""','"');return {kind,table:name,internal:/^(?:_cf_|sqlite_|d1_migrations$|schema_migrations$)/i.test(name)};}}
   throw Error('Unsupported SQL in D1 dump; no statement was executed');
 }
 export const quoteIdentifier=name=>'"'+name.replaceAll('"','""')+'"';
