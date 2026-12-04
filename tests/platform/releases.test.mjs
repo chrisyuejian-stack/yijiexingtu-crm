@@ -110,7 +110,7 @@ test('PLAT real 0029 adds unit selections and replaces duration guards without r
 
 test('PLAT ledgerless 0029 D1-imported DB bootstraps to 29 without replaying 0029',()=>harness(async h=>{
  const name='0029_lesson_unit_minutes.sql',sql=await readFile(join('migrations',name),'utf8');
- mutate(h.f.path,sql);
+ const db=new DatabaseSync(h.f.path,{enableForeignKeyConstraints:true});try{db.exec(sql);}finally{db.close();}
  const result=await updateRelease(await h.bundle('0.5.1-d1-29',[[name,sql]]),h.settings);
  assert.equal(result.migrations.bootstrapped,29);
  assert.deepEqual(result.migrations.applied,[]);
