@@ -95,7 +95,7 @@ test('#115 单方案联系信息覆盖、二维码隔离与发送快照；另存
  let p=ok(await call(s,'plans','POST',{doc:input},actor.token),201);
  const rendered=ok(await call(s,'plans/'+p.id+'/export','POST',ack,actor.token)).render_data;assert.equal(rendered.consultant.name,'本单顾问');assert.equal(rendered.consultant.phone,'13800009991');assert.equal(rendered.consultant.address,'咨询校区二楼');assert.ok(rendered.brand.qr_url.includes(pic.id));assert.equal(rendered.profile.address,'咨询校区二楼');assert.equal(ok(await call(s,'settings/profile')).address,'原机构地址');assert.equal(ok(await call(s,'settings/brand')).qr_image_id,globalQr.id);
  const hidden=writeDoc(p);hidden.style.show_consultant=false;let hiddenPlan=ok(await call(s,'plans/'+p.id,'PUT',{version:p.version,doc:hidden},actor.token));
- const hiddenView=ok(await call(s,'plans/'+p.id+'/export','POST',ack,actor.token)).render_data;assert.equal(hiddenView.consultant,undefined);assert.equal(hiddenView.brand.qr_url,undefined);assert.ok(!JSON.stringify(hiddenView).includes('13800009991'));assert.equal(hiddenView.profile.contact_phone,'13800009990');
+ const hiddenView=ok(await call(s,'plans/'+p.id+'/export','POST',ack,actor.token)).render_data;assert.equal(hiddenView.consultant.phone,'13800009991');assert.ok(hiddenView.brand.qr_url.includes(pic.id));assert.equal(hiddenView.profile.contact_phone,'13800009990');
  p=ok(await call(s,'plans/'+p.id,'PUT',{version:hiddenPlan.version,doc:writeDoc(p)},actor.token));
  const clean=ok(await call(s,'plans/'+p.id+'/template-preview','POST',{version:p.version},actor.token));assert.equal(clean.doc.meta.contact,undefined);assert.ok(!JSON.stringify(clean.doc).includes('13800009991'));
  p=ok(await call(s,'plans/'+p.id+'/send','POST',{version:p.version,...ack},actor.token));const revision=p.sent_revision_id;

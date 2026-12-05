@@ -794,13 +794,13 @@ test("YX4 show_unit_price关闭时导出、家长和公开分享均剔除单价�
     const p = await golden(s, "B"), pa = await parent(s);
     ok(await call(s, "plans/" + p.id + "/send", "POST", {}));
     const link = ok(await call(s, "plans/" + p.id + "/share-links", "POST", {}), 201);
-    for (const r of [ ok(await call(s, "plans/" + p.id + "/export", "POST", {})), ok(await call(s, "parent/plans/" + p.id, "GET", undefined, pa.token)), ok(await call(s, "/api/share/" + link.url.split("/").at(-1), "GET", undefined, null)) ]) {
+    for (const [index,r] of [ ok(await call(s, "plans/" + p.id + "/export", "POST", {})), ok(await call(s, "parent/plans/" + p.id, "GET", undefined, pa.token)), ok(await call(s, "/api/share/" + link.url.split("/").at(-1), "GET", undefined, null)) ].entries()) {
         for (const l of r.render_data.modules.courses.lines) assert.equal(l.snapshot.pricing.amount_cents, undefined);
         assert.equal(r.render_data.computed.optional_fees[0].price_text, undefined);
         assert.equal(r.render_data.brand.name, s.t.name);
         assert.equal(r.render_data.tenant_id, undefined);
-        // golden(B) 的学员0 未同意展示且无独立安全昵称，按 G4 脱敏回退为“同学”
-        assert.equal(r.render_data.student.display_name, "同学");
+        // 员工导出保留真实姓名；家长与公开分享仍按 G4 默认脱敏。
+        assert.equal(r.render_data.student.display_name, index===0?"学员0":"同学");
         assert.equal(r.render_data.computed.total.amount, 68e3);
     }
     assert.equal(ok(await call(s, "plans/" + p.id)).modules.courses.lines[0].snapshot.pricing.amount_cents, 14e5);

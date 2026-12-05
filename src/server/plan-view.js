@@ -1,4 +1,4 @@
-import {editorV2,renderV2,checkV2} from './plan-v2-view.js';
+import {editorV2,renderV2,checkV2,planContactVisible} from './plan-v2-view.js';
 import { computedResponse } from "./plan-math.js";
 
 import { planIso, planImages } from "./plan-document.js";
@@ -30,8 +30,8 @@ export function editorPlan(row, prices = true) {
     };
 }
 
-export function renderPlan(row, revision, context, mediaBase) {
-    if(JSON.parse(revision.doc_json).doc_version===2)return renderV2(row,revision,context,mediaBase);
+export function renderPlan(row, revision, context, mediaBase, opts = {}) {
+    if(JSON.parse(revision.doc_json).doc_version===2)return renderV2(row,revision,context,mediaBase,opts);
     const doc = JSON.parse(revision.doc_json), out = structuredClone(doc), media = id => mediaBase + "/" + id + (mediaBase.endsWith("/gallery") ? "/file" : "");
     out.meta.budget_cap = out.meta.budget_cap_cents === null ? null : out.meta.budget_cap_cents / 100;
     delete out.meta.budget_cap_cents;
@@ -71,7 +71,7 @@ export function renderPlan(row, revision, context, mediaBase) {
         logo: context.brand.logo,
         primary_color: context.brand.primary_color
     };
-    if (doc.style.show_consultant && context.brand.qr_image_id) brand.qr_url = media(context.brand.qr_image_id);
+    if (planContactVisible(doc,context) && context.brand.qr_image_id) brand.qr_url = media(context.brand.qr_image_id);
     delete out.applied_suggestion_ids;
     delete out.student_id;
     delete out.source_lead_id;
@@ -81,11 +81,11 @@ export function renderPlan(row, revision, context, mediaBase) {
         id: row.id,
         revision_id: revision.id,
         student: {
-            nickname: student.parent_consent_media ? (student.nickname || "") : (mask.rawNick && !mask.leaksLegal ? mask.rawNick : (mask.rawNick ? mask.safeName : "")),
-            display_name: student.parent_consent_media ? student.name : mask.safeName
+            nickname: opts.preserveIdentity === true || student.parent_consent_media ? (student.nickname || "") : (mask.rawNick && !mask.leaksLegal ? mask.rawNick : (mask.rawNick ? mask.safeName : "")),
+            display_name: opts.preserveIdentity === true || student.parent_consent_media ? student.name : mask.safeName
         },
         brand: brand,
-        ...(doc.style.show_consultant && context.consultant ? {consultant: {name:context.consultant.name}} : {}),
+        ...(planContactVisible(doc,context) && context.consultant ? {consultant: {name:context.consultant.name}} : {}),
         ...doc.modules.about.visible ? {
             profile: context.profile
         } : {},
@@ -99,7 +99,7 @@ export function renderPlan(row, revision, context, mediaBase) {
         } : {}
     };
     return {
-        render_data: student.parent_consent_media ? renderData : mask.redactValue(renderData),
+        render_data: opts.preserveIdentity === true || student.parent_consent_media ? renderData : mask.redactValue(renderData),
         manifest: JSON.parse(revision.manifest_json)
     };
 }

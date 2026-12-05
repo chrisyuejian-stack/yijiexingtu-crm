@@ -15,7 +15,7 @@ export function checkV2(doc,ctx,manifest,sources,terms){
     if(computed.issues.discount_invalid)blocking.push(item('discount_invalid','优惠不能超过方案费用','fees'));
     if(computed.installment_status==='unbalanced')blocking.push(item('installment_unbalanced','分期合计与方案总额不一致','fees'));
     if(doc.modules.courses.lines.some(x=>x.pricing_source==='manual'))warnings.push(item('manual_pricing','有非价目表课程，请确认单价及另议标记','courses'));
-    for(const id of v2Images(doc,true)){const image=sources.images?.find(x=>x.id===id);if(!image){blocking.push(item('invalid_image','有图片已经不可用，请重新选择','photos'));continue;}let tags=[];try{tags=JSON.parse(image.tags_json||'[]');}catch{}if(tags.some(t=>/学员|学生|录取通知/.test(t))&&!image.consent)blocking.push(item('media_consent_required','学员图片须取得展示同意后才能对外发送','photos'));}
+    for(const id of new Set([...v2Images(doc,true),...(planContactVisible(doc,ctx)&&ctx.brand?.qr_image_id?[ctx.brand.qr_image_id]:[])])){const image=sources.images?.find(x=>x.id===id);if(!image){blocking.push(item('invalid_image','有图片已经不可用，请重新选择','photos'));continue;}let tags=[];try{tags=JSON.parse(image.tags_json||'[]');}catch{}if(tags.some(t=>/学员|学生|录取通知/.test(t))&&!image.consent)blocking.push(item('media_consent_required','学员图片须取得展示同意后才能对外发送','photos'));}
     const ordered=doc.modules.path.stages.filter(s=>s.start_month&&s.end_month).slice().sort((a,b)=>a.start_month.localeCompare(b.start_month));for(let i=1;i<ordered.length;i++)if(ordered[i].start_month<=ordered[i-1].end_month)warnings.push(item('stage_overlap','部分阶段日期重叠，请确认安排','path'));
     const texts=[doc.title];
     const collect=(value,key='')=>{if(typeof value==='string'&&['text','name','name_en','title','label','note','introduction','frequency_text','pending_note','direction','cover_eyebrow','cover_subtitle','tier','role','goals','tags'].includes(key))texts.push(value);else if(Array.isArray(value))value.forEach(x=>collect(x,key));else if(value&&typeof value==='object')for(const [k,x] of Object.entries(value))if(!['snapshot','stage_snapshot'].includes(k))collect(x,k);};
@@ -31,7 +31,11 @@ export function checkV2(doc,ctx,manifest,sources,terms){
     if(doc.modules.basic.visible&&doc.modules.basic.cover_visible&&doc.style.cover_image_id&&doc.style.text_mode_resolved!=='panel')warnings.push(item('cover_contrast','请预览封面照片上的文字对比度','basic'));
     return {blocking,warnings,passed};
 }
-export function renderV2(row,revision,context,mediaBase){
+export function planContactVisible(doc,context){
+    const contact=doc.meta?.contact;
+    return !!doc.style.show_consultant || !!context.consultant && contact!==null && typeof contact==='object' && !Array.isArray(contact) && Object.keys(contact).length>0;
+}
+export function renderV2(row,revision,context,mediaBase,opts={}){
     const source=JSON.parse(revision.doc_json),out={doc_version:2,id:row.id,revision_id:revision.id,title:source.title,subject:source.subject,style:structuredClone(source.style),module_order:[...source.module_order],modules:{},computed:structuredClone(source.computed)};
     const media=id=>mediaBase+'/'+encodeURIComponent(id)+(mediaBase.endsWith('/gallery')?'/file':'');
     for(const [key,part] of Object.entries(source.modules))out.modules[key]=part.visible?structuredClone(part):{visible:false};
@@ -47,14 +51,14 @@ export function renderV2(row,revision,context,mediaBase){
     if(!m.fees.visible){for(const s of out.computed.stages){delete s.amount;delete s.known_amount;}if(out.computed.unassigned){delete out.computed.unassigned.amount;delete out.computed.unassigned.known_amount;}for(const l of out.computed.lines)delete l.amount;if(out.computed.total){delete out.computed.total.amount;delete out.computed.total.known_amount;}delete out.computed.subtotal;delete out.computed.discount;out.computed.installments=[];delete out.computed.installment_status;out.computed.optional_fees=[];delete out.computed.budget;delete out.computed.budget_comparison;}
     if(m.basic.visible&&m.basic.cover_visible&&out.style.cover_image_id)out.style.cover_image_url=media(out.style.cover_image_id);
     if(m.photos.visible)for(const p of m.photos.pages){p.images=p.image_ids.map(id=>({id,url:media(id)}));delete p.image_ids;}
-    if(m.about.visible){m.about.images=m.about.image_ids.map(id=>({id,url:media(id)}));delete m.about.image_ids;out.profile=structuredClone(context.profile);}
+    if(m.about.visible){m.about.images=m.about.image_ids.map(id=>({id,url:media(id)}));delete m.about.image_ids;out.profile=structuredClone(context.profile);}else out.profile={address:context.profile?.address||'',class_hours:context.profile?.class_hours||'',contact_phone:context.profile?.contact_phone||''};
     if(m.teachers.visible)for(const g of m.teachers.groups)for(const t of g.members){t.photo_url=t.photo_image_id?media(t.photo_image_id):null;delete t.teacher_id;delete t.photo_image_id;}
     if(m.fees.visible&&!out.computed.total.complete){m.fees.custom=[];m.fees.fixed=[];m.fees.due_dates={};}
-    const student=context.student||{},mask=planStudentMask(student,[source.modules.basic.student_name]),name=student.parent_consent_media?source.modules.basic.student_name:mask.safeName;
-    out.student={nickname:student.parent_consent_media?(student.nickname||''):(mask.rawNick&&!mask.leaksLegal?mask.rawNick:(mask.rawNick?mask.safeName:'')),display_name:name};if(m.basic.visible)m.basic.student_name=name;
+    const student=context.student||{},mask=planStudentMask(student,[source.modules.basic.student_name]),name=opts.preserveIdentity===true?(source.modules.basic.student_name||student.name||''):student.parent_consent_media?source.modules.basic.student_name:mask.safeName;
+    out.student={nickname:opts.preserveIdentity===true||student.parent_consent_media?(student.nickname||''):(mask.rawNick&&!mask.leaksLegal?mask.rawNick:(mask.rawNick?mask.safeName:'')),display_name:name};if(m.basic.visible)m.basic.student_name=name;
     out.brand={name:context.brand.name,logo:context.brand.logo,primary_color:context.brand.primary_color};
-    if(out.style.show_consultant){if(context.brand.qr_image_id)out.brand.qr_url=media(context.brand.qr_image_id);if(context.consultant)out.consultant={name:context.consultant.name,...context.consultant.phone!==undefined?{phone:context.consultant.phone}: {},...context.consultant.address!==undefined?{address:context.consultant.address}: {}};}
+    if(planContactVisible(source,context)){if(context.brand.qr_image_id)out.brand.qr_url=media(context.brand.qr_image_id);if(context.consultant)out.consultant={name:context.consultant.name,...context.consultant.phone!==undefined?{phone:context.consultant.phone}: {},...context.consultant.address!==undefined?{address:context.consultant.address}: {}};}
     const assetExtras=mediaBase.endsWith('/gallery')?{asset_base:mediaBase.slice(0,-8)+'/styles/'+encodeURIComponent(source.style.pack_id)+'/versions/'+encodeURIComponent(source.style.pack_version)+'/assets/'}:{};
-    if(!student.parent_consent_media)return {render_data:mask.redactValue(out),manifest:JSON.parse(revision.manifest_json),...assetExtras,warnings:[]};
+    if(opts.preserveIdentity!==true&&!student.parent_consent_media)return {render_data:mask.redactValue(out),manifest:JSON.parse(revision.manifest_json),...assetExtras,warnings:[]};
     return {render_data:out,manifest:JSON.parse(revision.manifest_json),...assetExtras,warnings:[]};
 }
