@@ -18,7 +18,7 @@ const personal = u => u.roles.some(x => [ "student", "parent" ].includes(x));
 
 const teacher = u => u.roles.includes("teacher");
 
-const staff = u => u.roles.some(x => [ "supervisor", "academic" ].includes(x));
+const staff = u => u.roles.some(x => [ "supervisor", "academic", "consultant", "finance" ].includes(x));
 
 export function growthPermit(u, p, action, row) {
     if (!can(u, p, "growth_reports", action, row)) fail(403, "没有此操作权限", "forbidden");
@@ -288,8 +288,16 @@ async function createBatch(r, d, u, p) {
         to: to,
         teacher_id: owner
     };
+    // Unbound students use the first active tenant class; explicit/retired bindings stay validated.
+    if (d.report_class_id == null && catalog.students.some(s => !s.report_class_id) && !catalog.classes.length)
+    {
+        const created=await r.growthDefaultClass(u);
+        if(!created)invalid('请启用一个报告班型','report_class_id');
+        catalog.classes.push(created);
+    }
+    const fallback = [...catalog.classes].filter(c => c.active).sort((a,b) => a.created_at-b.created_at || a.id.localeCompare(b.id))[0];
     const reports = students.map((id, position) => {
-        const student = catalog.students.find(x => x.id === id), classId = d.report_class_id ?? student.report_class_id, rc = catalog.classes.find(x => x.id === classId);
+        const student = catalog.students.find(x => x.id === id), classId = d.report_class_id ?? student.report_class_id ?? fallback?.id, rc = catalog.classes.find(x => x.id === classId);
         if (!rc) {
             if (classId) fail(404, "不存在", "not_found");
             invalid("请先为学员补齐报告班型", "report_class_id");

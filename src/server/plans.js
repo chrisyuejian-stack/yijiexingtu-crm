@@ -158,20 +158,20 @@ function contextFor(doc, old, sources, refs, actor) {
             parent_consent_media: !!s.parent_consent_media
         };
     }
-    const b = sources.brand, brand = old?.brand || {
+    const b = sources.brand, brand = structuredClone(old?.contact_defaults?.brand || old?.brand || {
         name: b.display_name,
         logo: b.logo,
         primary_color: b.theme_color,
         qr_image_id: b.qr_image_id ?? null
-    };
-    const p = sources.profile, profile = old?.profile || {
+    });
+    const p = sources.profile, profile = structuredClone(old?.contact_defaults?.profile || old?.profile || {
         introduction: p.introduction || "",
         features: p.features || [],
         address: p.address || "",
         class_hours: p.class_hours || "",
         contact_phone: p.contact_phone || "",
         selling_points: p.selling_points || []
-    };
+    });
     const teachers = (doc.doc_version===2?v2TeacherIds(doc):doc.modules.teachers.teacher_ids).map(id => {
         const saved = old?.teachers?.find(x => x.requested_id === id);
         if (saved) return saved;
@@ -190,7 +190,7 @@ function contextFor(doc, old, sources, refs, actor) {
             introduction: (p.teachers || []).find(x => x.teacher_id === t.id)?.introduction || ""
         };
     });
-    let consultant = old?.consultant || null;
+    let consultant = old?.contact_defaults?.consultant || old?.consultant || null;
     if (doc.meta.consultant_id && consultant?.id !== doc.meta.consultant_id) {
         const u = sources.consultant;
         if (!u || !JSON.parse(u.roles).some(x => [ "supervisor", "academic", "consultant", "finance" ].includes(x))) fail(404, "不存在", "not_found");
@@ -205,7 +205,15 @@ function contextFor(doc, old, sources, refs, actor) {
         });
     }
     if (!doc.meta.consultant_id) consultant = null;
+    const contact_defaults={brand:structuredClone(brand),profile:structuredClone(profile),consultant:structuredClone(consultant)};
+    const contact=doc.meta.contact;
+    if(contact){
+        consultant={...(consultant||{}),name:contact.name??consultant?.name??'',phone:contact.phone??profile.contact_phone,address:contact.address??profile.address};
+        if(contact.address!==undefined)profile.address=contact.address;
+        if(Object.hasOwn(contact,'qr_image_id'))brand.qr_image_id=contact.qr_image_id;
+    }
     return {
+        ...(contact?{contact_defaults}:{}),
         student: student,
         source_lead_id: doc.source_lead_id,
         brand: brand,
@@ -219,6 +227,7 @@ async function sourcesFor(r, d, old, context) {
     if(d.doc_version===2)validateV2Input(d);
     const request = requestedSources(d, old);
     if (context?.brand?.qr_image_id) request.images.push(context.brand.qr_image_id);
+    if (context?.contact_defaults?.brand?.qr_image_id) request.images.push(context.contact_defaults.brand.qr_image_id);
     request.consultant_id = d.meta?.consultant_id === undefined ? old?.meta?.consultant_id ?? null : d.meta.consultant_id;
     for (const key of [ "student_id", "lead_id", "consultant_id" ]) if (request[key] !== null) planText(request[key], key, 100);
     return r.planWorkspace(request);
@@ -229,7 +238,7 @@ function validateImages(doc, context, sources, oldDoc, oldContext, refs, trusted
     for (const id of planImages(doc, context, false)) {
         const image = sources.images.find(x => x.id === id);
         if (!image) fail(doc.doc_version===2?422:404, "请选择本机构可用图库图片", doc.doc_version===2?"invalid_image":"not_found");
-        if (image.hidden && !trusted && !prior.has(id) && id !== context.brand.qr_image_id) planValidation("新选图片已隐藏，请换一张", "image_ids", "out_of_scope");
+        if (image.hidden && !trusted && !prior.has(id) && id !== sources.brand.qr_image_id) planValidation("新选图片已隐藏，请换一张", "image_ids", "out_of_scope");
         refs.push({
             kind: "images",
             id: id,
@@ -320,7 +329,7 @@ async function savePlan(r, row, d, actor, policy, env, tenant) {
             }
         }
     }else {if(input0.prospect!==undefined)planValidation('意向原始资料只读','prospect');if(row.student_id&&input0.student_id!==undefined&&input0.student_id!==row.student_id)planValidation('已转正方案不可更换学员','student_id');}
-    // Contact data must never enter plan documents, immutable snapshots, or AI requests.
+    // Prospect contact data stays encrypted; per-plan staff contacts are an explicit document field.
     const {prospect:unused,create_lead:ignored,lead_id:alias,...clean}=input0;
     d={...d,...clean};delete d.prospect;delete d.create_lead;delete d.lead_id;if(d.doc)d.doc=clean;
 
@@ -412,8 +421,8 @@ async function checkBundle(r, row, id) {
 }
 
 function requirePassed(check, actor, force = []) {
-    if (!Array.isArray(force) || force.some(x => x !== "over_budget")) planValidation("只允许主管确认超预算导出", "force");
-    const remaining = check.blocking.filter(x => !(x.code === "over_budget" && force.includes("over_budget") && actor.roles.includes("supervisor")));
+    if (!Array.isArray(force) || force.some(x => x !== "over_budget")) planValidation("仅支持确认超预算提示", "force");
+    const remaining = check.blocking.filter(x => !(x.code === "over_budget" && actor.roles.some(role => ["supervisor", "academic", "consultant"].includes(role))));
     if (remaining.length) {
         const e = new HttpError(422, "检查未通过，请先处理阻断项", "check_failed");
         e.details = {
@@ -424,7 +433,8 @@ function requirePassed(check, actor, force = []) {
     }
 }
 
-function registerElements(doc) {
+function registerElements(doc, registry = []) {
+    const targets=new Map(registry.map(x=>[x.id,x.target_id]));
     return [ ...doc.modules.path.stages.map(s => ({
         id: s.key,
         kind: "stage",
@@ -433,7 +443,7 @@ function registerElements(doc) {
     })), ...doc.modules.courses.lines.map(l => ({
         id: l.line_id,
         kind: "line",
-        target_id: l.course_id,
+        target_id: targets.has(l.line_id)?targets.get(l.line_id):l.course_id,
         snapshot_json: JSON.stringify(l.snapshot)
     })) ];
 }
@@ -534,7 +544,7 @@ async function reprice(r, row, ids, actor, write, d = {}) {
         version: source.price_list_rev
     });
     const ctx = JSON.parse((await r.planContext(row.context_id)).doc_json);
-    return commitRevision(r, row, row.id, updated, ctx, JSON.parse(row.manifest_json), registerElements(updated), refs, actor, "reprice");
+    return commitRevision(r, row, row.id, updated, ctx, JSON.parse(row.manifest_json), registerElements(updated,await r.planElements(row.id)), refs, actor, "reprice");
 }
 
 async function duplicate(r, row, d, actor, env, tenant) {
@@ -874,7 +884,7 @@ async function plansApiImpl(req, env, resolved, actor, policy, url) {
         if(JSON.parse(row.doc_json).doc_version===2&&doc.doc_version!==2)doc=convertV1(doc,b.context,row);
         if(row.student_id){doc.student_id=row.student_id;doc.source_lead_id=row.source_lead_id;b.context.student=JSON.parse((await r.planContext(row.context_id)).doc_json).student;}
         doc.computed = doc.doc_version===2?computeV2(doc):computePlan(doc);
-        const saved = await commitRevision(r, row, row.id, doc, b.context, JSON.parse(b.revision.manifest_json), registerElements(doc), [], actor, "restore");
+        const saved = await commitRevision(r, row, row.id, doc, b.context, JSON.parse(b.revision.manifest_json), registerElements(doc,await r.planElements(row.id)), [], actor, "restore");
         return json({
             ...await editorResponse(saved.row),
             id_map: {}

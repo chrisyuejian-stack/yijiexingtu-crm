@@ -95,7 +95,11 @@ export function prepareV2(input,old,sources,elements=[],registry=[],style,previe
     for(const l of doc.modules.courses.lines){
         stageRef(l.stage_key,'line.stage_key');if(l.group_id!==null&&(!groups.has(l.group_id)||groups.get(l.group_id)!==l.stage_key))bad('line.group_id','课程组必须属于相同阶段');
         const before=old?.modules.courses.lines.find(x=>x.line_id===l.line_id),registered=elements.find(x=>x.id===l.line_id&&x.kind==='line');
-        if(before&&(before.pricing_source!==l.pricing_source||before.course_id!==l.course_id)||registered&&registered.target_id!==l.course_id)bad('course_id','更换课程来源须删除后新增');
+        const toManual=before?.pricing_source==='catalog'&&l.pricing_source==='manual'&&l.course_id===null;
+        const manualOrigin=l.pricing_source==='manual'&&l.course_id===null&&registered?.target_id&&(toManual||before?.pricing_source==='manual'&&before.origin_course_id===registered.target_id);
+        if(!toManual&&before&&(before.pricing_source!==l.pricing_source||before.course_id!==l.course_id)||registered&&registered.target_id!==l.course_id&&!manualOrigin)bad('course_id','更换课程来源须删除后新增');
+        // The database registry keeps immutable catalog provenance; only this plan's pricing is detached.
+        if(toManual||manualOrigin)l.origin_course_id=registered?.target_id||before.course_id||l.origin_course_id;
         if(l.pricing_source==='catalog'){
             if(l.price_tbd)bad('price_tbd','价目表课程不能标为价格另议');
             let snap=before?.snapshot||(registered?.snapshot_json?JSON.parse(registered.snapshot_json):null);
@@ -107,13 +111,13 @@ export function prepareV2(input,old,sources,elements=[],registry=[],style,previe
             const rawLine=input.modules.courses.lines.find(x=>(map[x.line_id]||x.line_id)===l.line_id)||{};
             if(!Object.hasOwn(rawLine,'name'))l.name=snap.name;if(!Object.hasOwn(rawLine,'minutes'))l.minutes=snap.minutes??null;
         }else{
-            if(l.course_id!==null)bad('course_id');if(l.origin_course_id&&before?.origin_course_id!==l.origin_course_id&&!sources.courses.some(x=>x.id===l.origin_course_id))fail(404,'不存在','not_found');
+            if(l.course_id!==null)bad('course_id');if(l.origin_course_id&&before?.origin_course_id!==l.origin_course_id&&before?.course_id!==l.origin_course_id&&!sources.courses.some(x=>x.id===l.origin_course_id))fail(404,'不存在','not_found');
             l.snapshot={source:'manual',pricing:{mode:l.billing_mode,amount_cents:planMoney(l.manual_unit_price),units_per_package:l.billing_mode==='package'?l.units_per_package:null},taken_at:before?.manual_unit_price===l.manual_unit_price&&before?.billing_mode===l.billing_mode?before.snapshot?.taken_at||stamp:stamp};
             if(l.billing_mode==='package'&&l.units_per_package===null)bad('units_per_package','包价须填写每包课时');
         }
         const key=quantityKeys[l.billing_mode];if(!key||Object.keys(l.qty).length!==1||!Object.hasOwn(l.qty,key))bad('qty','数量须匹配计价方式');
         if(l.billing_mode==='per_unit')l.teaching_units=l.qty.units;else if(l.billing_mode==='package')l.teaching_units=l.qty.packages===null?null:Math.round(l.qty.packages*l.units_per_package*100)/100;
-        writes.push({id:l.line_id,kind:'line',target_id:l.course_id,snapshot_json:JSON.stringify(l.snapshot)});
+        writes.push({id:l.line_id,kind:'line',target_id:registered?.target_id??l.course_id,snapshot_json:JSON.stringify(l.snapshot)});
     }
     for(const x of doc.modules.courses.stage_settings)stageRef(x.stage_key,'stage_settings');
     if(new Set(doc.modules.courses.stage_settings.map(x=>x.stage_key)).size!==doc.modules.courses.stage_settings.length)bad('stage_settings','阶段设置不能重复');

@@ -329,12 +329,12 @@ test("YX3 日历节点重复、月份为空/越界/非整数、region格式错�
   }), 422);
 }));
 
-test("YX3 四种模板都可导入；报价无预设价格、内容结构保留、同包重试不覆盖", () => withSchool(async s => {
+test("YX3 四种模板都可导入；参考报价、内容结构保留、同包重试不覆盖", () => withSchool(async s => {
   for (const key of [ "music_interest", "music_exam", "art_interest", "art_exam" ]) await seed(s, key);
   assert.equal(ok(await call(s, "settings/subjects")).length, 4);
   const p = ok(await call(s, "settings/courses?limit=200"));
   assert.ok(p.total > 60);
-  assert.ok(p.items.every(c => c.pricing === null));
+  assert.ok(p.items.every(c => c.pricing && c.pricing.amount > 0));
   const course = p.items[0];
   const updated = ok(await call(s, "settings/courses/" + course.id, "PUT", {
     ...course,

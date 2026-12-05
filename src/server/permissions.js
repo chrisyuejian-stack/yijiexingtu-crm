@@ -26,10 +26,13 @@ export const modules = [
 ];
 export const defaults = {
   consultant: {
-    home: ["read"], students: ["read"], schedule: ["read"], lessons: ["read"], templates: ["read"],
+    content: ["read", "write"], plans: ["read", "write", "share"], growth_reports: ["read", "write", "publish", "unpublish"], school_db: ["read"],
+    home: ["read"], students: ["read", "create", "update"], schedule: ["read"], lessons: ["read"], templates: ["read"],
+    promo: ["read", "create", "update"], followup: ["read", "create", "update"], referrals: ["read", "create", "update"],
     leads: ["read", "create", "update", "delete"], settings: ["read"], profile: ["read", "update"],
   },
   academic: {
+    content: ["read", "write"], plans: ["read", "write", "share"], growth_reports: ["read", "write", "publish", "unpublish"], school_db: ["read"],
     classes: ["read", "create", "update", "delete"],
     leads: ["read", "create", "update", "delete"],
     referrals: ["read", "create", "update"],
@@ -110,11 +113,6 @@ export function can(user, policy, module, action, record) {
     return !(module === "accounts" && action === "update" && record?.id === user.id);
   const identity = identityPermission(user, policy, module, action, record);
   if (identity !== undefined) return identity;
-  if (
-    module === "promo" &&
-    !roles.some((r) => ["supervisor", "academic"].includes(r))
-  )
-    return false;
   if (
     (module === "attendance" && action === "submit") ||
     (module === "comments" && action === "create")
@@ -197,7 +195,7 @@ export function can(user, policy, module, action, record) {
     const custom = policy.rights.find(
       (r) => r.role === role && r.module === module && r.action === action,
     );
-    return ["academic", "finance"].includes(role) && custom
+    return ["academic", "finance", "consultant"].includes(role) && custom
       ? !!custom.allowed
       : !!defaults[role]?.[module]?.includes(action);
   });
@@ -289,6 +287,8 @@ function identityPermission(user, policy, module, action, record) {
   const student = roles.includes('student');
   const parent = roles.includes('parent');
   if (['plan_templates','plan_references'].includes(module)) return !!policy.modules.plans && (supervisor || academic || consultant) && (module==='plan_templates'?['read','write'].includes(action):action==='write');
+  if (module === 'settings' && record?.settings_scope === 'tools' && action === 'write')
+    return supervisor || academic || consultant;
   if (module === 'settings' && ['write', 'propose'].includes(action))
     return action === 'write' ? supervisor : supervisor || academic || consultant;
   if (module === 'settings' && record?.settings_scope === 'tools')
@@ -298,27 +298,21 @@ function identityPermission(user, policy, module, action, record) {
     if (module === 'usage') return action === 'read' && supervisor;
     if (module === 'parents') return action === 'manage' && (supervisor || academic);
     if (module === 'prices') return action === 'write' ? supervisor : action === 'read' && (supervisor || academic || consultant || roles.includes('finance'));
-    if (module === 'content') return ['read','write'].includes(action) && (supervisor || consultant);
-    if (module === 'school_db') return action === 'read' && (supervisor || academic || consultant);
+    if (module === 'content') return ['read','write'].includes(action) && identityRight(user, policy, module, action);
+    if (module === 'school_db') return action === 'read' && identityRight(user, policy, module, action);
     if (module === 'ai') return action === 'use' && (supervisor || academic || consultant ||
       (teacher && ['feedback','growth_reports'].includes(record?.tool) &&
        !!user.teacher_id && record?.teacher_id === user.teacher_id));
     if (module === 'feedback') return action === 'confirm' ? supervisor || academic
       : action === 'write' && teacher && !!user.teacher_id && record?.teacher_id === user.teacher_id;
     if (module === 'plans') {
-      if (['write','share'].includes(action)) return supervisor || academic || consultant;
-      if (action !== 'read') return false;
-      if (supervisor || academic || consultant) return true;
-      if (roles.includes('finance')) {
-        const custom=policy.rights.find(r=>r.role==='finance'&&r.module==='plans'&&r.action==='read');
-        return custom ? !!custom.allowed : defaults.finance.plans.includes('read');
-      }
+      if (!['read','write','share'].includes(action)) return false;
+      if (identityRight(user, policy, module, action)) return true;
       return (student || parent) && ['sent','signed'].includes(record?.status) && ownsChild(user, record?.student_id);
     }
     if (module === 'growth_reports') {
       if (!['read','write','publish','unpublish'].includes(action)) return false;
-      if (supervisor || academic) return true;
-      if (consultant) return action === 'read';
+      if (identityRight(user, policy, module, action)) return true;
       if (teacher) return !!user.teacher_id && record?.teacher_id === user.teacher_id && record?.main !== false &&
         (['read','write'].includes(action) || policy.settings.teacher_can_publish_reports === true);
       return action === 'read' && (student || parent) && record?.status === 'published' && ownsChild(user, record?.student_id);
@@ -333,4 +327,12 @@ function identityPermission(user, policy, module, action, record) {
 }
 function ownsChild(user, id) {
   return !!id && (user.roles.includes('student') ? user.student_id === id : user.guardian_student_ids?.includes(id));
+}
+
+function identityRight(user, policy, module, action) {
+  return user.roles.some(role => {
+    if (!['academic','consultant','finance'].includes(role)) return false;
+    const custom = policy.rights.find(r => r.role === role && r.module === module && r.action === action);
+    return custom ? !!custom.allowed : !!defaults[role]?.[module]?.includes(action);
+  });
 }

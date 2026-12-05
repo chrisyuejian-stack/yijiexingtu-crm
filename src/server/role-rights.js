@@ -17,11 +17,10 @@ export const rightRows=[
 ];
 export const rightRoles=[{key:'academic',label:'教务'},{key:'finance',label:'财务'},{key:'consultant',label:'顾问'}];
 export function configurableRight(role,module,action){
- if(!['academic','finance'].includes(role))return false;
+ if(!['academic','finance','consultant'].includes(role))return false;
  if(!rightRows.some(([,rows])=>rows.some(([m,,a])=>m===module&&a.includes(action))))return false;
- if(['content','school_db','growth_reports'].includes(module))return false;
- if(module==='plans')return role==='finance'&&action==='read';
- if(module==='promo'&&role==='finance')return false;
+ if(['promo','content','school_db','growth_reports','plans','leads','followup','students','referrals'].includes(module))return true;
+ if(role==='consultant')return false;
  if(module==='settlements'&&['approve','reject','unlock'].includes(action))return false;
  if(module==='attendance'&&['submit','confirm','return'].includes(action))return false;
  if(module==='comments'&&['create','correct'].includes(action))return false;

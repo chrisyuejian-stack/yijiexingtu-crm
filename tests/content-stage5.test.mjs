@@ -121,7 +121,7 @@ test("YX5C 六种内容类型与场景来自本机构模板、节点和课程库
     assert.equal(ok(await call(s, "content")).total, 6);
 }));
 
-test("YX5C 内容读改删、图库和来源跨机构404，只有主管顾问可读写", () => school(async s => {
+test("YX5C 内容读改删、图库和来源跨机构404，主管教务顾问可读写", () => school(async s => {
     const p = await content(s), other = await (await import("./fixtures-credit.mjs")).setup(s.f, 1, "content-other");
     other.f = s.f;
     for (const [path, method, data] of [ [ "content/" + p.id, "GET" ], [ "content/" + p.id, "PUT", {
@@ -133,14 +133,14 @@ test("YX5C 内容读改删、图库和来源跨机构404，只有主管顾问可
     } ] ]) ok(await call(other, path, method, data), 404);
     assert.equal(ok(await call(other, "content")).total, 0);
     const finance = await accountToken(s, [ "finance" ]), academic = await accountToken(s, [ "academic" ]), consultant = await accountToken(s, [ "consultant" ]);
-    for (const person of [ finance, academic ]) {
+    for (const person of [ finance ]) {
         ok(await call(s, "content", "GET", undefined, person.token), 403);
         ok(await call(s, "content", "POST", {
             type: "article",
             subject: "music_interest"
         }, person.token), 403);
     }
-    ok(await call(s, "content/" + p.id, "GET", undefined, consultant.token));
+    for(const person of [academic,consultant])ok(await call(s, "content/" + p.id, "GET", undefined, person.token));
     s.f.db.raw.prepare("UPDATE tenant_modules SET enabled=0 WHERE tenant_id=? AND id='content'").run(s.t.id);
     ok(await call(s, "content/" + p.id), 404);
 }));

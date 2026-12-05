@@ -1,3 +1,4 @@
+import {subjectPacks} from './subject-packs.js';
 import {platformOps} from './platform-ops.js';
 import { aiOps } from './ai.js';
 import { repo } from './repo.js';
@@ -232,7 +233,7 @@ function opsInput(d,old,id) {
   const date=d.expires_at===undefined?(current.expires_at??null):d.expires_at;
   if(date!==null&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)) fail(422,'到期日期不正确','validation_failed');
   const selected=d.subjects===undefined?undefined:d.subjects;
-  if(selected!==undefined&&(!Array.isArray(selected)||selected.some(x=>!['music_interest','music_exam','art_interest','art_exam'].includes(x))||new Set(selected).size!==selected.length)) fail(422,'学科包不正确','validation_failed');
+  if(selected!==undefined&&(!Array.isArray(selected)||selected.some(x=>typeof x!=='string'||!Object.hasOwn(subjectPacks,x))||new Set(selected).size!==selected.length)) fail(422,'学科包不正确','validation_failed');
   if(d.modules&&(typeof d.modules!=='object'||Array.isArray(d.modules)||Object.entries(d.modules).some(([k,v])=>!['content','plans','growth_reports','school_db'].includes(k)||typeof v!=='boolean'))) fail(422,'模块格式不正确','validation_failed');
   const override=d.ai_override;
   if(override) for(const key of ['fast_daily_limit','deep_daily_limit']) if(override[key]!==null) integer(override[key],key,0,1000000);
