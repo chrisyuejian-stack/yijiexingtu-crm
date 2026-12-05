@@ -77,6 +77,7 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(p.locator('.v-content')).toHaveAttribute('aria-busy', 'false');
 
       await expect(p.getByText('从六大专业评测方案模板快速创建')).toBeVisible();
+      await expect(p.locator('.yx-tpl-grid.is-six')).toBeVisible();
       const planTpls = p.locator('.yx-tpl-card');
       await expect(planTpls).toHaveCount(6);
       await expectNoOverflow('第三屏-课程方案');
@@ -93,6 +94,23 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
 
       const planEditor = p.getByRole('dialog', { name: '课程方案', exact: true });
       await expect(planEditor).toBeVisible();
+      await expect(planEditor.locator('.yxd-nums > div')).toHaveCount(4);
+
+      if (info.project.name !== 'mobile') {
+        const aiToggle = planEditor.locator('.yxp-ai-toggle');
+        await expect(aiToggle).toBeVisible();
+        await aiToggle.click();
+        await expect(planEditor).toHaveClass(/is-ai-collapsed/);
+
+        await p.evaluate(() => { window.print = () => {}; });
+        await planEditor.getByRole('button', { name: '导出 PDF', exact: true }).click();
+        const printRoot = p.locator('.yxp-print-root');
+        await expect(printRoot).toBeVisible();
+        await expect(printRoot.locator('.yxd-page')).toHaveCount(4);
+        await printRoot.getByRole('button', { name: '‹ 关闭预览', exact: true }).click();
+        await expect(printRoot).toHaveCount(0);
+      }
+
       if (info.project.name === 'mobile') {
         await planEditor.locator('.yxv-back').click();
       } else {
