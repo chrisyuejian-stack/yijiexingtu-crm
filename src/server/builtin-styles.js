@@ -1,10 +1,10 @@
 // Tenant reads enhance only the bundled 1.0.0 packs. Saved revision manifests stay frozen.
 const styles = {
-  stp_folio: {name:'古典黑金',colors:['#2a2438','#fff8e7','#16151b','#c4a460','#c9c1ad'],cover:'folio',section:'numeral',block:'band',total:'outline',display:'noto-serif-sc'},
-  stp_stage: {name:'舞台聚光',colors:['#4a245c','#fff7ea','#131526','#e9ab67','#bfc0d5'],cover:'stage',section:'plain',block:'band',total:'solid',display:'noto-sans-sc'},
-  stp_journal: {name:'暖阳绘本',colors:['#8d5d47','#382c2a','#fff8ef','#caa565','#725d54'],cover:'journal',section:'numeral',block:'card',total:'outline',display:'noto-serif-sc'},
-  stp_article: {name:'极简画廊',colors:['#3d4c60','#26282e','#ffffff','#a58f72','#626773'],cover:'folio',section:'plain',block:'card',total:'outline',display:'noto-sans-sc'},
-  stp_growth_folio: {name:'成长画册',colors:['#705284','#332b45','#f7f2ff','#b297c2','#6c5e7c'],cover:'journal',section:'plain',block:'card',total:'solid',display:'noto-serif-sc'},
+  stp_folio: {name:'古典黑金',colors:['#1E1B26','#211E29','#FCFBF7','#B88D3E','#6B6475'],cover:'folio',section:'numeral',block:'band',total:'solid',display:'noto-serif-sc'},
+  stp_stage: {name:'舞台聚光',colors:['#3B1F54','#231B30','#FAF8FD','#D48436','#695E7A'],cover:'stage',section:'numeral',block:'card',total:'solid',display:'noto-sans-sc'},
+  stp_journal: {name:'暖阳绘本',colors:['#9A4326','#2E231E','#FFFDF9','#C97E34','#746158'],cover:'journal',section:'numeral',block:'card',total:'outline',display:'noto-serif-sc'},
+  stp_article: {name:'极简画廊',colors:['#1F3A52','#1C242B','#FFFFFF','#3B76A8','#5E6B78'],cover:'folio',section:'plain',block:'card',total:'outline',display:'noto-sans-sc'},
+  stp_growth_folio: {name:'成长画册',colors:['#5B3E7A','#261E35','#FCFAFF','#9F73C8','#685C78'],cover:'journal',section:'plain',block:'card',total:'solid',display:'noto-serif-sc'},
 };
 export function builtinStyle(row) {
   const preset=styles[row?.id];

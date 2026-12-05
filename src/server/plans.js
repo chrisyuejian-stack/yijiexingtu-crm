@@ -1,3 +1,6 @@
+import {planContactVisible} from './plan-v2-view.js';
+import {builtinPlanStyle} from './builtin-plan-samples.js';
+import {builtinStyle} from './builtin-styles.js';
 import {v2Text} from './plan-v2-text.js';
 import {planTemplatesApi,resolveTemplate} from './plan-v2-templates.js';
 import {prepareV2,validateV2Input} from './plan-v2-document.js';
@@ -102,6 +105,11 @@ async function chooseStyle(r, input, old, row) {
             id: packId,
             version: requestedVersion
         };
+        const upgraded=builtinStyle({id:packId,version:requestedVersion,manifest_json:row.manifest_json});
+        if(upgraded.manifest_json!==row.manifest_json){
+            const current=await r.planStyle(packId,requestedVersion);
+            if(current?.active&&current.current_version===requestedVersion)manifest=JSON.parse(upgraded.manifest_json);
+        }
     } else {
         pack = await r.planStyle(packId, requestedVersion);
         if (!pack) {if(packId===null)planValidation("当前机构没有可用的课程方案风格包，请联系平台","style.pack_id","style_pack_invalid");fail(404,"不存在","not_found");}
@@ -233,9 +241,14 @@ async function sourcesFor(r, d, old, context) {
     return r.planWorkspace(request);
 }
 
+function renderedImages(doc,context,visibleOnly=false){
+    const effective=planContactVisible(doc,context)?{...doc,style:{...doc.style,show_consultant:true}}:doc;
+    return planImages(effective,context,visibleOnly);
+}
+
 function validateImages(doc, context, sources, oldDoc, oldContext, refs, trusted = false) {
-    const prior = oldDoc ? new Set(planImages(oldDoc, oldContext, false)) : new Set;
-    for (const id of planImages(doc, context, false)) {
+    const prior = oldDoc ? new Set(renderedImages(oldDoc, oldContext, false)) : new Set;
+    for (const id of renderedImages(doc, context, false)) {
         const image = sources.images.find(x => x.id === id);
         if (!image) fail(doc.doc_version===2?422:404, "请选择本机构可用图库图片", doc.doc_version===2?"invalid_image":"not_found");
         if (image.hidden && !trusted && !prior.has(id) && id !== sources.brand.qr_image_id) planValidation("新选图片已隐藏，请换一张", "image_ids", "out_of_scope");
@@ -283,7 +296,7 @@ async function commitRevision(r, before, id, doc, ctx, manifest, elements, refs,
         seq: next.version,
         doc_json: next.doc_json,
         manifest_json: next.manifest_json,
-        image_ids: planImages(doc, ctx, false)
+        image_ids: renderedImages(doc, ctx, false)
     };
     next.current_revision_id = revision.id;
     if (sent) {
@@ -453,7 +466,9 @@ async function parentPlan(r, row, actor, base) {
     if (![ "sent", "signed" ].includes(row.status)) fail(404, "不存在", "not_found");
     const visible = row.signed_revision_id || row.sent_revision_id, b = await revisionBundle(r, row, visible), children = await r.planChildIds(actor);
     if (!children.includes(b.revision.student_id)) fail(404, "不存在", "not_found");
-    return {...renderPlan(row, b.revision, b.context, base + "/parent/media"),asset_base:base+"/parent/plans/"+encodeURIComponent(row.id)+"/style-assets/"};
+    const rendered=renderPlan(row,b.revision,b.context,base+'/parent/media');
+    if(rendered.render_data.brand.qr_url)rendered.render_data.brand.qr_url+='?plan_id='+encodeURIComponent(row.id);
+    return {...rendered,asset_base:base+'/parent/plans/'+encodeURIComponent(row.id)+'/style-assets/'};
 }
 
 function versionOptional(d, row) {
@@ -662,12 +677,33 @@ async function plansApiImpl(req, env, resolved, actor, policy, url) {
                 total: p.total
             }, offset, limit));
         }
-        const image = await r.planParentMedia(parent[3], children);
+        let image = await r.planParentMedia(parent[3], children);
+        const planId=url.searchParams.get('plan_id');
+        if(!image&&planId&&planId.length<=120){
+            const plan=await r.planGet(planId);
+            if(plan&&['sent','signed'].includes(plan.status)){
+                const bundle=await revisionBundle(r,plan,plan.signed_revision_id||plan.sent_revision_id),doc=JSON.parse(bundle.revision.doc_json),ctx=bundle.context;
+                if(children.includes(bundle.revision.student_id)&&doc.doc_version===2&&planContactVisible(doc,ctx)&&ctx.brand.qr_image_id===parent[3]&&renderedImages(doc,ctx,true).includes(parent[3])){
+                    const selected=await r.settingsGallery(parent[3]);
+                    if(selected&&(selected.consent||!JSON.parse(selected.tags_json||'[]').some(t=>/学员|学生|录取通知/.test(t))))image=selected;
+                }
+            }
+        }
         if (!image) fail(404, "不存在", "not_found");
         return mediaResponse(image, await env.CHANNEL_MEDIA.get(image.r2_key));
     }
     if(v2ExtraPath(path)){
-        const template=await planTemplatesApi(req,env,resolved,actor,policy,r);if(template!==undefined)return template;
+        const template=await planTemplatesApi(req,env,resolved,actor,policy,r);
+        if(template!==undefined){
+            // Built-in examples retain their subject's suggested style; tenant templates keep their normal default.
+            if(req.method==='POST'&&/^\/api\/plan-templates\/builtin(?::|%3[aA])[^/]+\/instantiate-preview$/.test(path)&&template.status===200){
+                const data=await template.json(),pack=await r.planStyle(builtinPlanStyle(data.doc.subject));
+                const manifest=pack?JSON.parse(pack.manifest_json):null;
+                if(pack?.active&&manifest.doc_types.includes('plan')&&(manifest.subjects.includes('*')||manifest.subjects.includes(data.doc.subject)))data.doc.style={...data.doc.style,pack_id:pack.id,pack_version:pack.version};
+                return json(data);
+            }
+            return template;
+        }
         const extra=await v2Extras(req,env,resolved,actor,policy,r,{chooseStyle,sourcesFor,contextFor,validateImages});
         if(extra!==undefined)return extra;
     }
@@ -828,7 +864,7 @@ async function plansApiImpl(req, env, resolved, actor, policy, url) {
         if(b.doc.doc_version===2&&b.doc.modules.courses.lines.some(x=>x.pricing_source==='manual')&&d.acknowledgements?.manual_pricing!==true)planValidation('请确认非价目表课程及另议项','acknowledgements','check_failed');
         await r.planExportAudit(row, b.revision.id, d.force || [], actor);
         return json({
-            ...renderPlan(row, b.revision, b.context, base + "/gallery"),
+            ...renderPlan(row, b.revision, b.context, base + "/gallery", {preserveIdentity:true}),
             checks: b.check
         });
     }
@@ -952,7 +988,7 @@ export async function plansPublic(req, env, url) {
     if (!revision) return neutral404();
     const context = await r.planContext(revision.context_id);
     if (!context) return neutral404();
-    const ctx = JSON.parse(context.doc_json), doc = JSON.parse(revision.doc_json), images = planImages(doc, ctx, true);
+    const ctx = JSON.parse(context.doc_json), doc = JSON.parse(revision.doc_json), images = renderedImages(doc,ctx,true);
     if(match[3]) {
         try{const path=assetPath(decodeURIComponent(match[3])),manifest=JSON.parse(revision.manifest_json);if(!referencedAsset(manifest,path))return neutral404();const asset=await r.platformOps.asset(doc.style.pack_id,doc.style.pack_version,path);if(!asset)return neutral404();return await styleImage(env,asset);}catch(e){if(e.status===404||e.status===422||e instanceof URIError)return neutral404();throw e;}
     }
@@ -960,6 +996,7 @@ export async function plansPublic(req, env, url) {
         if (!images.includes(match[2])) return neutral404();
         const image = await r.settingsGallery(match[2]);
         if (!image) return neutral404();
+        if(!doc.style.show_consultant&&planContactVisible(doc,ctx)&&match[2]===ctx.brand.qr_image_id&&!image.consent&&JSON.parse(image.tags_json||'[]').some(t=>/学员|学生|录取通知/.test(t)))return neutral404();
         const object = await env.CHANNEL_MEDIA.get(image.r2_key);
         if (!object) return neutral404();
         return mediaResponse(image, object);
