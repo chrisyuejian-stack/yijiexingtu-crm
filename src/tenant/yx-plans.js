@@ -122,9 +122,12 @@ function yxpLocked(doc) {
   return doc.status === "signed" || doc.status === "archived";
 }
 function yxpRender(shell, st, close, rerender) {
+  const prevLeftScroll = shell.querySelector(".yxv-left")?.scrollTop || 0;
   const V = globalThis.ChannelV2,
     doc = st.doc,
     locked = yxpLocked(doc) || !enabled("plans", "write");
+  st.zoom ||= 80;
+  st.aiCollapsed ??= false;
   let timer = 0;
   const mark = () => {
     st.dirty = true;
@@ -135,6 +138,7 @@ function yxpRender(shell, st, close, rerender) {
     timer = setTimeout(drawPreview, 400);
   };
   shell.classList.add("yxv-editor", "yxv-plan");
+  shell.classList.toggle("is-ai-collapsed", !!st.aiCollapsed);
   shell.replaceChildren(yxvRail(close));
   const main = el("div", null, { class: "yxv-main" });
   shell.append(main);
@@ -180,6 +184,7 @@ function yxpRender(shell, st, close, rerender) {
   main.append(bar);
   if (locked) main.append(el("p", doc.status === "signed" ? "方案已签约，不能再修改。需要调整请“复制为新方案”。" : doc.status === "archived" ? "方案已归档，不能再修改。" : "你只有查看权限。", { class: "yxp-locked" }));
   const body = el("div", null, { class: "yxv-body" });
+  body.dataset.zoom = String(st.zoom);
   const left = el("div", null, { class: "yxv-left", role: "region", "aria-label": "方案内容" }),
     mid = el("div", null, { class: "yxv-mid yxp-a4", role: "main", "aria-label": "家长看到的样子" }),
     right = el("div", null, { class: "yxv-ai", role: "complementary", "aria-label": "方案助手" });
@@ -190,17 +195,39 @@ function yxpRender(shell, st, close, rerender) {
   const strip = el("div", null, { class: "yxv-insert yxp-strip" });
   const pagesBox = el("div", null, { class: "yxp-pages" });
   mid.append(strip, pagesBox);
-  const drawPreview = () => {
-    const d = yxPlanDocument(yxpPreviewData(st), yxpManifest(st), (id) => base + "api/gallery/" + encodeURIComponent(id) + "/file");
-    pagesBox.replaceChildren(d);
-    const pages = [...d.querySelectorAll(".yxp-page")];
-    strip.replaceChildren(el("span", "A4 · 共 " + pages.length + " 页", { class: "v-muted" }));
+  const renderStrip = (d) => {
+    const pages = d ? [...d.querySelectorAll(".yxp-page")] : [];
+    const leftPages = el("div", null, { class: "yxp-strip-pages" });
+    leftPages.append(el("span", "A4 · 共 " + pages.length + " 页", { class: "v-muted" }));
     pages.forEach((p, i) => {
       const b = el("button", String(i + 1), { type: "button", class: "yxp-thumb", "aria-label": "第 " + (i + 1) + " 页" });
       b.addEventListener("click", () => p.scrollIntoView({ behavior: "smooth", block: "start" }));
-      strip.append(b);
+      leftPages.append(b);
     });
-    strip.append(el("span", st.dirty ? "金额保存后更新" : "与发送内容一致", { class: "v-muted" }));
+    leftPages.append(el("span", st.dirty ? "金额保存后更新" : "与发送内容一致", { class: "v-muted" }));
+    const zoomBar = el("div", null, { class: "yxp-zoom-bar" });
+    for (const z of [65, 80, 100]) {
+      const zb = el("button", z + "%", { type: "button", class: "yxp-zoom-btn" + (st.zoom === z ? " is-on" : ""), "aria-pressed": String(st.zoom === z) });
+      zb.addEventListener("click", () => {
+        st.zoom = z;
+        body.dataset.zoom = String(z);
+        const curDoc = pagesBox.querySelector(".yxp-doc");
+        if (curDoc) curDoc.dataset.zoom = String(z);
+        renderStrip(curDoc || d);
+      });
+      zoomBar.append(zb);
+    }
+    const aiToggle = button(st.aiCollapsed ? "展开 AI 助手" : "收起 AI 助手", () => ((st.aiCollapsed = !st.aiCollapsed), rerender()));
+    aiToggle.classList.add("yxp-ai-toggle");
+    aiToggle.setAttribute("aria-expanded", String(!st.aiCollapsed));
+    zoomBar.append(aiToggle);
+    strip.replaceChildren(leftPages, zoomBar);
+  };
+  const drawPreview = () => {
+    const d = yxPlanDocument(yxpPreviewData(st), yxpManifest(st), (id) => base + "api/gallery/" + encodeURIComponent(id) + "/file");
+    d.dataset.zoom = String(st.zoom);
+    pagesBox.replaceChildren(d);
+    renderStrip(d);
   };
 
   const pane = st.tab || "content";
@@ -451,6 +478,8 @@ function yxpRender(shell, st, close, rerender) {
   // 右栏：方案助手
   yxpAiBox(right, st, locked, mark, rerender);
   drawPreview();
+  const nextLeft = shell.querySelector(".yxv-left");
+  if (nextLeft && prevLeftScroll) nextLeft.scrollTop = prevLeftScroll;
 }
 // 样式页签（设计稿 v3）：模版、封面主图、封面文字、显示开关
 function yxpStyleTab(left, st, locked, mark, rerender) {
@@ -463,9 +492,15 @@ function yxpStyleTab(left, st, locked, mark, rerender) {
     const b = el("button", null, { type: "button", class: "yxv-style" + (on ? " is-on" : ""), "aria-pressed": String(on) });
     const sw = el("span", null, { class: "yxv-style-sw" });
     const col = p.manifest?.tokens?.color || {};
-    for (const k of ["paper", "ink", "primary"]) {
+    const darkSw = Boolean(/^#[0-9a-f]{6}$/i.test(col.paper || "") && yxdLum(col.paper) < 0.45);
+    const swCols = [
+      darkSw ? (p.id === "stp_stage" ? "#FAF8FD" : "#FCFBF7") : col.paper,
+      col.accent || (darkSw ? (p.id === "stp_stage" ? "#231B30" : "#211E29") : col.ink),
+      col.primary,
+    ];
+    for (const cVal of swCols) {
       const i = el("i");
-      i.style.setProperty("background", col[k] || "#ddd");
+      i.style.setProperty("background", cVal || "#ddd");
       sw.append(i);
     }
     b.append(sw, el("span", p.name + (on ? " · 当前" : "")));
@@ -840,8 +875,12 @@ async function yxpShare(st) {
   };
   await draw();
 }
-async function yxpExport(st, revisionId) {
-  if (st.dirty && !revisionId) return notice("先保存，再预览");
+async function yxpExport(st, revisionId, rerender) {
+  if (st.dirty && !revisionId) {
+    if (yxpLocked(st.doc) || !enabled("plans", "write")) return notice("先保存，再预览");
+    const savedOk = st.v2 ? await yxp2Save(st, rerender || (() => {})) : await yxpSave(st, rerender || (() => {}));
+    if (savedOk === false || st.dirty) return;
+  }
   let r;
   const ack = revisionId ? {} : await yxp2Ack(st);
   if (ack === null) return;
@@ -850,9 +889,14 @@ async function yxpExport(st, revisionId) {
     r = await api("plans/" + encodeURIComponent(st.doc.id) + "/export", "POST", body);
   } catch (e) {
     const canForceBudget = (me?.user?.roles || []).some((role) => ["supervisor", "consultant", "academic"].includes(role));
-    if (e.code === "check_failed" && canForceBudget && /预算|over_budget/.test(JSON.stringify(e.details || e.message))) {
+    const blockingCodes = (e.details?.blocking || []).map((x) => x.code);
+    if (e.code === "check_failed" && canForceBudget && blockingCodes.length === 1 && blockingCodes[0] === "over_budget") {
       if (!(await UI.confirm({ title: "方案超出预算，仍然导出？", consequence: "会记录在操作日志里。" }))) return;
       r = await api("plans/" + encodeURIComponent(st.doc.id) + "/export", "POST", { ...body, force: ["over_budget"] });
+    } else if (e.code === "check_failed") {
+      notice(e.message);
+      await yxpCheck(st);
+      return;
     } else throw e;
   }
   yxPlanPrintView(r.render_data, r.manifest && { ...r.manifest, asset_base: r.asset_base }, st.student?.name || st.partyName || "");
@@ -913,13 +957,21 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
   if (rd?.doc_version === 2) return yxPlanDocument2(rd, manifest, mediaUrl);
   const tok = manifest?.tokens?.color || {};
   const comp = manifest?.components || {};
+  const packId = String(rd.style?.pack_id || manifest?.id || "stp_folio");
   const primary = tok.use_tenant_primary !== false && /^#[0-9a-f]{6}$/i.test(rd.brand?.primary_color || "") ? rd.brand.primary_color : /^#[0-9a-f]{6}$/i.test(tok.primary || "") ? tok.primary : "#6A35B8";
-  const ink = /^#[0-9a-f]{6}$/i.test(tok.ink || "") ? tok.ink : "#211A30";
+  const rawPaper = /^#[0-9a-f]{6}$/i.test(tok.paper || "") ? tok.paper : "";
+  const darkPaper = Boolean(rawPaper && yxdLum(rawPaper) < 0.45);
+  const paper = darkPaper ? (packId === "stp_stage" ? "#FAF8FD" : "#FCFBF7") : rawPaper || "#FCFBF7";
+  const ink = darkPaper ? (packId === "stp_stage" ? "#231B30" : "#211E29") : /^#[0-9a-f]{6}$/i.test(tok.ink || "") ? tok.ink : "#211A30";
+  const muted = darkPaper ? "#6B6475" : /^#[0-9a-f]{6}$/i.test(tok.muted || "") ? tok.muted : "#6B6475";
+  const accent = /^#[0-9a-f]{6}$/i.test(tok.accent || "") ? tok.accent : "#C4A460";
   const cover = String(comp["plan.cover"] || "folio").replace(/[^a-z]/g, "");
   const docEl = el("article", null, { class: "yxp-doc yxd is-" + cover + " sh-" + String(comp["plan.section_header"] || "numeral").replace(/[^a-z]/g, "") + " sb-" + String(comp["plan.stage_block"] || "band").replace(/[^a-z]/g, "") + " tc-" + String(comp["plan.total_card"] || "solid").replace(/[^a-z]/g, "") });
+  docEl.dataset.pack = packId;
   docEl.style.setProperty("--yxp-primary", primary);
+  docEl.style.setProperty("--yxd-cover-bg", primary);
   docEl.style.setProperty("--yxd-on-primary", yxdContrast("#ffffff", primary) >= 4.5 ? "#ffffff" : ink);
-  for (const [k, v] of [["ink", tok.ink], ["paper", tok.paper], ["accent", tok.accent], ["muted", tok.muted]]) if (/^#[0-9a-f]{6}$/i.test(v || "")) docEl.style.setProperty("--yxp-" + k, v);
+  for (const [k, v] of [["ink", ink], ["paper", paper], ["accent", accent], ["muted", muted]]) if (/^#[0-9a-f]{6}$/i.test(v || "")) docEl.style.setProperty("--yxp-" + k, v);
   const M = rd.modules,
     C = rd.computed || {},
     showPrice = rd.style?.show_unit_price,
@@ -965,7 +1017,8 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     nums.append(b);
   }
   const hasNums = nums.childElementCount > 0;
-  const meta = el("p", ["学员 " + who + (rd.student?.grade ? " · " + rd.student.grade : ""), sty.show_consultant && rd.consultant?.name ? "顾问 " + rd.consultant.name : "", String(rd.sent_at || rd.updated_at || "").slice(0, 10).replaceAll("-", ".")].filter(Boolean).join("　　"), { class: "yxd-meta" });
+  const meta = el("p", [who ? "学员 " + who + (rd.student?.grade ? " · " + rd.student.grade : "") : "", sty.show_consultant && rd.consultant?.name ? "顾问 " + rd.consultant.name : "", String(rd.sent_at || rd.updated_at || "").slice(0, 10).replaceAll("-", ".")].filter(Boolean).join("　　"), { class: "yxd-meta" });
+  const explicitMode = sty.text_mode && sty.text_mode !== "auto" ? sty.text_mode : null;
   if (cover === "stage") {
     // 舞台：主图铺满，文字压在底部
     const bg = el("div", null, { class: "yxd-stage-bg" });
@@ -975,13 +1028,12 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     if (hasNums) textBox.append(nums);
     textBox.append(meta);
     cv.append(bg, top, textBox);
-    const mode = sty.text_mode && sty.text_mode !== "auto" ? sty.text_mode : photo ? null : "light";
-    const set = (m) => cv.setAttribute("data-text", m);
-    if (mode) set(mode);
-    else {
+    const set = (m) => (cv.dataset.text = m);
+    if (explicitMode) set(explicitMode);
+    else if (photo) {
       set("light");
       yxdPhotoMode(photo, { x: 0.05, y: 0.55, w: 0.9, h: 0.4 }, set);
-    }
+    } else set(yxdContrast("#ffffff", primary) >= 4.5 ? "light" : "dark");
   } else if (cover === "journal") {
     // 手札：纸张底色 + 拍立得相框 + 色块，文字不压照片
     cv.append(el("i", null, { class: "yxd-blob a" }), el("i", null, { class: "yxd-blob b" }));
@@ -993,6 +1045,7 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     frame.append(el("figcaption", (String(M.path?.stages?.[0]?.start || "").slice(0, 4) || "") + " · " + (rd.brand?.name || "")));
     if (hasNums) textBox.append(nums);
     cv.append(top, frame, textBox, meta);
+    if (explicitMode) cv.dataset.text = explicitMode;
   } else {
     // 画册（默认）：主图放在拱形画框里，文字在主色块上
     const arch = el("div", null, { class: "yxd-arch" });
@@ -1005,15 +1058,17 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     if (hasNums) band.append(nums);
     band.append(meta);
     cv.append(arch, band);
+    if (explicitMode) cv.dataset.text = explicitMode;
   }
   const corner = asset(manifest?.decor?.corner_image);
   if (corner) cv.append(el("img", null, { src: corner, alt: "", class: "yxd-corner" }));
   // ---- 内页 ----
   let n = 0;
+  const headTitle = who && !String(rd.title || "").startsWith(who) ? who + " · " + (rd.title || "") : rd.title || who || "";
   const inner = () => {
     const p = page("yxd-inner");
     const hd = el("div", null, { class: "yxd-phead" });
-    hd.append(el("span", who + " · " + rd.title, { class: "yxd-phead-l" }), el("span", rd.brand?.name || ""));
+    hd.append(el("span", headTitle, { class: "yxd-phead-l" }), el("span", rd.brand?.name || ""));
     p.append(hd);
     return p;
   };
@@ -1150,9 +1205,10 @@ function yxPlanDocument(rd, manifest, mediaUrl) {
     tx.append(el("strong", rd.brand?.name || ""));
     for (const x of [rd.profile?.address, rd.profile?.class_hours ? "上课时间：" + rd.profile.class_hours : "", rd.consultant?.name && sty.show_consultant ? "顾问 " + rd.consultant.name + (rd.profile?.contact_phone ? " · " + rd.profile.contact_phone : "") : rd.profile?.contact_phone || ""]) if (x) tx.append(el("p", x));
     card.append(tx);
-    if (rd.brand?.qr_image_id && mediaUrl) {
+    const v1Qr = rd.brand?.qr_url || (rd.brand?.qr_image_id && mediaUrl ? mediaUrl(rd.brand.qr_image_id) : null);
+    if (v1Qr) {
       const qr = el("figure", null, { class: "yxd-qr" });
-      qr.append(el("img", null, { src: mediaUrl(rd.brand.qr_image_id), alt: "咨询二维码" }), el("figcaption", "咨询二维码"));
+      qr.append(el("img", null, { src: v1Qr, alt: "咨询二维码" }), el("figcaption", "咨询二维码"));
       card.append(qr);
     }
     last.append(card);
@@ -1197,16 +1253,32 @@ function yxPrintAs(name) {
 function yxPlanPrintView(rd, manifest, who) {
   document.querySelector(".yxp-print-root")?.remove();
   const rootEl = el("div", null, { class: "yxp-print-root ui-root" });
+  const origRemove = rootEl.remove.bind(rootEl);
+  const onKey = (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      e.preventDefault();
+      e.stopPropagation();
+      rootEl.remove();
+    }
+  };
+  rootEl.remove = () => {
+    origRemove();
+    removeEventListener("keydown", onKey);
+    if (!document.querySelector(".yxp-print-root")) document.body.classList.remove("is-printing-plan");
+  };
+  addEventListener("keydown", onKey);
   const bar = el("div", null, { class: "yxp-print-bar" });
   bar.append(
     button("‹ 关闭预览", () => rootEl.remove()),
-    el("span", "打印时选“A4、纵向”，可另存为 PDF。", { class: "v-muted" }),
+    el("span", "打印建议：纸张选「A4 · 纵向」，页边距选「无」，勾选「背景图形」，即可导出与预览完全一致的 PDF。", { class: "v-muted" }),
     el("span", null, { class: "v-spacer" }),
     button("打印 / 存为 PDF", () => yxPrintAs(yxExportName("学员方案", who || rd.title)), "primary"),
   );
-  const mediaUrl = (id) => base + "api/gallery/" + encodeURIComponent(id) + "/file";
-  rootEl.append(bar, yxPlanDocument(rd, manifest, mediaUrl));
+  rootEl.append(bar);
+  document.body.classList.add("is-printing-plan");
   document.body.append(rootEl);
+  const mediaUrl = (id) => base + "api/gallery/" + encodeURIComponent(id) + "/file";
+  rootEl.append(yxPlanDocument(rd, manifest, mediaUrl));
 }
 
 // ---------- 家长端「学习方案」 ----------
@@ -1219,7 +1291,7 @@ async function yxParentPlans(c) {
     const r = await api("parent/plans/" + encodeURIComponent(id));
     c.replaceChildren();
     if (plans.length > 1) c.append(button("‹ 全部方案", () => yxParentPlans(c)));
-    c.append(yxPlanDocument(r.render_data, r.manifest && { ...r.manifest, asset_base: r.asset_base }, (img) => base + "api/parent/media/" + encodeURIComponent(img)));
+    c.append(yxPlanDocument(r.render_data, r.manifest && { ...r.manifest, asset_base: r.asset_base }, (img) => base + "api/parent/media/" + encodeURIComponent(img) + "?plan_id=" + encodeURIComponent(id)));
   };
   if (plans.length === 1) return open(plans[0].id);
   const list = el("div", null, { class: "yxp-parent-list" });

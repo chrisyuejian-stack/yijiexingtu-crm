@@ -306,37 +306,45 @@ const YXH_PLAN_STARTERS = [
     title: "少儿钢琴启蒙年度方案",
     prefSubject: "music_interest",
     fallbackSubject: "music_interest",
+    packId: "stp_folio",
+    styleLabel: "古典黑金",
     thumb: "is-obsidian",
     tag: "器乐启蒙 · 三阶段",
     direction: "少儿钢琴启蒙与音乐素养",
     miniLines: ["① 手型音感启蒙", "② 识谱双音进阶", "③ 舞台曲目汇报"],
-    miniFoot: "一对一钢琴主课 48节 + 音乐素养小组课 24节",
+    miniFoot: "一对一钢琴主课 48节 + 素养与汇报排练 20节",
     desc: "手型音感启蒙 → 识谱双音进阶 → 舞台曲目汇报 · 含完整测评、节点与报价",
     assessment: "学员对旋律与节奏模仿反应积极，课堂配合度良好。现阶段重点建立自然放松的手型支撑与独立手指意识，同步培养五线谱读写与听辨习惯。",
     scores: [["节奏感知", 4, 5], ["手型放松度", 4, 5], ["听辨模仿", 4, 5], ["课堂专注度", 5, 5]],
     tags: ["器乐启蒙", "手型建立", "识谱习惯"],
-    strategy: "- **主课+素养双轨推进**：每周一对一钢琴主课打磨触键与曲目，配合音乐素养课巩固视唱乐理。\n- **教学服务承诺**：每节课后出具练习重点反馈，每学期安排一次校区沙龙汇报演出。",
+    strategy: "- **主课+素养双轨推进**：每周一对一钢琴主课打磨触键与曲目，配合音乐素养课巩固视唱乐理。\n- **教学服务承诺**：每节课后出具练习重点反馈，每阶段安排一次校区沙龙汇报演出。",
     stages: [
       ["手型音感启蒙", 4, ["建立自然坐姿与圆润手型支撑", "掌握中央 C 音区单手连奏与断奏", "培养每日 20 分钟规律练琴习惯"]],
       ["识谱双音进阶", 4, ["熟练高音与低音谱表快速识读", "完成双手配合与基础音阶琶音练习", "积累 6–8 首中外经典少儿小品"]],
       ["舞台曲目汇报", 4, ["强化乐句呼吸、强弱对比与表现力", "完成年度汇报独奏与四手联弹曲目打磨", "参与校区年度音乐会登台展演"]],
     ],
     courses: [
-      { stageIdx: 0, name: "一对一钢琴主课", freq: "每周 1 次 · 每次 1 节", minutes: 45, mode: "per_unit", qty: 48, price: 260 },
-      { stageIdx: 1, name: "音乐素养小组课", freq: "隔周 1 次 · 小班互动", minutes: 45, mode: "per_unit", qty: 24, price: 120 },
+      { stageIdx: 0, name: "一对一钢琴启蒙主课", freq: "每周 1 次 · 45分钟", minutes: 45, mode: "per_unit", qty: 16, price: 260 },
+      { stageIdx: 0, name: "音乐听辨素养小组课", freq: "隔周 1 次 · 45分钟", minutes: 45, mode: "per_unit", qty: 8, price: 120 },
+      { stageIdx: 1, name: "一对一钢琴进阶主课", freq: "每周 1 次 · 45分钟", minutes: 45, mode: "per_unit", qty: 16, price: 260 },
+      { stageIdx: 1, name: "视唱练耳素养课", freq: "隔周 1 次 · 45分钟", minutes: 45, mode: "per_unit", qty: 8, price: 120 },
+      { stageIdx: 2, name: "一对一曲目精修主课", freq: "每周 1 次 · 45分钟", minutes: 45, mode: "per_unit", qty: 16, price: 280 },
+      { stageIdx: 2, name: "登台重奏与汇报排练课", freq: "考演前集中排练", minutes: 45, mode: "per_unit", qty: 4, price: 180 },
     ],
-    timeline: [[3, "performance", "春季班级沙龙音乐会"], [7, "grade_exam", "阶段音乐素养测评"], [11, "performance", "年度剧场汇报音乐会"]],
+    timeline: [[3, "performance", "首阶段课堂成果沙龙"], [7, "grade_exam", "中期音乐素养能力测评"], [11, "performance", "年度舞台汇报音乐会"]],
   },
   {
     title: "英皇 / 音基考级冲刺方案",
     prefSubject: "music_exam",
     fallbackSubject: "music_exam",
+    packId: "stp_stage",
+    styleLabel: "舞台聚光",
     thumb: "is-navy",
     tag: "考级规划 · 冲刺",
     direction: "英皇演奏与音基考级",
     miniLines: ["① 考纲曲目精修", "② 视奏听辨强化", "③ 全真模考冲刺"],
-    miniFoot: "考级一对一精修课 36节 + 乐理音基集训 16节",
-    desc: "考纲曲目精修 → 视奏听辨强化 → 全真模考冲刺 · 对标考级季节点倒排进度",
+    miniFoot: "考级一对一精修 36节 + 音基与模考专项 22节",
+    desc: "考纲曲目精修 → 视奏听辨强化 → 全真模考冲刺 · 对标考级目标节点倒排进度",
     assessment: "学员具备一定演奏基础与识谱能力，但在跨时期考纲曲目的风格把握、陌生谱视奏流畅度及听觉问答反应速度上仍有较大提升空间。",
     scores: [["音阶基本功", 4, 5], ["曲目完整度", 3, 5], ["视奏流畅度", 3, 5], ["听辨乐理", 4, 5]],
     tags: ["考级规划", "视奏强化", "全真模考"],
@@ -347,20 +355,26 @@ const YXH_PLAN_STARTERS = [
       ["全真模考冲刺", 2, ["还原考场流程进行 2 轮全真模拟评分", "打磨舞台台风、曲间衔接与抗压心理状态", "查漏补缺稳步迎考"]],
     ],
     courses: [
-      { stageIdx: 0, name: "考级一对一精修课", freq: "每周 1–2 次 · 考纲专项", minutes: 60, mode: "per_unit", qty: 36, price: 320 },
-      { stageIdx: 1, name: "乐理音基集训", freq: "每周 1 次 · 视奏听辨乐理", minutes: 60, mode: "per_unit", qty: 16, price: 160 },
+      { stageIdx: 0, name: "考纲曲目一对一精修课", freq: "每周 1 次 · 60分钟", minutes: 60, mode: "per_unit", qty: 12, price: 320 },
+      { stageIdx: 0, name: "音阶调性与读谱专项课", freq: "隔周 1 次 · 60分钟", minutes: 60, mode: "per_unit", qty: 6, price: 160 },
+      { stageIdx: 1, name: "考级演奏进阶一对一", freq: "每周 1 次 · 60分钟", minutes: 60, mode: "per_unit", qty: 12, price: 320 },
+      { stageIdx: 1, name: "视奏听辨与音基强化课", freq: "每周 1 次 · 60分钟", minutes: 60, mode: "per_unit", qty: 12, price: 160 },
+      { stageIdx: 2, name: "考前冲刺一对一精修课", freq: "每周 1–2 次 · 60分钟", minutes: 60, mode: "per_unit", qty: 12, price: 340 },
+      { stageIdx: 2, name: "全真模拟测评与讲评课", freq: "考前两轮全真模考", minutes: 60, mode: "per_unit", qty: 4, price: 220 },
     ],
-    timeline: [[2, "other", "考级报名确认与曲目定稿"], [5, "grade_exam", "校区全真模拟考评"], [7, "grade_exam", "正式考级月冲刺"]],
+    timeline: [[2, "other", "考级报名确认与曲目定稿"], [5, "grade_exam", "中期全真模拟考评"], [7, "grade_exam", "正式考级冲刺迎考"]],
   },
   {
     title: "少儿创意美术美育方案",
     prefSubject: "art_interest",
     fallbackSubject: "art_interest",
+    packId: "stp_journal",
+    styleLabel: "暖阳绘本",
     thumb: "is-coral",
     tag: "少儿美术 · 媒材探索",
     direction: "少儿创意美术与综合媒材",
     miniLines: ["① 观察与色彩感知", "② 多元媒材创作", "③ 年度画展作品集"],
-    miniFoot: "创意美术主题课 48节 + 户外写生工坊 8节",
+    miniFoot: "创意美术主题课 48节 + 写生与装帧工坊 8节",
     desc: "观察与色彩感知 → 多元媒材创作 → 年度画展作品集 · 保护想象力与审美表达",
     assessment: "学员想象力丰富、敢于落笔表达，对鲜明色彩敏感度高。接下来可进一步引导细节观察方法、画面空间层次组织与多元综合媒材运用能力。",
     scores: [["色彩感知", 5, 5], ["想象创意", 4, 5], ["观察细节", 4, 5], ["画面完整度", 4, 5]],
@@ -369,48 +383,58 @@ const YXH_PLAN_STARTERS = [
     stages: [
       ["观察与色彩感知", 4, ["认识冷暖色调与邻近色、对比色搭配规律", "学会从自然物象中提取线条与造型特征", "建立专注完整的创作习惯"]],
       ["多元媒材创作", 4, ["探索水彩、丙烯、版画、轻粘土与拼贴综合技法", "学习前景、中景、远景的空间构图关系", "完成主题绘本故事系列创作"]],
-      ["年度画展作品集", 4, ["独立构思并完成 2–3 幅大尺幅参展代表作", "结合户外写生积累鲜活自然素材", "整理个人年度艺术成长作品册"]],
+      ["年度画展作品集", 4, ["独立构思并完成 2–3 幅大尺幅参展代表作", "结合自然采风写生积累鲜活素材", "整理个人年度艺术成长作品册"]],
     ],
     courses: [
-      { stageIdx: 0, name: "创意美术主题课", freq: "每周 1 次 · 精品小班", minutes: 90, mode: "per_unit", qty: 48, price: 220 },
-      { stageIdx: 2, name: "户外写生工坊", freq: "春秋两季主题半日写生", minutes: 120, mode: "per_unit", qty: 8, price: 260 },
+      { stageIdx: 0, name: "色彩与造型启发主题课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 220 },
+      { stageIdx: 1, name: "综合媒材与绘本创作课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 220 },
+      { stageIdx: 1, name: "名画赏析与立体手工坊", freq: "每月 1 次 · 主题工坊", minutes: 90, mode: "per_unit", qty: 4, price: 240 },
+      { stageIdx: 2, name: "参展大尺幅主题创作课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 240 },
+      { stageIdx: 2, name: "自然采风写生与装帧工坊", freq: "阶段主题半日写生", minutes: 120, mode: "per_unit", qty: 4, price: 260 },
     ],
-    timeline: [[4, "other", "春季公园自然写生周"], [8, "competition", "少儿美术主题创作甄选"], [11, "performance", "年度少儿艺术画展"]],
+    timeline: [[3, "other", "户外自然采风写生周"], [7, "competition", "阶段主题画作甄选"], [11, "performance", "阶段主题画展与作品集装帧"]],
   },
   {
     title: "书法国画素养进阶方案",
     prefSubject: "calligraphy_art",
     fallbackSubject: "art_interest",
+    packId: "stp_folio",
+    styleLabel: "宣纸黑金",
     thumb: "is-gallery",
     tag: "书画素养 · 考级",
     direction: "软硬笔书法与国画审美",
     miniLines: ["① 执笔坐姿与基本笔画", "② 偏旁间架结构", "③ 经典碑帖章法创作"],
-    miniFoot: "软硬笔书法精品课 48节 + 国画审美体验课 12节",
+    miniFoot: "软硬笔书法精品课 48节 + 国画审美课 12节",
     desc: "执笔坐姿与基本笔画 → 偏旁间架结构 → 经典碑帖章法创作 · 卷面与国风双修",
     assessment: "学员书写态度认真，能够静心临习。当前需重点矫正执笔指实掌虚要领与坐姿习惯，加强基本笔画起行收笔力度及字形重心平衡感。",
     scores: [["执笔坐姿", 4, 5], ["笔画控笔", 4, 5], ["间架结构", 3, 5], ["静心专注", 5, 5]],
     tags: ["硬笔软笔", "正姿控笔", "碑帖章法"],
-    strategy: "- **正姿控笔与实用卷面兼顾**：经典碑帖审美临习结合日常作业整洁度训练，书画同源滋养静气。\n- **教学服务承诺**：定期对比存档书写前后进步页，支持书画等级测评与节庆春联作品创作展示。",
+    strategy: "- **正姿控笔与实用卷面兼顾**：经典碑帖审美临习结合日常作业整洁度训练，书画同源滋养静气。\n- **教学服务承诺**：定期对比存档书写前后进步页，支持书画等级测评与书法条幅作品装裱展示。",
     stages: [
       ["执笔坐姿与基本笔画", 4, ["稳固双姿标准，养成手眼距离与呼吸配合习惯", "掌握横竖撇捺点折钩提八类核心笔画笔法", "提升运笔轻重缓急控制力"]],
       ["偏旁间架结构", 4, ["系统掌握左右、上下、包围等常见部首比例规律", "建立字内布白匀称与重心平稳意识", "日常汉字书写整洁度显著提升"]],
       ["经典碑帖章法创作", 4, ["临习经典楷书碑帖选字并理解古诗文章法布局", "融合传统水墨花鸟审美体验", "独立完成书画装裱作品与考级创作"]],
     ],
     courses: [
-      { stageIdx: 0, name: "软硬笔书法精品课", freq: "每周 1 次 · 碑帖与结构精讲", minutes: 90, mode: "per_unit", qty: 48, price: 200 },
-      { stageIdx: 2, name: "国画审美体验课", freq: "隔周 1 次 · 笔墨设色意趣", minutes: 90, mode: "per_unit", qty: 12, price: 220 },
+      { stageIdx: 0, name: "正姿控笔与基本笔画课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 200 },
+      { stageIdx: 1, name: "偏旁部首与间架结构课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 200 },
+      { stageIdx: 1, name: "水墨笔意审美初探课", freq: "隔周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 6, price: 220 },
+      { stageIdx: 2, name: "经典碑帖临创精修课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 210 },
+      { stageIdx: 2, name: "国画花鸟与作品装裱课", freq: "隔周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 6, price: 220 },
     ],
-    timeline: [[3, "other", "百日控笔进步对比展"], [7, "grade_exam", "书画等级测评报考"], [11, "performance", "新春翰墨书画作品展"]],
+    timeline: [[3, "other", "首阶段控笔进步对比展"], [7, "grade_exam", "中期书画等级能力测评"], [11, "performance", "年度书画雅集作品联展"]],
   },
   {
     title: "少儿舞蹈形体考级方案",
     prefSubject: "dance_interest",
     fallbackSubject: "music_interest",
+    packId: "stp_stage",
+    styleLabel: "舞台聚光",
     thumb: "is-rose",
     tag: "舞蹈形体 · 展演",
     direction: "中国舞 / 芭蕾形体与考级",
     miniLines: ["① 体态软开度启蒙", "② 考级组合训练", "③ 剧目舞台剧场汇演"],
-    miniFoot: "中国舞/芭蕾形体课 48节 + 剧目排练课 16节",
+    miniFoot: "中国舞/芭蕾主课 48节 + 考级与剧目排练 12节",
     desc: "体态软开度启蒙 → 考级组合训练 → 剧目舞台剧场汇演 · 科学训练挺拔气质",
     assessment: "学员乐感灵动、肢体协调性与模仿欲强。现阶段遵循少儿骨骼发育规律，循序渐进开展挺拔体态、肩胸腰腿柔韧度及舞蹈方位韵律训练。",
     scores: [["肢体协调", 4, 5], ["音乐律动", 5, 5], ["柔韧体态", 4, 5], ["表情表现力", 4, 5]],
@@ -422,35 +446,44 @@ const YXH_PLAN_STARTERS = [
       ["剧目舞台剧场汇演", 4, ["排练完整群舞或小剧目作品，学习队形调度配合", "提升眼神情绪传达与舞台自信感染力", "参与年度剧院专场汇演"]],
     ],
     courses: [
-      { stageIdx: 0, name: "中国舞/芭蕾形体课", freq: "每周 1–2 次 · 基本功与组合", minutes: 90, mode: "per_unit", qty: 48, price: 190 },
-      { stageIdx: 2, name: "剧目排练课", freq: "汇演季专项剧目合成排练", minutes: 90, mode: "per_unit", qty: 16, price: 210 },
+      { stageIdx: 0, name: "挺拔体态与科学软开基训课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 190 },
+      { stageIdx: 1, name: "舞蹈考级标准组合训练课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 190 },
+      { stageIdx: 1, name: "考前模拟合成强化课", freq: "考前专项强化指导", minutes: 90, mode: "per_unit", qty: 4, price: 210 },
+      { stageIdx: 2, name: "成品舞蹈剧目表现力主课", freq: "每周 1 次 · 90分钟", minutes: 90, mode: "per_unit", qty: 16, price: 200 },
+      { stageIdx: 2, name: "舞台队形调度与彩排合成课", freq: "展演前集中联排", minutes: 90, mode: "per_unit", qty: 8, price: 210 },
     ],
-    timeline: [[4, "other", "家长开放日基训展示"], [7, "grade_exam", "年度舞蹈考级专场"], [11, "performance", "年度剧场舞蹈专场汇演"]],
+    timeline: [[3, "other", "首阶段家长开放日基训展示"], [7, "grade_exam", "中期舞蹈考级达标测评"], [11, "performance", "年度剧场舞蹈专场汇演"]],
   },
   {
     title: "艺考专业集训定制方案",
     prefSubject: "art_exam",
     fallbackSubject: "art_exam",
+    packId: "stp_folio",
+    styleLabel: "学院黑金",
     thumb: "is-navy",
     tag: "艺考升学 · 集训",
     direction: "省统考与名校校考专项集训",
     miniLines: ["① 专业基础重塑", "② 省统考高分突破", "③ 名校校考冲刺"],
-    miniFoot: "艺考专业集训大课 1期 + 主专业名师1v1加课 24节",
-    desc: "专业基础重塑 → 省统考高分突破 → 名校校考冲刺 · 含月度模考与院校梯度规划",
+    miniFoot: "三阶段系统集训 2期 + 名师1v1与校考冲刺 44节",
+    desc: "专业基础重塑 → 省统考高分突破 → 名校校考冲刺 · 含阶段模考与院校梯度规划",
     assessment: "学员具备良好专业潜质与升学目标意识，当前需系统梳理省统考评分核心采分点，补齐造型结构/专项基本功短板，强化限时应试稳定发挥能力。",
     scores: [["专业基本功", 4, 5], ["审美品位", 4, 5], ["限时完整度", 3, 5], ["应试抗压", 4, 5]],
     tags: ["艺考升学", "统考突破", "校考定制"],
-    strategy: "- **统考稳底+校考拔高**：紧扣本省最新统考考纲夯实高分卷标准，按冲刺/主申/保底三档定制校考方案。\n- **教学服务承诺**：每月全真限时模拟统考并逐卷复盘讲评，建立一人一档升学跟踪进度表。",
+    strategy: "- **统考稳底+校考拔高**：紧扣本省最新统考考纲夯实高分卷标准，按冲刺/主申/保底三档定制校考方案。\n- **教学服务承诺**：定期全真限时模拟联考并逐卷复盘讲评，建立一人一档升学跟踪进度表。",
     stages: [
       ["专业基础重塑", 3, ["全面诊断专业薄弱环节，重构科学观察与表现方法", "高密度专项课题训练夯实核心科目造型与表现基础", "建立高标准审美观与规范作答流程"]],
       ["省统考高分突破", 4, ["对标省统考高分档评分细则开展模块化攻坚", "每周限时模拟训练，解决时间分配与画面/曲目完整度问题", "多轮全真统考模考稳步提分"]],
       ["名校校考冲刺", 2, ["结合文化课预估成绩与专业优势锁定目标院校清单", "针对目标院校历年命题风格进行小灶定向突破", "全程跟进报名确认、备考状态调整与复试指导"]],
     ],
     courses: [
-      { stageIdx: 0, name: "艺考专业集训大课", freq: "全周期系统集训 · 含月度全真模考讲评", minutes: 180, mode: "per_term", qty: 1, teachingUnits: 120, price: 19800 },
-      { stageIdx: 1, name: "主专业名师1v1加课", freq: "每周 1 次 · 薄弱项与校考拔高小灶", minutes: 60, mode: "per_unit", qty: 24, price: 450 },
+      { stageIdx: 0, name: "专业基础重塑集训主课", freq: "首阶段系统集训 · 含周测讲评", minutes: 180, mode: "per_term", qty: 1, teachingUnits: 48, price: 8800 },
+      { stageIdx: 0, name: "薄弱科目1v1定向补强课", freq: "每周 1 次 · 60分钟", minutes: 60, mode: "per_unit", qty: 12, price: 420 },
+      { stageIdx: 1, name: "省统考高分攻坚集训主课", freq: "第二阶段模块化攻坚 · 含全真模考", minutes: 180, mode: "per_term", qty: 1, teachingUnits: 64, price: 11800 },
+      { stageIdx: 1, name: "主专业名师1v1拔高小灶", freq: "隔周 1 次 · 60分钟", minutes: 60, mode: "per_unit", qty: 8, price: 450 },
+      { stageIdx: 2, name: "目标名校校考冲刺小班课", freq: "按目标院校命题定向训练", minutes: 180, mode: "per_unit", qty: 16, price: 380 },
+      { stageIdx: 2, name: "校考定校与复试1v1指导", freq: "考前专项模拟与状态精调", minutes: 60, mode: "per_unit", qty: 8, price: 480 },
     ],
-    timeline: [[2, "art_exam", "暑期集训分班测评"], [5, "art_exam", "全省统考全真模拟大考"], [7, "art_exam", "省统考与校考报考冲刺"]],
+    timeline: [[2, "art_exam", "首阶段专业能力分档测评"], [5, "art_exam", "全真模拟联考测评"], [7, "art_exam", "目标院校冲刺定校"]],
   },
 ];
 
@@ -541,6 +574,7 @@ async function yxhStarterPlan(tpl, again) {
       const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
       const startMonth = today.slice(0, 7);
       doc.title = body.title;
+      doc.style = { ...doc.style, pack_id: tpl.packId || "stp_folio", pack_version: "1.0.0" };
       doc.meta = { ...doc.meta, start_month: startMonth };
       doc.modules.basic = { ...doc.modules.basic, student_name: name || doc.modules.basic.student_name || "", grade: grade || doc.modules.basic.grade || "", plan_date: today, direction: dir, cover_visible: true, cover_eyebrow: tpl.tag, cover_subtitle: tpl.miniLines.join(" · ") };
       doc.modules.assessment = { ...doc.modules.assessment, visible: true, text: tpl.assessment, scores: tpl.scores.map(([label, value, max]) => ({ id: yxp2Tmp("sc"), label, value, max })), tags: [...tpl.tags] };
@@ -592,7 +626,10 @@ async function yxhStarterPlan(tpl, again) {
         doc,
         ...(Number.isInteger(full.price_list_rev) && full.price_list_rev > 0 ? { expected_price_list_rev: full.price_list_rev } : {}),
       });
-    } catch {}
+    } catch (err) {
+      console.warn("starter plan populate failed:", err);
+      notice("模板预设内容写入未完成，可在编辑器中核对补充");
+    }
     await close();
     await yxPlanEditor(p.id, again, { party: mode, party_name: name });
   });
@@ -722,7 +759,7 @@ async function yxhNewPlan(again) {
 }
 
 // ---------- 课程方案列表 ----------
-const yxhPlanState = { status: "", q: "", party: "" };
+const yxhPlanState = { status: "", q: "", party: "", tplCollapsed: false };
 async function yxPlansPage(c) {
   const st = yxhPlanState,
     V = globalThis.ChannelV2;
@@ -797,16 +834,35 @@ async function yxPlansPage(c) {
 
   // 2. 6 套微缩 A4 视觉学科方案模板画廊
   if (enabled("plans", "write")) {
-    const tplSec = el("section", null, { class: "yx-tpl-section" });
+    const tplSec = el("section", null, { class: "yx-tpl-section is-plans" + (st.tplCollapsed ? " is-collapsed" : "") });
     const tplHead = el("div", null, { class: "yx-tpl-head" });
-    tplHead.append(el("h2", "从六大专业评测方案模板快速创建"), el("span", "支持潜在学生直接评测出方案，全部阶段、课程与单价均可自由修改", { class: "v-muted" }));
-    const tplGrid = el("div", null, { class: "yx-tpl-grid" });
+    const tplGrid = el("div", null, { class: "yx-tpl-grid is-six" });
+    tplGrid.hidden = !!st.tplCollapsed;
+    const renderTplHead = () => {
+      const toggleBtn = button(st.tplCollapsed ? "展开 6 套模板" : "收起模板", () => {
+        st.tplCollapsed = !st.tplCollapsed;
+        tplSec.classList.toggle("is-collapsed", st.tplCollapsed);
+        tplGrid.hidden = st.tplCollapsed;
+        renderTplHead();
+      });
+      toggleBtn.classList.add("yx-tpl-toggle");
+      toggleBtn.setAttribute("aria-expanded", String(!st.tplCollapsed));
+      tplHead.replaceChildren(
+        el("h2", "从六大专业评测方案模板快速创建"),
+        el("span", "支持潜在学生直接评测出方案，全部阶段、课程与单价均可自由修改", { class: "v-muted" }),
+        el("span", null, { class: "v-spacer" }),
+        toggleBtn,
+      );
+    };
+    renderTplHead();
     for (const tpl of YXH_PLAN_STARTERS) {
       const card = el("button", null, { type: "button", class: "yx-tpl-card" });
       const thumb = el("div", null, { class: "yx-tpl-thumb " + tpl.thumb });
+      const miniHead = el("div", null, { class: "yx-tpl-mini-head" });
+      miniHead.append(el("span", tpl.tag, { class: "yx-tpl-mini-tag" }), el("span", tpl.styleLabel, { class: "yx-tpl-mini-style" }));
       const lines = el("div", null, { class: "yx-tpl-mini-lines" });
       for (const ln of tpl.miniLines) lines.append(el("span", ln, { class: "yx-tpl-mini-line" }));
-      thumb.append(el("span", tpl.tag, { class: "yx-tpl-mini-tag" }), el("strong", tpl.title, { class: "yx-tpl-mini-title" }), lines, el("span", tpl.miniFoot, { class: "yx-tpl-mini-foot" }));
+      thumb.append(miniHead, lines, el("span", tpl.miniFoot, { class: "yx-tpl-mini-foot" }));
       const meta = el("div", null, { class: "yx-tpl-meta" });
       meta.append(el("strong", tpl.title, { class: "yx-tpl-title" }), el("p", tpl.desc, { class: "yx-tpl-desc" }), el("span", "使用此模板 ›", { class: "yx-tpl-cta" }));
       card.append(thumb, meta);
