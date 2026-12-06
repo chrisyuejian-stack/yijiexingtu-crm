@@ -6,7 +6,7 @@ import { subjectPacks } from "./subject-packs.js";
 import { planIso } from "./plan-document.js";
 import { planDate } from "./plan-math.js";
 
-export const contentTypes = [ "article", "moments", "xhs", "poster_text", "group_notice", "event_invite" ];
+export const contentTypes = [ "article", "moments", "xhs", "poster", "poster_text", "group_notice", "event_invite" ];
 
 export const contentStates = [ "draft", "ready", "copied", "published" ];
 
@@ -109,6 +109,10 @@ export function articleMetadata(value) {
         if (value[key] !== undefined) out[key] = text(value[key], "article." + key, 20);
     }
     if (value.header_image_id !== undefined) out.header_image_id = value.header_image_id === null ? null : text(value.header_image_id, "article.header_image_id", 100, false);
+    for (const [key, max] of [["contact_name", 60], ["contact_phone", 60], ["address", 200], ["event_time", 100], ["theme", 40]]) {
+        if (value[key] !== undefined) out[key] = text(value[key], "article." + key, max);
+    }
+    if (value.qr_image_id !== undefined) out.qr_image_id = value.qr_image_id === null ? null : text(value.qr_image_id, "article.qr_image_id", 100, false);
     if (value.publish_date !== undefined) {
         if (value.publish_date === null || value.publish_date === "") out.publish_date = null;
         else { planDate(value.publish_date, "article.publish_date"); out.publish_date = value.publish_date; }
@@ -125,7 +129,7 @@ export function articleMetadata(value) {
 }
 
 export function contentImageIds(doc) {
-    return [ ...new Set([...doc.blocks.filter(b => b.type === "image").map(b => b.image_id), doc.article?.header_image_id].filter(Boolean)) ];
+    return [ ...new Set([...doc.blocks.filter(b => b.type === "image").map(b => b.image_id), doc.article?.header_image_id, doc.article?.qr_image_id].filter(Boolean)) ];
 }
 
 export function prepareContent(d, old, style, warnings=[]) {

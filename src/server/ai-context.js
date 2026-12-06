@@ -5,6 +5,19 @@ import { fail } from "./core.js";
 
 import { contentDto, sources, text, invalid, blockText } from "./content-document.js";
 
+export function contentChannel(type) {
+    const channels = {
+        article: {guidance:"公众号专栏：有观点的标题、导语、分节正文与结尾行动引导，兼顾专业性与可读性。", sections:["导语", "专栏正文", "行动引导"]},
+        moments: {guidance:"朋友圈：前 3 行用不折叠的短句钩子吸引阅读，正文精炼自然，附九宫格配图建议与轻量行动号召。", sections:["前3行钩子", "正文", "九宫格配图建议", "行动号召"]},
+        xhs: {guidance:"小红书：3:4 封面标题，分条种草干货、可操作建议与 #话题标签，避免空泛硬广。", sections:["3:4封面标题", "分条种草干货", "#话题标签"]},
+        poster: {guidance:"9:16 视觉招生海报：吸睛主标题 + 导语副标 + 3–4 条精炼核心卖点 + 行动号召。文字短而有层次，为封面图和二维码留出空间。", sections:["主标题", "导语副标", "核心卖点", "行动号召"]},
+        event_invite: {guidance:"仪式感活动邀请函：邀请标题与导语、活动时间、场馆地址、活动流程表与席位预约引导。缺失具体信息使用【待填：……】。", sections:["邀请导语", "时间与场馆", "活动流程表", "席位预约"]},
+        poster_text: {guidance:"兼容历史海报文案：精炼标题、核心亮点与行动号召。", sections:[]},
+        group_notice: {guidance:"兼容历史家长群通知：清楚说明事项、时间、准备要求与反馈方式。", sections:[]}
+    };
+    return Object.hasOwn(channels,type) ? channels[type] : null;
+}
+
 export function privateSafe(value, student = null) {
     if (Array.isArray(value)) return value.map(x => privateSafe(x, student));
     if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).filter(([k]) => !/(phone|password|secret|token|phone_enc|parent_consent)/i.test(k)).map(([k, v]) => [ k, privateSafe(v, student) ]));
@@ -134,6 +147,7 @@ export async function aiContext(r, tool, action, input, user, policy) {
         ctx.public = {
             text_format:ctx.textFormat,
             type: ctx.doc.type,
+            channel: contentChannel(ctx.doc.type),
             subject: ctx.doc.subject,
             scene: ctx.doc.scene,
             title: ctx.doc.title,
@@ -148,6 +162,7 @@ export async function aiContext(r, tool, action, input, user, policy) {
                 height: x.height
             })),
             content_types: catalog.subjects.find(x => x.key === ctx.doc.subject)?.content_types || [],
+            calendar: catalog.settings.calendar?.items || [],
             sources: ctx.selection
         };
         if (action === "rewrite") {

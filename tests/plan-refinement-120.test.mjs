@@ -9,7 +9,7 @@ import {builtinStyle} from '../src/server/builtin-styles.js';
 import {computeV2} from '../src/server/plan-v2-math.js';
 import {blankV2} from '../src/server/plan-v2-convert.js';
 const ack={acknowledgements:{manual_pricing:true}};
-const colors={stp_folio:['#1E1B26','#211E29','#FCFBF7','#B88D3E','#6B6475'],stp_stage:['#3B1F54','#231B30','#FAF8FD','#D48436','#695E7A'],stp_journal:['#9A4326','#2E231E','#FFFDF9','#C97E34','#746158'],stp_article:['#1F3A52','#1C242B','#FFFFFF','#3B76A8','#5E6B78'],stp_growth_folio:['#5B3E7A','#261E35','#FCFAFF','#9F73C8','#685C78']};
+const colors={stp_folio:['#1E1B26','#211E29','#FCFBF7','#B88D3E','#6B6475'],stp_stage:['#3B1F54','#231B30','#FAF8FD','#D48436','#695E7A'],stp_journal:['#9A4326','#2E231E','#FFFDF9','#C97E34','#746158'],stp_article:['#23425E','#1E242B','#FAF8F5','#B8956A','#68707A'],stp_growth_folio:['#5B3E7A','#261E35','#FCFAFF','#9F73C8','#685C78']};
 function lum(hex){const c=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];}
 const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
 

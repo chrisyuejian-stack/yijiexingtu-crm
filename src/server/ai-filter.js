@@ -10,6 +10,15 @@ import { blocks, text, list, object, blockText } from "./content-document.js";
 
 import { validateSettingProposal } from "./tool-settings.js";
 
+export function contentScene(ctx) {
+    const types = ctx.public.content_types || [], calendar = ctx.public.calendar || [], scene = ctx.doc.scene;
+    if (!scene) return types[0];
+    const exact = [...types, ...calendar].find(x => x.id === scene || x.key === scene || x.name === scene);
+    if (exact) return exact;
+    const match = /^([^:]+):type:(0|[1-9]\d*)$/.exec(scene);
+    return match && match[1] === ctx.doc.subject ? types[Number(match[2])] : undefined;
+}
+
 const scoreKey = k => /^(scores?|ratings?|previous|mock_exams|评分|分数|得分)$/i.test(k);
 
 function stripScores(v, warnings) {
@@ -381,7 +390,7 @@ export async function filterAi(parsed, ctx, r) {
                 const p = normalizeContentPayload(ctx.action, object(raw.payload, "payload"), Array.isArray(raw.basis) ? raw.basis.length : 0,ctx.textFormat);
                 let payload;
                 if (ctx.action === "outline") {
-                    const defs = ctx.public.content_types.find(x => x.name === ctx.doc.scene) || ctx.public.content_types[0], required = defs?.required || [];
+                    const defs = contentScene(ctx), required = [...new Set([...(defs?.required || []), ...(ctx.public.channel?.sections || [])])];
                     payload = {
                         sections: list(p.sections, "sections", 30).map(s => ({
                             key: text(s.key, "key", 100, false),

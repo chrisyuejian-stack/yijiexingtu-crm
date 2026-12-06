@@ -92,9 +92,10 @@ export async function contentApi(req, env, resolved, user, policy, url) {
     }
     const formatWarnings=[],doc = prepareContent(d, old, style,formatWarnings);
     const refs = await r.contentSources(doc.sources, contentImageIds(doc));
-    const header = doc.article?.header_image_id;
-    if (header && !refs.images.some(x => x.id === header)) fail(422, "头图必须属于本机构图库", "invalid_image");
-    if (header && refs.images.some(x => x.id === header && x.hidden) && old?.article?.header_image_id !== header) fail(422, "不能新选已隐藏的头图", "invalid_image");
+    const metadataImages = [doc.article?.header_image_id, doc.article?.qr_image_id].filter(Boolean);
+    const previousImages = old ? contentImageIds(old) : [];
+    const invalidMetadataImage = images => metadataImages.some(id => !images.some(x => x.id === id) || images.some(x => x.id === id && x.hidden && !previousImages.includes(id)));
+    if (invalidMetadataImage(refs.images)) fail(422, "封面和二维码必须选择本机构未隐藏的图库图片", "invalid_image");
     if (refs.courses.length !== doc.sources.course_ids.length || refs.images.length !== contentImageIds(doc).length) fail(404, "不存在", "not_found");
     if (refs.images.some(x => x.hidden && (!old || !contentImageIds(old).includes(x.id)))) invalid("新选图片已隐藏", "blocks");
     const fresh = doc.applied_suggestion_ids.filter(id => !old?.applied_suggestion_ids.includes(id));
@@ -108,9 +109,9 @@ export async function contentApi(req, env, resolved, user, policy, url) {
             status: row?.status || "draft"
         }, user, row ? "save" : "create");
     } catch (e) {
-        if (/expected=actual/.test(String(e)) && header) {
-            const latestRefs = await r.contentSources({course_ids: [], gallery_tags: []}, [header]);
-            if (!latestRefs.images.length) fail(422, "头图必须属于本机构图库", "invalid_image");
+        if (/expected=actual/.test(String(e)) && metadataImages.length) {
+            const latestRefs = await r.contentSources({course_ids: [], gallery_tags: []}, metadataImages);
+            if (invalidMetadataImage(latestRefs.images)) fail(422, "封面或二维码图片已不可用", "invalid_image");
         }
         if (/expected=actual/.test(String(e))) contentConflict(await r.contentGet(id));
         throw e;

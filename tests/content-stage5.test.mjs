@@ -445,7 +445,7 @@ test("YX5C 内容模块独立读取文章风格，停用且撤销范围后本机
     assert.ok(styles.some(x => x.id === p.style.pack_id));
     ok(await call(s, "styles?doc_type=plan"), 404);
     s.f.db.raw.prepare("UPDATE style_packs SET active=0,scope_all=0 WHERE id='stp_article'").run();
-    assert.deepEqual(ok(await call(s, "styles?doc_type=article")).items, []);
+    assert.deepEqual(ok(await call(s, "styles?doc_type=article")).items.map(x=>x.id).sort(), ['stp_content_coral','stp_content_sage','stp_content_salon']);
     const locked = ok(await call(s, "styles/stp_article/versions/1.0.0"));
     assert.equal(locked.id, p.style.pack_id);
     assert.ok(locked.manifest.doc_types.includes("article"));
