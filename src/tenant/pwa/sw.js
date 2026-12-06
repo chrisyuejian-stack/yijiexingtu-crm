@@ -112,6 +112,21 @@ async function asset(request) {
   return response;
 }
 
+async function unversionedAsset(request) {
+  const cache = await caches.open(ASSET_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok && response.status === 200) {
+      cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch (err) {
+    const hit = (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true }));
+    if (hit) return hit;
+    throw err;
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -129,7 +144,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.startsWith("/assets/")) {
-    event.respondWith(asset(request));
+    const immutable = url.searchParams.has("v") || /\.(?:png|svg|webmanifest)$/i.test(url.pathname);
+    event.respondWith(immutable ? asset(request) : unversionedAsset(request));
     return;
   }
   if (request.mode === "navigate") {

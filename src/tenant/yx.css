@@ -1186,28 +1186,30 @@
   padding: 2px 4px 8px;
   font-size: 13px;
 }
-.yxp-preview .yxp-doc,
-.yx-parent .yxp-doc,
-.yxp-share .yxp-doc {
-  padding: 0;
-  max-width: 100%;
-  overflow-x: hidden;
-}
-.yxp-preview .yxp-page {
-  min-height: 0;
-  padding: 18px 16px;
-  margin-bottom: 8px;
-  box-shadow: none;
-}
-.yxp-preview .yxp-page.is-cover {
-  padding-bottom: 24px;
-  border-top-width: 8px;
-}
-.yxp-preview .yxp-doc h1 {
-  font-size: 22px;
-}
-.yxp-preview .yxp-cols {
-  grid-template-columns: 1fr;
+@media screen {
+  .yxp-preview .yxp-doc,
+  .yx-parent .yxp-doc,
+  .yxp-share .yxp-doc {
+    padding: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .yxp-preview .yxp-page {
+    min-height: 0;
+    padding: 18px 16px;
+    margin-bottom: 8px;
+    box-shadow: none;
+  }
+  .yxp-preview .yxp-page.is-cover {
+    padding-bottom: 24px;
+    border-top-width: 8px;
+  }
+  .yxp-preview .yxp-doc h1 {
+    font-size: 22px;
+  }
+  .yxp-preview .yxp-cols {
+    grid-template-columns: 1fr;
+  }
 }
 .yxp-ai input[type="text"] {
   width: 100%;
@@ -1232,7 +1234,7 @@
 .yx-share-body {
   background: #ece8f1;
 }
-@media (max-width: 1280px) {
+@media screen and (max-width: 1280px) {
   .yxp-body {
     grid-template-columns: minmax(0, 1fr) 280px;
   }
@@ -1243,7 +1245,7 @@
     max-height: none;
   }
 }
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .yxp-body {
     grid-template-columns: 1fr;
     padding: 12px;
@@ -1491,32 +1493,34 @@
   padding: 8px 0;
 }
 /* 家长端（手机）：不按 A4 分页 */
-.yx-parent .yxp-doc {
-  padding: 0;
-  max-width: 100%;
-  overflow-x: hidden;
-}
 .yxp-stage-top {
   flex-wrap: wrap;
-}
-.yx-parent .yxp-page {
-  min-height: 0;
-  padding: 20px 16px;
-  margin-bottom: 10px;
-  box-shadow: none;
-}
-.yx-parent .yxp-page.is-cover {
-  border-top-width: 8px;
-}
-.yx-parent .yxp-doc h1 {
-  font-size: 24px;
-}
-.yx-parent .yxp-cols {
-  grid-template-columns: 1fr;
 }
 .yxp-parent-list {
   display: flex;
   flex-direction: column;
+}
+@media screen {
+  .yx-parent .yxp-doc {
+    padding: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .yx-parent .yxp-page {
+    min-height: 0;
+    padding: 20px 16px;
+    margin-bottom: 10px;
+    box-shadow: none;
+  }
+  .yx-parent .yxp-page.is-cover {
+    border-top-width: 8px;
+  }
+  .yx-parent .yxp-doc h1 {
+    font-size: 24px;
+  }
+  .yx-parent .yxp-cols {
+    grid-template-columns: 1fr;
+  }
 }
 @page {
   size: A4 portrait;
@@ -1529,20 +1533,25 @@
     padding: 0 !important;
     background: #ffffff !important;
     height: auto !important;
+    min-height: 0 !important;
   }
   body.is-printing-plan > *:not(.yxp-print-root),
   body:has(.yxp-print-root) > *:not(.yxp-print-root) {
     display: none !important;
   }
-  body:not(.is-printing-plan):not(:has(.yxp-print-root)):has(.yxp-editor) > *:not(.yxp-editor) {
+  body:not(.is-printing-plan):not(:has(.yxp-print-root)):has(.yxp-editor) > *:not(.yxp-editor):not(:has(.yxp-editor)) {
     display: none !important;
   }
   body.is-printing-plan .yxp-print-root,
-  body:has(.yxp-print-root) .yxp-print-root {
+  body:has(.yxp-print-root) .yxp-print-root,
+  .yxp-print-root {
     position: static !important;
     inset: auto !important;
-    width: 210mm !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
     background: #ffffff !important;
     padding: 0 !important;
@@ -1558,12 +1567,23 @@
   .yxv-ai,
   .yxv-insert,
   .yxv-toolbar,
+  .yxv-tab-m,
+  .yxc-tbl-edit,
+  .yxv-table-editor,
   .yxr-class,
   .yxr-mid,
   .yxr-right-h,
   .yxp-strip,
   .yxp-print-bar,
   .yxp-share-bar,
+  .yxp-locked,
+  .yx-parent-head,
+  .personal-header,
+  .personal-nav,
+  .yx-parent > button,
+  .ui-overlay,
+  .ui-toast-region,
+  body > svg,
   .yxg-submit,
   .v-side,
   .v-head,
@@ -1572,6 +1592,12 @@
   #toast {
     display: none !important;
   }
+  #app,
+  .v-frame,
+  .v-main,
+  .v-body,
+  .personal-shell,
+  .personal-content,
   .yxp-editor,
   .yxv-main,
   .yxv-body,
@@ -1589,8 +1615,10 @@
     display: block !important;
     overflow: visible !important;
     height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     width: 100% !important;
+    min-width: 0 !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -1635,47 +1663,100 @@
     box-shadow: none !important;
     border-radius: 0 !important;
   }
+  html .yxp-doc,
+  html .yxp-a4 .yxp-doc,
+  html .yxp-share .yxp-doc,
+  html .yx-parent .yxp-doc,
   .yxp-doc,
   .yxd {
     position: static !important;
     overflow: visible !important;
     zoom: 1 !important;
     transform: none !important;
-    width: 210mm !important;
-    min-width: 210mm !important;
-    max-width: 210mm !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
     gap: 0 !important;
+    display: block !important;
     background: transparent !important;
     box-shadow: none !important;
     border: 0 !important;
     border-radius: 0 !important;
   }
+  html .yxd .yxd-page,
+  html .yxd2 .yxd-page.yxd-inner,
+  html .yxp-page,
   .yxp-page {
-    width: 210mm !important;
-    height: 296.4mm !important;
-    min-height: 296.4mm !important;
-    max-height: 296.4mm !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    overflow: hidden !important;
     box-sizing: border-box !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  html .yxd .yxd-page.yxd-cover,
+  html .yxd .yxd-cover,
+  html .yxp-page.yxd-cover,
+  html .yxp-page.is-cover,
+  .yxp-page.yxd-cover,
+  .yxp-page.is-cover {
+    width: 100% !important;
+    height: 100vh !important;
+    min-height: 0 !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     break-after: page !important;
     page-break-after: always !important;
   }
+  .yxd-h,
+  .yxd2-teacher,
+  .yxd-teacher,
+  .yxd-total,
+  .yxd-contact,
+  .yxd tr,
+  .yxp-stage-block,
+  .yxp-teacher,
+  .yxp-total-card,
+  .yxp-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  html .yxd .yxd-page:last-child,
+  html .yxd .yxd-page:last-of-type,
+  html .yxd .yxd-page:not(:has(~ .yxd-page)),
+  html .yxd2 .yxd-page.yxd-inner:last-child,
+  html .yxd2 .yxd-page.yxd-inner:last-of-type,
+  html .yxd2 .yxd-page.yxd-inner:not(:has(~ .yxd-page)),
+  html .yxd .yxd-page.yxd-cover:last-child,
+  html .yxd .yxd-cover:last-child,
+  html .yxd .yxd-cover:not(:has(~ .yxd-page)),
+  html .yxp-page:last-child,
+  html .yxp-page:last-of-type,
+  html .yxp-page:not(:has(~ .yxp-page)),
   .yxp-page:last-child,
   .yxp-page:last-of-type {
     break-after: auto !important;
     page-break-after: auto !important;
   }
 }
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .yxp-share .yxp-page {
     min-height: 0;
     padding: 20px 16px;
@@ -2148,7 +2229,7 @@
   left: -9999px;
   top: 0;
 }
-@media (max-width: 1280px) {
+@media screen and (max-width: 1280px) {
   .yxp-body.yxc-body {
     grid-template-columns: 280px minmax(0, 1fr);
   }
@@ -2157,7 +2238,7 @@
     position: static;
   }
 }
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .yxp-body.yxc-body {
     grid-template-columns: 1fr;
   }
@@ -2186,7 +2267,7 @@
 .yxai-result.is-wide .yxai-basis {
   grid-column: 1 / -1;
 }
-@media (max-width: 1100px) {
+@media screen and (max-width: 1100px) {
   .yxai-result.is-wide .yxai-card {
     grid-template-columns: 1fr;
   }
@@ -2249,7 +2330,7 @@
   border: 1px solid var(--yx-violet);
   border-radius: 16px;
 }
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .yxg-msg {
     grid-template-columns: 1fr;
   }
@@ -2386,7 +2467,7 @@
   background: #fff;
   border-left: 4px solid var(--yxr-primary);
 }
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .yxr-scores {
     grid-template-columns: 1fr;
   }
@@ -2426,7 +2507,7 @@
 .yxp-bar {
   flex-shrink: 0;
 }
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .yxp-bar {
     padding: 8px 12px;
     gap: 8px;
@@ -2641,7 +2722,7 @@ button.yxh-tool:focus-visible {
 .yxai-result.is-wide .yxc-version .yxai-acts {
   margin-top: auto;
 }
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .yxp-body.yxc-body {
     grid-template-columns: 1fr;
   }
@@ -2660,7 +2741,7 @@ button.yxh-tool:focus-visible {
   max-width: 200px;
   font-weight: 600;
 }
-@media (max-width: 1280px) {
+@media screen and (max-width: 1280px) {
   .yxp-body.yxr-body {
     grid-template-columns: 320px minmax(0, 1fr);
   }
@@ -2669,7 +2750,7 @@ button.yxh-tool:focus-visible {
     position: static;
   }
 }
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .yxp-body.yxr-body {
     grid-template-columns: 1fr;
   }
@@ -2824,7 +2905,7 @@ button.yxh-tool:focus-visible {
   min-height: 56px;
   max-height: none;
 }
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .yxc-go {
     position: static;
   }
@@ -2895,7 +2976,7 @@ html .yxd.is-journal {
 }
 
 /* 4. stp_article · 极简画廊 / 学院专刊 */
-html .yxv-art[data-pack="stp_article"] {
+html .yxv-art[data-pack="stp_article"]:not(.is-article):not(.is-moments):not(.is-xhs):not(.is-poster):not(.is-poster_text):not(.is-event_invite) {
   border-top: 4px solid var(--yxv-primary, var(--yx-violet, #6a35b8));
   background: linear-gradient(180deg, #fcfbfe 0%, #ffffff 140px);
 }

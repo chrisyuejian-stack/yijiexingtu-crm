@@ -59,10 +59,35 @@ async function yxPlanEditor(id, onClose, hint) {
   document.body.append(shell);
   shell.append(UI.tableSkeleton());
   const st = { doc: null, dirty: false, courses: [], types: [], calendar: { items: [] }, teachers: [], styles: [] };
+  let autoPrintCleanup = null;
+  const onBeforePrint = () => {
+    if (!shell.isConnected || document.querySelector(".yxp-print-root") || document.querySelector("dialog[open]")) return;
+    const pagesBox = shell.querySelector(".yxp-pages");
+    const liveDoc = pagesBox?.querySelector(":scope > .yxp-doc");
+    if (!liveDoc) return;
+    const prevZoom = liveDoc.dataset.zoom || "";
+    delete liveDoc.dataset.zoom;
+    const tmpRoot = el("div", null, { class: "yxp-print-root ui-root" });
+    tmpRoot.append(liveDoc);
+    document.body.classList.add("is-printing-plan");
+    document.body.append(tmpRoot);
+    autoPrintCleanup = () => {
+      autoPrintCleanup = null;
+      if (prevZoom) liveDoc.dataset.zoom = prevZoom;
+      if (pagesBox.isConnected && !pagesBox.querySelector(":scope > .yxp-doc")) pagesBox.append(liveDoc);
+      tmpRoot.remove();
+      if (!document.querySelector(".yxp-print-root")) document.body.classList.remove("is-printing-plan");
+    };
+    addEventListener("afterprint", () => autoPrintCleanup?.(), { once: true });
+  };
+  addEventListener("beforeprint", onBeforePrint);
   shell.yxDispose = () => {
     st.closed = true;
     clearTimeout(st.qTimer);
     st.qSeq = (st.qSeq || 0) + 1;
+    removeEventListener("beforeprint", onBeforePrint);
+    autoPrintCleanup?.();
+    document.querySelector(".yxp-print-root")?.remove();
   };
   const close = async () => {
     if (st.dirty && !(await UI.confirm({ title: "有未保存的修改，确定离开？", consequence: "离开后这些修改会丢失。", danger: true }))) return;
@@ -787,7 +812,13 @@ async function yxpRevisions(st, rerender) {
     const row = el("div", null, { class: "yxp-rev" });
     const who = el("div");
     who.append(el("strong", (ACT[x.action] || x.action) + " · 第 " + x.version + " 版"), el("small", String(x.created_at).slice(0, 16).replace("T", " ") + (x.id === st.doc.sent_revision_id ? " · 家长看到的版本" : "") + (x.id === st.doc.signed_revision_id ? " · 签约版本" : ""), { class: "v-muted" }));
-    row.append(who, button("预览", () => yxpExport(st, x.id)));
+    row.append(
+      who,
+      button("预览", async () => {
+        await view.close();
+        await yxpExport(st, x.id);
+      }),
+    );
     if (!yxpLocked(st.doc) && x.version !== st.doc.version)
       row.append(
         button("恢复", async () => {
@@ -1261,12 +1292,19 @@ function yxPlanPrintView(rd, manifest, who) {
       rootEl.remove();
     }
   };
+  const onHash = () => rootEl.remove();
+  const onBeforePrint = () => document.body.classList.add("is-printing-plan");
+  rootEl.yxDispose = () => rootEl.remove();
   rootEl.remove = () => {
     origRemove();
     removeEventListener("keydown", onKey);
+    removeEventListener("hashchange", onHash);
+    removeEventListener("beforeprint", onBeforePrint);
     if (!document.querySelector(".yxp-print-root")) document.body.classList.remove("is-printing-plan");
   };
   addEventListener("keydown", onKey);
+  addEventListener("hashchange", onHash);
+  addEventListener("beforeprint", onBeforePrint);
   const bar = el("div", null, { class: "yxp-print-bar" });
   bar.append(
     button("‹ 关闭预览", () => rootEl.remove()),

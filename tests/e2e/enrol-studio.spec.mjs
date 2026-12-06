@@ -44,25 +44,38 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await p.keyboard.press('Escape');
     });
 
-    await test.step('03 第二屏「营销物料」零学科包常驻四大高频渠道模板，点选直接生成预排版正文并支持素材上传栏', async () => {
+    await test.step('03 第二屏「营销物料」常驻五大核心视觉渠道模板，支持四套视觉风格切换与桌面端 AI 助手收起展开', async () => {
       await p.goto(`/${m.slug}/app#yx-content`);
       await expect(p.locator('.v-content')).toHaveAttribute('data-route', 'yx-content');
       await expect(p.locator('.v-content')).toHaveAttribute('aria-busy', 'false');
 
-      await expect(p.getByText('从四大高频渠道模板开始')).toBeVisible();
+      await expect(p.getByText('从五大核心视觉渠道模板开始')).toBeVisible();
       const starterCards = p.locator('.yx-tpl-card');
-      await expect(starterCards).toHaveCount(4);
+      await expect(starterCards).toHaveCount(5);
+      await expect(p.getByText('家长群通知')).toHaveCount(0);
       await expectNoOverflow('第二屏-营销物料');
 
       const [created] = await Promise.all([
-        p.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/content') && r.request().method() === 'POST'),
+        p.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/content') && r.request().method() === 'POST' && r.status() === 201),
         starterCards.nth(3).click(),
       ]);
       expect(created.status()).toBe(201);
 
       const editor = p.locator('.yxc-editor');
       await expect(editor).toBeVisible();
-      await expect(editor).toContainText('本周课程与活动安排');
+      await expect(editor.locator('.yxv-art.is-poster')).toHaveCount(1);
+      await expect(editor.locator('button.yxv-style')).toHaveCount(4);
+
+      if (info.project.name !== 'mobile') {
+        await expect(editor.locator('.yxv-art.is-poster')).toBeVisible();
+        const aiToggle = editor.locator('.yxc-ai-toggle');
+        await expect(aiToggle).toBeVisible();
+        await aiToggle.click();
+        await expect(editor).toHaveClass(/is-ai-collapsed/);
+        await aiToggle.click();
+        await expect(editor).not.toHaveClass(/is-ai-collapsed/);
+      }
+
       if (info.project.name === 'mobile') {
         await editor.locator('.yxv-back').click();
       } else {
@@ -71,7 +84,7 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(editor).toHaveCount(0);
     });
 
-    await test.step('04 第三屏「课程方案」展示漏斗指标与 6 套评测方案模板，一键为潜在学生生成三阶段完整方案', async () => {
+    await test.step('04 第三屏「课程方案」展示漏斗指标与 6 套评测方案模板，一键为潜在学生生成三阶段完整方案且导出 PDF 零空白页', async () => {
       await p.goto(`/${m.slug}/app#yx-plans`);
       await expect(p.locator('.v-content')).toHaveAttribute('data-route', 'yx-plans');
       await expect(p.locator('.v-content')).toHaveAttribute('aria-busy', 'false');
@@ -106,7 +119,15 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
         await planEditor.getByRole('button', { name: '导出 PDF', exact: true }).click();
         const printRoot = p.locator('.yxp-print-root');
         await expect(printRoot).toBeVisible();
-        await expect(printRoot.locator('.yxd-page')).toHaveCount(4);
+        const domPageCount = await printRoot.locator('.yxd-page').count();
+        expect(domPageCount).toBeGreaterThanOrEqual(4);
+        const pdfBuf = await p.pdf({
+          format: 'A4',
+          margin: { top: '10mm', bottom: '10mm', left: '5mm', right: '5mm' },
+          printBackground: true,
+        });
+        const pdfPageCount = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+        expect(pdfPageCount).toBe(domPageCount);
         await printRoot.getByRole('button', { name: '‹ 关闭预览', exact: true }).click();
         await expect(printRoot).toHaveCount(0);
       }
