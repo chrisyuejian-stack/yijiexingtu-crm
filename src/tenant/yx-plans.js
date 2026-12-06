@@ -84,6 +84,7 @@ async function yxPlanEditor(id, onClose, hint) {
   shell.yxDispose = () => {
     st.closed = true;
     clearTimeout(st.qTimer);
+    clearTimeout(st.hist?.timer);
     st.qSeq = (st.qSeq || 0) + 1;
     removeEventListener("beforeprint", onBeforePrint);
     autoPrintCleanup?.();
@@ -147,7 +148,9 @@ function yxpLocked(doc) {
   return doc.status === "signed" || doc.status === "archived";
 }
 function yxpRender(shell, st, close, rerender) {
-  const prevLeftScroll = shell.querySelector(".yxv-left")?.scrollTop || 0;
+  const prevLeftScroll = shell.querySelector(".yxv-left")?.scrollTop ?? 0;
+  const prevMidScroll = shell.querySelector(".yxv-mid")?.scrollTop ?? 0;
+  const prevAiScroll = shell.querySelector(".yxv-ai-body")?.scrollTop ?? 0;
   const V = globalThis.ChannelV2,
     doc = st.doc,
     locked = yxpLocked(doc) || !enabled("plans", "write");
@@ -220,6 +223,36 @@ function yxpRender(shell, st, close, rerender) {
   const strip = el("div", null, { class: "yxv-insert yxp-strip" });
   const pagesBox = el("div", null, { class: "yxp-pages" });
   mid.append(strip, pagesBox);
+  const syncActiveThumb = () => {
+    if (!mid.isConnected) return;
+    const pages = [...pagesBox.querySelectorAll(".yxd-page")];
+    const btns = [...strip.querySelectorAll(".yxp-thumb")];
+    if (!pages.length || !btns.length) return;
+    const midRect = mid.getBoundingClientRect();
+    const focalY = midRect.top + midRect.height * 0.36;
+    let activeIdx = 0,
+      bestDist = Infinity;
+    pages.forEach((p, idx) => {
+      const r = p.getBoundingClientRect();
+      if (r.top <= focalY && r.bottom >= focalY) {
+        activeIdx = idx;
+        bestDist = -1;
+      } else if (bestDist >= 0) {
+        const dist = Math.min(Math.abs(r.top - focalY), Math.abs(r.bottom - focalY));
+        if (dist < bestDist) {
+          bestDist = dist;
+          activeIdx = idx;
+        }
+      }
+    });
+    btns.forEach((b, idx) => {
+      const on = idx === activeIdx;
+      b.classList.toggle("is-on", on);
+      if (on) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+  };
+  mid.addEventListener("scroll", syncActiveThumb, { passive: true });
   const renderStrip = (d) => {
     const pages = d ? [...d.querySelectorAll(".yxp-page")] : [];
     const leftPages = el("div", null, { class: "yxp-strip-pages" });
@@ -239,6 +272,7 @@ function yxpRender(shell, st, close, rerender) {
         const curDoc = pagesBox.querySelector(".yxp-doc");
         if (curDoc) curDoc.dataset.zoom = String(z);
         renderStrip(curDoc || d);
+        syncActiveThumb();
       });
       zoomBar.append(zb);
     }
@@ -249,10 +283,17 @@ function yxpRender(shell, st, close, rerender) {
     strip.replaceChildren(leftPages, zoomBar);
   };
   const drawPreview = () => {
+    const keepMidScroll = st._initialMidScroll != null ? st._initialMidScroll : mid.scrollTop;
+    st._initialMidScroll = null;
+    const prevBoxH = pagesBox.offsetHeight;
+    if (prevBoxH > 0) pagesBox.style.setProperty("min-height", prevBoxH + "px");
     const d = yxPlanDocument(yxpPreviewData(st), yxpManifest(st), (id) => base + "api/gallery/" + encodeURIComponent(id) + "/file");
     d.dataset.zoom = String(st.zoom);
     pagesBox.replaceChildren(d);
+    pagesBox.style.removeProperty("min-height");
+    if (mid.isConnected) mid.scrollTop = keepMidScroll;
     renderStrip(d);
+    syncActiveThumb();
   };
 
   const pane = st.tab || "content";
@@ -502,9 +543,17 @@ function yxpRender(shell, st, close, rerender) {
   }
   // 右栏：方案助手
   yxpAiBox(right, st, locked, mark, rerender);
+  st._initialMidScroll = prevMidScroll;
   drawPreview();
-  const nextLeft = shell.querySelector(".yxv-left");
-  if (nextLeft && prevLeftScroll) nextLeft.scrollTop = prevLeftScroll;
+  const restoreScrolls = () => {
+    if (left.isConnected) left.scrollTop = prevLeftScroll;
+    if (mid.isConnected) mid.scrollTop = prevMidScroll;
+    const nextAi = shell.querySelector(".yxv-ai-body");
+    if (nextAi?.isConnected) nextAi.scrollTop = prevAiScroll;
+    syncActiveThumb();
+  };
+  restoreScrolls();
+  requestAnimationFrame(restoreScrolls);
 }
 // 样式页签（设计稿 v3）：模版、封面主图、封面文字、显示开关
 function yxpStyleTab(left, st, locked, mark, rerender) {
@@ -532,8 +581,10 @@ function yxpStyleTab(left, st, locked, mark, rerender) {
     b.disabled = locked;
     b.addEventListener("click", () => {
       if (on) return;
+      st._histFlush?.();
       sty.pack_id = p.id;
       sty.pack_version = p.version;
+      st._histCommit?.();
       mark();
       rerender();
     });
@@ -546,8 +597,8 @@ function yxpStyleTab(left, st, locked, mark, rerender) {
   row.append(el("span", img ? "图库 · " + (img.tags || []).slice(0, 2).join(" · ") : sty.cover_image_id ? "已选图片" : "未选", { class: img || sty.cover_image_id ? "" : "v-muted" }));
   const btns = el("div", null, { class: "yxv-btnrow" });
   if (!locked) {
-    btns.append(button("从图库选", () => yxcPickImage(st, (id) => ((sty.cover_image_id = id), mark(), rerender()))));
-    if (sty.cover_image_id) btns.append(button("去掉", () => ((sty.cover_image_id = null), mark(), rerender())));
+    btns.append(button("从图库选", () => yxcPickImage(st, (id) => (st._histFlush?.(), (sty.cover_image_id = id), st._histCommit?.(), mark(), rerender()))));
+    if (sty.cover_image_id) btns.append(button("去掉", () => (st._histFlush?.(), (sty.cover_image_id = null), st._histCommit?.(), mark(), rerender())));
   }
   row.append(btns);
   s2.append(row);
@@ -557,7 +608,7 @@ function yxpStyleTab(left, st, locked, mark, rerender) {
     const on = (sty.text_mode || "auto") === k;
     const b = el("button", t, { type: "button", role: "radio", "aria-checked": String(on), "aria-pressed": String(on) });
     b.disabled = locked;
-    b.addEventListener("click", () => ((sty.text_mode = k), (sty.text_mode_resolved = null), mark(), rerender()));
+    b.addEventListener("click", () => (st._histFlush?.(), (sty.text_mode = k), (sty.text_mode_resolved = null), st._histCommit?.(), mark(), rerender()));
     seg.append(b);
   }
   s3.append(seg, el("p", "有主图时选“自动”会按图片明暗决定字色；看不清就选“加底板”。", { class: "v-muted" }));
@@ -572,7 +623,7 @@ function yxpStyleTab(left, st, locked, mark, rerender) {
   for (const [k, t] of [["show_unit_price", "显示每门课的单价"], ["show_latin_eyebrow", "显示英文小标"], ["show_consultant", "封面显示顾问姓名"]]) {
     const c = yxsCheck(s4, t, "yxp_" + k, !!sty[k]);
     c.disabled = locked;
-    c.addEventListener("change", () => ((sty[k] = c.checked), mark()));
+    c.addEventListener("change", () => (st._histFlush?.(), (sty[k] = c.checked), st._histCommit?.(), mark()));
   }
 }
 function yxpManifest(st) {
@@ -984,8 +1035,8 @@ function yxdPhotoMode(img, region, apply) {
   else img.addEventListener("load", run, { once: true });
   img.addEventListener("error", () => apply("panel"), { once: true });
 }
-function yxPlanDocument(rd, manifest, mediaUrl) {
-  if (rd?.doc_version === 2) return yxPlanDocument2(rd, manifest, mediaUrl);
+function yxPlanDocument(rd, manifest, mediaUrl, opts) {
+  if (rd?.doc_version === 2) return yxPlanDocument2(rd, manifest, mediaUrl, opts);
   const tok = manifest?.tokens?.color || {};
   const comp = manifest?.components || {};
   const packId = String(rd.style?.pack_id || manifest?.id || "stp_folio");
