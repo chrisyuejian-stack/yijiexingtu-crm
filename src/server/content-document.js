@@ -10,6 +10,24 @@ export const contentTypes = [ "article", "moments", "xhs", "poster", "poster_tex
 
 export const contentStates = [ "draft", "ready", "copied", "published" ];
 
+export const momentsCardTemplates = ["cover", "photo_caption", "checklist", "quote", "metric", "qr_end"];
+
+export function momentsCards(value) {
+    return list(value, "article.moments_cards", 9).map((raw, i) => {
+        const field = "article.moments_cards[" + i + "]", c = object(raw, field);
+        if (!momentsCardTemplates.includes(c.tpl)) invalid("卡片模板不正确", field + ".tpl");
+        const out = {tpl:c.tpl};
+        for (const [key,max] of [["kicker",30],["title",80],["body",300],["badge",30]]) out[key] = text(c[key] === undefined ? "" : c[key],field + "." + key,max);
+        out.items = list(c.items === undefined ? [] : c.items,field + ".items",4).map(x=>text(x,field + ".items",80));
+        out.image_id = c.image_id === undefined || c.image_id === null ? null : text(c.image_id,field + ".image_id",100,false);
+        out.pan_y = c.pan_y === undefined ? 50 : c.pan_y;
+        if (typeof out.pan_y !== "number" || !Number.isFinite(out.pan_y) || out.pan_y < 0 || out.pan_y > 100) invalid("图片位置须为0到100的数字",field + ".pan_y");
+        out.fit = c.fit === undefined ? "cover" : c.fit;
+        if (!["cover","contain"].includes(out.fit)) invalid("图片适配方式不正确",field + ".fit");
+        return out;
+    });
+}
+
 export function invalid(message, field = "body") {
     const e = new HttpError(422, message, "validation_failed");
     e.details = {
@@ -120,16 +138,17 @@ export function articleMetadata(value) {
     if (value.footer !== undefined) {
         object(value.footer, "article.footer");
         out.footer = {};
-        for (const key of ["qr", "address"]) if (value.footer[key] !== undefined) {
+        for (const key of ["qr", "address", "logo"]) if (value.footer[key] !== undefined) {
             if (typeof value.footer[key] !== "boolean") invalid("文末开关须为布尔值", "article.footer." + key);
             out.footer[key] = value.footer[key];
         }
     }
+    if (value.moments_cards !== undefined) out.moments_cards = value.moments_cards === null ? null : momentsCards(value.moments_cards);
     return out;
 }
 
 export function contentImageIds(doc) {
-    return [ ...new Set([...doc.blocks.filter(b => b.type === "image").map(b => b.image_id), doc.article?.header_image_id, doc.article?.qr_image_id].filter(Boolean)) ];
+    return [ ...new Set([...doc.blocks.filter(b => b.type === "image").map(b => b.image_id), doc.article?.header_image_id, doc.article?.qr_image_id, ...(doc.article?.moments_cards || []).map(c=>c?.image_id)].filter(Boolean)) ];
 }
 
 export function prepareContent(d, old, style, warnings=[]) {

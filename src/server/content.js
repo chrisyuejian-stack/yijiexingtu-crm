@@ -92,7 +92,7 @@ export async function contentApi(req, env, resolved, user, policy, url) {
     }
     const formatWarnings=[],doc = prepareContent(d, old, style,formatWarnings);
     const refs = await r.contentSources(doc.sources, contentImageIds(doc));
-    const metadataImages = [doc.article?.header_image_id, doc.article?.qr_image_id].filter(Boolean);
+    const metadataImages = [doc.article?.header_image_id, doc.article?.qr_image_id, ...(doc.article?.moments_cards || []).map(c=>c.image_id)].filter(Boolean);
     const previousImages = old ? contentImageIds(old) : [];
     const invalidMetadataImage = images => metadataImages.some(id => !images.some(x => x.id === id) || images.some(x => x.id === id && x.hidden && !previousImages.includes(id)));
     if (invalidMetadataImage(refs.images)) fail(422, "封面和二维码必须选择本机构未隐藏的图库图片", "invalid_image");

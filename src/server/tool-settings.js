@@ -345,12 +345,16 @@ function brandDto(row, apiBase) {
   return {
     version: row.version,
     name: row.display_name,
-    logo: row.logo,
+    logo: row.logo || (row.logo_key ? apiBase + "/promo/images/" + row.logo_key : null),
     login_bg: row.login_bg,
     primary_color: row.theme_color,
     qr_image_id: row.qr_image_id ?? null,
     ...row.qr_image_id ? {
-      qr_url: apiBase + "/gallery/" + row.qr_image_id + "/file"
+      qr_url: apiBase + "/gallery/" + row.qr_image_id + "/file", qr_source: "brand_gallery"
+    } : row.qr_key ? {
+      qr_url: apiBase + "/promo/images/" + row.qr_key, qr_source: "promo_assets"
+    } : row.consultant_qr ? {
+      qr_url: row.consultant_qr, qr_source: "institution_settings"
     } : {}
   };
 }
@@ -651,7 +655,8 @@ export async function toolSettingsApi(req, env, resolved, user, policy, url) {
   if (!toolSettingsPath(path)) return undefined;
   env.__identityContract = true;
   const planFile = /^\/api\/gallery\/[^/]+\/file$/.test(path) && req.method === "GET" && can(user,policy,"plans","read");
-  if (!policy.modules.settings && !planFile) fail(404, "不存在", "not_found");
+  const brandRead = path === "/api/settings/brand" && req.method === "GET" && (can(user,policy,"settings","read",{settings_scope:"tools"}) || can(user,policy,"content","read") || can(user,policy,"plans","read") || can(user,policy,"growth_reports","read"));
+  if (!policy.modules.settings && !planFile && !brandRead) fail(404, "不存在", "not_found");
   const r = repo(env, resolved.tenant.id), apiBase = resolved.root ? "/api" : resolved.base.replace(/\/$/, "") + "/api";
   const c = await changesApi(req, r, path, user, policy, url);
   if (c !== undefined) return c;
@@ -774,7 +779,8 @@ export async function toolSettingsApi(req, env, resolved, user, policy, url) {
     })));
   }
   if (resource === "brand") {
-    allowed(user, policy, req.method === "GET" ? "read" : "write");
+    if (req.method === "GET") {if (!brandRead) fail(403,"没有此操作权限","forbidden");}
+    else allowed(user, policy, "write");
     const row = await r.settingsBrand();
     if (req.method === "PATCH") {
       const d = await body(req);

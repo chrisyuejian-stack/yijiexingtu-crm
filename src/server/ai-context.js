@@ -3,7 +3,7 @@ import { defaultNickname } from "./student-nickname.js";
 
 import { fail } from "./core.js";
 
-import { contentDto, sources, text, invalid, blockText } from "./content-document.js";
+import { contentDto, sources, text, invalid, blockText, list, object, momentsCardTemplates } from "./content-document.js";
 
 export function contentChannel(type) {
     const channels = {
@@ -165,6 +165,19 @@ export async function aiContext(r, tool, action, input, user, policy) {
             calendar: catalog.settings.calendar?.items || [],
             sources: ctx.selection
         };
+        if (action === "moments-cards") {
+            const slots = input.slots === undefined ? ["cover","checklist","photo_caption","quote","metric","qr_end"].map(tpl=>({tpl})) : list(input.slots,"slots",9);
+            if (!slots.length) invalid("请选择1到9个卡片模板","slots");
+            ctx.public.slots = slots.map((raw,i)=>{
+                const slot = object(raw,"slots["+i+"]");
+                if (!momentsCardTemplates.includes(slot.tpl)) invalid("卡片模板不正确","slots["+i+"].tpl");
+                return {tpl:slot.tpl};
+            });
+            ctx.public = privateSafe(ctx.public);
+            ctx.refs = privateSafe(ctx.refs);
+            ctx.instruction = privateSafe(ctx.instruction);
+            ctx.userReferences = privateSafe(ctx.userReferences);
+        }
         if (action === "rewrite") {
             if (!Number.isInteger(input.block_index) || input.block_index < 0 || input.block_index >= ctx.doc.blocks.length) invalid("请选择本内容中的块", "block_index");
             if (![ "polish", "shorten", "expand", "table", "list", "warmer", "professional", "custom" ].includes(input.mode)) invalid("改写方式不正确", "mode");
