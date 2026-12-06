@@ -1046,15 +1046,39 @@ function yxrForm(left, st, ro, mark, rerender) {
   };
   if (canAi) {
     const bar = el("div", null, { class: "yxr-aibar" });
-    const ask = el("input", null, { type: "text", placeholder: "一句话调整，如“语气再温和一点”", "aria-label": "一句话调整", maxlength: "300" });
+    const ask = el("input", null, {
+      type: "text",
+      placeholder: "对当前内容不满意？输入修改要求后按回车微调",
+      "aria-label": "对当前内容不满意？输入修改要求后按回车微调",
+      maxlength: "300",
+    });
+    let syncTweak = () => {};
+    const tweakBtn = yxAiButton("按要求微调", async () => {
+      const v = ask.value.replace(/[<>]/g, "").trim();
+      if (!v) return notice("先写一句要怎么调整");
+      try {
+        await run(YXR_AI_FIELDS, v, true);
+        ask.value = "";
+      } finally {
+        setTimeout(syncTweak, 0);
+      }
+    });
+    syncTweak = () => {
+      if (!tweakBtn.hasAttribute("aria-busy")) tweakBtn.disabled = !ask.value.trim();
+    };
+    syncTweak();
+    ask.addEventListener("input", syncTweak);
+    ask.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.isComposing) {
+        ev.preventDefault();
+        if (ask.value.trim() && !tweakBtn.disabled) tweakBtn.click();
+      }
+    });
     bar.append(
       el("span", "✦", { class: "yxv-ai-logo", "aria-hidden": "true" }),
       yxAiButton("起草四段文字", () => run(YXR_AI_FIELDS), "primary"),
       ask,
-      yxAiButton("发送", async () => {
-        if (!ask.value.trim()) return notice("先写一句要怎么调整");
-        await run(YXR_AI_FIELDS, ask.value.trim(), true);
-      }),
+      tweakBtn,
     );
     left.append(bar, el("p", "AI 只读这位学员本期已确认的课后反馈和维度打分，每段附反馈原话；不自动打分、不和其他学员比较。", { class: "v-muted yxr-ainote" }));
     if (st.aiWarn) left.append(yxAiWarnings(st.aiWarn));

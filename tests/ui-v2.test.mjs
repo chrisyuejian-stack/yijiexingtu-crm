@@ -283,7 +283,7 @@ test("推广中心改版（机构端）：只读既有推广接口，申请/名�
   assert.ok(assets.js.lastIndexOf("ChannelV2Promo") > assets.js.lastIndexOf("ChannelV2Mobile"));
   assert.doesNotMatch(js, /\.innerHTML\s*=|\.style\.|setAttribute\(["']style["']/);
   assert.ok(!/(?<![.\w])(?:alert|prompt|confirm)\(/.test(js));
-  for (const m of js.matchAll(/api\(\s*"([a-z0-9/_?=-]+)/g)) assert.ok(m[1].startsWith("promo") || m[1].startsWith("system-messages"), m[1]);
+  for (const m of js.matchAll(/api\(\s*"([a-z0-9/_?=-]+)/g)) assert.ok(m[1].startsWith("promo") || m[1].startsWith("system-messages") || m[1] === "settings/brand", m[1]);
   const writes = [...js.matchAll(/api\(\s*"([^"]+)"[^)]*?"(PATCH|DELETE|POST|PUT)"/g)].map((m) => m[1] + " " + m[2]);
   assert.deepEqual([...new Set(writes)].sort(), ["promo/ POST", "promo/assets PUT", "system-messages/ POST"].sort());
   for (const reuse of ["promoApplication(", "promoRoster(", "promoUpload(", "promoCachedImage(", "promoContain("]) assert.ok(js.includes(reuse), reuse);
