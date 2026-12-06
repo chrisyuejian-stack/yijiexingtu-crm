@@ -31,7 +31,13 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expectNoOverflow('第一屏-推广中心');
     });
 
-    await test.step('02 第一屏「推广中心」常驻 6 套校区日常自助海报模板，点开可实时改文案与切换配色', async () => {
+    // 1×1 合法透明 PNG，用于自助海报配图与机构默认二维码端到端联动测试
+    const tinyPngBuf = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+
+    await test.step('02 第一屏「推广中心」常驻 6 套校区日常自助海报模板，支持学员照片高度手调、铺满/全图零裁切切换与同步机构默认码', async () => {
       await expect(p.getByText('校区日常自助海报工坊')).toBeVisible();
       const tplCards = p.locator('.v-poster-tpl-card');
       await expect(tplCards).toHaveCount(6);
@@ -41,10 +47,33 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(dialog).toBeVisible();
       await expect(dialog.locator('canvas.v-self-poster-canvas')).toBeVisible();
       await expect(dialog.getByRole('button', { name: /下载高清海报 PNG/ })).toBeVisible();
+
+      // 上传二维码并同步存为机构默认二维码（验证后续营销物料自动填入）
+      const fileInputs = dialog.locator('input[type="file"]');
+      await fileInputs.nth(0).setInputFiles({ name: 'org-qr.png', mimeType: 'image/png', buffer: tinyPngBuf });
+      const syncQrBtn = dialog.getByRole('button', { name: '同步存为机构默认二维码' });
+      if (await syncQrBtn.isVisible()) {
+        await Promise.all([
+          p.waitForResponse(r => r.url().includes('/api/promo/assets') && r.request().method() === 'PUT' && r.status() === 200),
+          syncQrBtn.click(),
+        ]);
+      }
+
+      // 上传学员照片：验证照片高度/焦点调节面板出现，可切换「完整全图（不裁切）」与「智能铺满」并调节高度滑杆
+      await fileInputs.nth(1).setInputFiles({ name: 'student-photo.png', mimeType: 'image/png', buffer: tinyPngBuf });
+      const photoCtrl = dialog.locator('.v-studio-photo-ctrl');
+      await expect(photoCtrl).toBeVisible();
+      await photoCtrl.getByRole('button', { name: '完整全图（不裁切）' }).click();
+      await expect(photoCtrl.getByRole('button', { name: '完整全图（不裁切）' })).toHaveClass(/is-on/);
+      await photoCtrl.getByRole('button', { name: '智能铺满' }).click();
+      await expect(photoCtrl.getByRole('button', { name: '智能铺满' })).toHaveClass(/is-on/);
+      const heightRange = photoCtrl.locator('input[type="range"]').first();
+      await heightRange.fill('480');
+      await heightRange.dispatchEvent('input');
       await p.keyboard.press('Escape');
     });
 
-    await test.step('03 第二屏「营销物料」常驻四大核心视觉渠道模板，支持海报与邀请函版式切换、小红书多页图卡、朋友圈宫格与大图防溢出', async () => {
+    await test.step('03 第二屏「营销物料」验证自动带入机构二维码、全渠道品牌 Logo 展示、AI 微调防误触及朋友圈单图主画布+九宫格工坊', async () => {
       await p.goto(`/${m.slug}/app#yx-content`);
       await expect(p.locator('.v-content')).toHaveAttribute('data-route', 'yx-content');
       await expect(p.locator('.v-content')).toHaveAttribute('aria-busy', 'false');
@@ -55,7 +84,7 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(p.getByText('家长群通知')).toHaveCount(0);
       await expectNoOverflow('第二屏-营销物料');
 
-      // 3a. 点击第 4 张「海报与活动邀请」模板：验证主视觉海报 ↔ 礼仪邀请函双版式切换与四套风格
+      // 3a. 点击第 4 张「海报与活动邀请」模板：验证品牌 Logo 展示、自动带入机构默认二维码及双版式切换
       const [createdPoster] = await Promise.all([
         p.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/content') && r.request().method() === 'POST' && r.status() === 201),
         starterCards.nth(3).click(),
@@ -66,21 +95,35 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(editor).toBeVisible();
       await expect(editor.locator('.yxv-art.is-poster')).toHaveCount(1);
       await expect(editor.locator('button.yxv-style')).toHaveCount(4);
+      await expect(editor.locator('.yxv-art .yxc-brand-lockup').first()).toBeVisible();
+      await expect(editor.locator('.yxc-brand-qr-thumb')).toBeVisible();
+      await expect(editor.locator('.yxc-qr-status-badge.is-auto')).toBeVisible();
 
       if (info.project.name !== 'mobile') {
+        // 验证右侧 AI 底部「按要求微调」空态默认禁用，输入后才可点击（#0 防误触）
+        const tweakBtn = editor.locator('.yxc-ai-tweak-btn');
+        const tweakInput = editor.locator('.yxc-ai-tweak-row input');
+        await expect(tweakBtn).toBeDisabled();
+        await tweakInput.fill('语气更亲切一些');
+        await expect(tweakBtn).toBeEnabled();
+        await tweakInput.fill('');
+        await expect(tweakBtn).toBeDisabled();
+
         const inviteModeBtn = editor.locator('.yxc-poster-mode button', { hasText: '礼仪邀请函' }).first();
         await expect(inviteModeBtn).toBeVisible();
         await inviteModeBtn.click();
         await expect(editor.locator('.yxv-art.is-event_invite')).toHaveCount(1);
         await expect(editor.locator('.yxc-invite-meta-card')).toBeVisible();
+        await expect(editor.locator('.yxv-art .yxc-brand-lockup.is-emblem')).toBeVisible();
 
         const posterModeBtn = editor.locator('.yxc-poster-mode button', { hasText: '主视觉海报' }).first();
         await posterModeBtn.click();
         await expect(editor.locator('.yxv-art.is-poster')).toHaveCount(1);
 
-        // 3b. 切换到「小红书」：验证多页不重叠 3:4 图卡、手动新增图卡页与独立种草配文
+        // 3b. 切换到「小红书」：验证多页不重叠 3:4 图卡、P1 与内页品牌 Logo 锁合栏、手动新增图卡页
         await editor.locator('.yxc-ch-switch button', { hasText: '小红书' }).click();
         await expect(editor.locator('.yxv-art.is-xhs')).toHaveCount(1);
+        await expect(editor.locator('.yxv-art.is-xhs .yxc-brand-lockup').first()).toBeVisible();
         const xhsCards = editor.locator('.yxc-xhs-card');
         const initXhsCount = await xhsCards.count();
         expect(initXhsCount).toBeGreaterThanOrEqual(2);
@@ -88,13 +131,32 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
         await expect(xhsCards).toHaveCount(initXhsCount + 1);
         await expect(editor.locator('.yxc-xhs-copy')).toBeVisible();
 
-        // 3c. 切换到「朋友圈」：验证不折叠字数检测条与 1:1 宫格添加字卡
+        // 3c. 切换到「公众号」：验证刊头品牌 Logo 锁合栏与底部二维码自动展示
+        await editor.locator('.yxc-ch-switch button', { hasText: '公众号' }).click();
+        await expect(editor.locator('.yxv-art.is-article')).toHaveCount(1);
+        await expect(editor.locator('.yxv-art.is-article .yxc-brand-lockup').first()).toBeVisible();
+
+        // 3d. 切换到「朋友圈」：验证上方 1:1 单图主画布 + 6 套版式模板 + 底部 9 宫格缩略图切图
         await editor.locator('.yxc-ch-switch button', { hasText: '朋友圈' }).click();
         await expect(editor.locator('.yxv-art.is-moments')).toHaveCount(1);
         await expect(editor.locator('.yxc-moments-stat')).toBeVisible();
-        const cellsBefore = await editor.locator('.yxc-moments-cell').count();
-        await editor.locator('.yxc-moments-tools button', { hasText: '加亮点字卡' }).click();
-        expect(await editor.locator('.yxc-moments-cell').count()).toBe(cellsBefore + 1);
+        const masterStage = editor.locator('.yxc-mcard-stage');
+        await expect(masterStage).toBeVisible();
+        await expect(editor.locator('.yxc-mtpl-pill')).toHaveCount(6);
+
+        // 点击底部第 2 张缩略图 → 主编辑器切换到第 2 张，并切换单图模板为「喜报数据」
+        const thumbs = editor.locator('.yxc-mstudio-strip .yxc-mthumb');
+        const cellsBefore = await thumbs.count();
+        expect(cellsBefore).toBeGreaterThanOrEqual(2);
+        await thumbs.nth(1).click();
+        await expect(editor.locator('.yxc-mstudio-stage-title')).toContainText('第 2 /');
+        await editor.locator('.yxc-mtpl-pill', { hasText: '喜报数据' }).click();
+        await expect(masterStage).toHaveClass(/is-tpl-metric/);
+
+        if (cellsBefore < 9) {
+          await editor.locator('.yxc-moments-tools button', { hasText: '加亮点字卡' }).click();
+          await expect(thumbs).toHaveCount(cellsBefore + 1);
+        }
 
         const aiToggle = editor.locator('.yxc-ai-toggle');
         await expect(aiToggle).toBeVisible();
@@ -104,7 +166,7 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
         await expect(editor).not.toHaveClass(/is-ai-collapsed/);
       }
 
-      // 先保存避免离开确认弹窗阻塞关闭
+      // 先保存（验证 moments_cards 与 footer.logo 走真实 PUT /api/content/:id 返回 200 OK）
       const saveContentBtn = editor.getByRole('button', { name: '保存', exact: true });
       if (await saveContentBtn.isEnabled()) {
         await Promise.all([
@@ -121,7 +183,7 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(editor).toHaveCount(0);
     });
 
-    await test.step('04 第三屏「课程方案」验证零跳页滚动锁定、预览↔左栏双向点击定位、撤销重做、A4 原位改字与零白页 PDF 导出', async () => {
+    await test.step('04 第三屏「课程方案」验证左侧高定紧凑表单（四行无截断课程卡与胶囊开关）、双向点击定位、撤销重做与零白页 PDF', async () => {
       await p.goto(`/${m.slug}/app#yx-plans`);
       await expect(p.locator('.v-content')).toHaveAttribute('data-route', 'yx-plans');
       await expect(p.locator('.v-content')).toHaveAttribute('aria-busy', 'false');
@@ -147,6 +209,20 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(planEditor.locator('.yxd-nums > div')).toHaveCount(4);
 
       if (info.project.name !== 'mobile') {
+        // 验证左侧推荐课程组合版块：四行无截断课程卡、三列计价栅格与胶囊开关芯片
+        const coursesAcc = planEditor.locator('.yxp-acc[data-left-mod="courses"]');
+        if (!(await coursesAcc.evaluate(el => el.classList.contains('is-open')))) {
+          await coursesAcc.locator('.yxp-acc-btn').click();
+        }
+        await expect(coursesAcc).toHaveClass(/is-open/);
+        const firstLineName = coursesAcc.locator('.yxp2-line-card .yxp2-line-name').first();
+        if (await firstLineName.count()) {
+          const box = await firstLineName.boundingBox();
+          expect(box?.width || 0).toBeGreaterThanOrEqual(170);
+          await expect(coursesAcc.locator('.yxp2-line-card .yxp2-grid-3').first()).toBeVisible();
+          await expect(coursesAcc.locator('.yxp2-line-card .yxp2-pill-check').first()).toBeVisible();
+        }
+
         const aiToggle = planEditor.locator('.yxp-ai-toggle');
         await expect(aiToggle).toBeVisible();
         await aiToggle.click();
@@ -160,11 +236,12 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
         const beforeScroll = await midEl.evaluate(el => el.scrollTop);
         expect(beforeScroll).toBeGreaterThan(700);
 
-        // 点击右侧 A4 内页的费用版块 → 左栏自动展开对应手风琴并高亮，同时中间预览页码绝不归零
+        // 点击右侧 A4 内页的费用版块 → 左栏自动展开对应手风琴并展示三格费用 KPI 仪表盘，同时中间预览页码绝不归零
         const feesSec = planEditor.locator('.yxd2-sec[data-mod="fees"]').first();
         if (await feesSec.count()) {
           await feesSec.dispatchEvent('click', { bubbles: true });
           await expect(planEditor.locator('.yxp-acc[data-left-mod="fees"]')).toHaveClass(/is-open/);
+          await expect(planEditor.locator('.yxp-acc[data-left-mod="fees"] .yxp2-fee-kpis')).toBeVisible();
         }
         const afterClickScroll = await midEl.evaluate(el => el.scrollTop);
         expect(afterClickScroll).toBeGreaterThan(600);

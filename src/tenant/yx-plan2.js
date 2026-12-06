@@ -102,7 +102,10 @@ async function yxp2Open(st) {
   st.briefText = st.brief?.text || "";
   const [prof, br] = await Promise.all([api("settings/profile").catch(() => null), api("settings/brand").catch(() => null)]);
   st.profile = prof?.profile || prof || null;
-  st.brandQr = br?.brand?.qr_image_id || br?.qr_image_id || null;
+  const bObj = br?.brand || br || null;
+  st.brandQr = bObj?.qr_image_id || null;
+  st.brandQrUrl = bObj?.qr_url || null;
+  st.brandLogo = bObj?.logo || null;
   st.cards = null;
 }
 
@@ -111,39 +114,86 @@ function yxp2ModSummary(doc, key) {
     C = doc.computed || {};
   switch (key) {
     case "basic":
-      return [M.basic.student_name, M.basic.grade, M.basic.direction].filter(Boolean).join(" · ") || "还没填";
+      return [M.basic.student_name, M.basic.grade, M.basic.direction].filter(Boolean).join(" · ") || "待填写";
     case "assessment":
-      return M.assessment.text ? M.assessment.text.replace(/\*\*/g, "").slice(0, 18) + "…" : "还没填";
+      if (M.assessment.scores.length && M.assessment.text) return M.assessment.scores.length + " 项维度 · 已诊断";
+      if (M.assessment.scores.length) return M.assessment.scores.length + " 项维度";
+      return M.assessment.text ? "已填写诊断" : "待填写";
     case "strategy":
-      return M.strategy.text ? "已填写" : "还没填";
+      return M.strategy.text ? "已填写" : "待填写";
     case "path":
-      return M.path.stages.length ? M.path.stages.length + " 个阶段" : "还没排阶段";
+      return M.path.stages.length ? M.path.stages.length + " 个阶段" : "待排阶段";
     case "timeline":
-      return M.timeline.items.length ? M.timeline.items.length + " 个节点" : "还没加节点";
-    case "courses":
-      return M.courses.lines.length ? M.courses.lines.length + " 门课 · " + (C.total?.units ?? C.total?.known_units ?? 0) + " 课时" : "还没配课";
-    case "teachers":
-      return (M.teachers.groups.reduce((n, g) => n + g.members.length, 0) || "还没加") + (M.teachers.groups.length ? " 位老师" : "");
+      return M.timeline.items.length ? M.timeline.items.length + " 个节点" : "待加节点";
+    case "courses": {
+      if (!M.courses.lines.length) return "待配课";
+      const cAmt = C.subtotal?.amount ?? C.subtotal?.known_amount;
+      if (cAmt != null && cAmt > 0) return M.courses.lines.length + " 门课 · " + yxp2Money(cAmt);
+      return M.courses.lines.length + " 门课 · " + (C.total?.units ?? C.total?.known_units ?? 0) + " 课时";
+    }
+    case "teachers": {
+      const tCnt = M.teachers.groups.reduce((n, g) => n + g.members.length, 0);
+      return tCnt ? tCnt + " 位导师" : "待添加";
+    }
     case "fees":
-      return C.total ? (C.total.amount != null ? yxp2Money(C.total.amount) : "已确定 " + yxp2Money(C.total.known_amount) + (C.total.has_tbd ? " + 另议" : " · 待报价")) : "—";
-    case "goals":
-      return (M.goals.groups.reduce((n, g) => n + g.items.length, 0) || "还没加") + (M.goals.groups.length ? " 项" : "");
+      return C.total ? (C.total.amount != null ? "实付 " + yxp2Money(C.total.amount) : "已定 " + yxp2Money(C.total.known_amount) + (C.total.has_tbd ? " + 另议" : " · 待报价")) : "—";
+    case "goals": {
+      const gCnt = M.goals.groups.reduce((n, g) => n + g.items.length, 0);
+      return gCnt ? gCnt + " 项" : "待添加";
+    }
     case "photos":
-      return M.photos.pages.length ? M.photos.pages.length + " 页" : "没有照片页";
+      return M.photos.pages.length ? M.photos.pages.length + " 页" : "无照片页";
     case "about":
-      return M.about.text == null ? "使用机构档案" : "自定义文字";
+      return M.about.text == null ? "机构档案" : "自定义介绍";
     default:
       return "";
   }
 }
 
 function yxp2LineAmtText(ln, cl) {
-  return cl?.amount != null ? yxp2Money(cl.amount) : ln.price_tbd ? "另议" : ln.pricing_source === "manual" && ln.manual_unit_price == null ? "待报价" : "";
+  return cl?.amount != null ? yxp2Money(cl.amount) : ln.price_tbd ? "另议" : ln.pricing_source === "manual" && ln.manual_unit_price == null ? "待报价" : "—";
 }
 
 function yxp2CourseTotalText(t) {
   if (!t) return "";
   return "合计 " + (t.units ?? t.known_units ?? 0) + " 课时 · " + (t.amount != null ? yxp2Money(t.amount) : "已确定 " + yxp2Money(t.known_amount) + (t.has_tbd ? " + 另议" : "（还有课程待报价）"));
+}
+
+function yxp2FillFeeKpis(kpiEl, doc) {
+  if (!kpiEl) return;
+  const F = doc.modules.fees,
+    C = doc.computed || {},
+    T = C.total || {},
+    optList = C.optional_fees || [];
+  kpiEl.replaceChildren();
+  const cell = (label, val, sub, cls = "") => {
+    const c = el("div", null, { class: "yxp2-kpi-cell" + (cls ? " " + cls : "") });
+    c.append(el("span", label, { class: "yxp2-kpi-label" }), el("strong", val, { class: "yxp2-kpi-val" }));
+    if (sub) c.append(el("small", sub, { class: "yxp2-kpi-sub" }));
+    kpiEl.append(c);
+  };
+  const reqVal = yxp2Money(C.subtotal?.amount ?? C.subtotal?.known_amount ?? 0);
+  const reqUnits = (T.units ?? T.known_units ?? 0) + " 课时";
+  cell("必选合计", reqVal, reqUnits);
+
+  const optKnown = optList.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const optHasTbd = optList.some((x) => x.price_tbd);
+  const optVal = !optList.length ? "¥0.00" : optKnown > 0 ? yxp2Money(optKnown) + (optHasTbd ? "+" : "") : optHasTbd ? "另议" : "待报价";
+  cell("可选课程", optVal, optList.length ? optList.length + " 门不计总价" : "无可选课");
+
+  const overBudget = Boolean(C.budget_comparison?.over || C.budget?.over);
+  const totVal = yxp2Money(T.amount ?? T.known_amount ?? 0);
+  const discAmt = F.discount?.type !== "none" ? C.discount?.amount ?? C.discount?.known_amount : null;
+  const totSub = overBudget
+    ? "超出家长预算"
+    : T.amount != null
+      ? discAmt
+        ? "已减 " + yxp2Money(discAmt)
+        : "全部已确定"
+      : T.has_tbd
+        ? "另有价格另议"
+        : "含待报价项";
+  cell(T.amount != null ? "方案实付总额" : "已确定总额", totVal, totSub, "is-primary" + (overBudget ? " is-warn" : ""));
 }
 
 function yxp2FillFeeSum(sumEl, doc) {
@@ -183,7 +233,7 @@ function yxp2SyncComputedDom(shell, st) {
   for (const node of shell.querySelectorAll("[data-mod-sum]")) {
     const k = node.dataset.modSum;
     const mod = M[k];
-    if (mod) node.textContent = mod.visible === false ? "不显示" : yxp2ModSummary(doc, k);
+    if (mod) node.textContent = mod.visible === false ? "已隐藏" : yxp2ModSummary(doc, k);
   }
   const lineById = Object.fromEntries((M.courses?.lines || []).map((x) => [x.line_id, x]));
   for (const node of shell.querySelectorAll("[data-line-amt]")) {
@@ -209,6 +259,7 @@ function yxp2SyncComputedDom(shell, st) {
     totEl.textContent = txt;
     totEl.hidden = !txt;
   }
+  for (const kpiEl of shell.querySelectorAll(".yxp2-fee-kpis")) yxp2FillFeeKpis(kpiEl, doc);
   for (const sumEl of shell.querySelectorAll(".yxp2-feesum")) yxp2FillFeeSum(sumEl, doc);
   for (const instEl of shell.querySelectorAll(".yxp2-inst-preview")) yxp2FillFeeInstPreview(instEl, doc);
 }
@@ -270,7 +321,7 @@ let yxp2ActiveDrag = null;
 function yxp2DragHandle(locked) {
   if (locked) return null;
   const h = el("span", "⠿", {
-    class: "yxp2-drag",
+    class: "yxp2-drag yxp2-drag-handle",
     draggable: "true",
     title: "按住上下拖动排序",
     "aria-label": "拖动排序",
@@ -865,6 +916,52 @@ function yxp2Left(left, st, locked, mark, rerender, ui) {
   else yxp2Modules(left, st, locked, mark, rerender, ui);
 }
 
+function yxp2Field(label, controlEl, extraCls = "") {
+  const w = el("label", null, { class: "yxp-field yxp2-field" + (extraCls ? " " + extraCls : "") });
+  w.append(el("span", label, { class: "yxp2-field-label" }), controlEl);
+  return w;
+}
+
+function yxp2PillCheck(label, checked, onChange, ro = false, extraCls = "") {
+  const w = el("label", null, {
+    class: "yxp2-pill-check" + (checked ? " is-on" : "") + (ro ? " is-disabled" : "") + (extraCls ? " " + extraCls : ""),
+  });
+  const c = el("input", null, { type: "checkbox" });
+  c.checked = !!checked;
+  c.disabled = !!ro;
+  const dot = el("span", null, { class: "yxp2-pill-dot", "aria-hidden": "true" });
+  const txt = el("span", label, { class: "yxp2-pill-text" });
+  c.addEventListener("change", () => {
+    w.classList.toggle("is-on", c.checked);
+    onChange?.(c.checked);
+  });
+  w.append(c, dot, txt);
+  return w;
+}
+
+function yxp2ActBtn(label, onClick, { danger = false, icon = false, title = "", disabled = false, ariaLabel = "", cls = "" } = {}) {
+  const b = el("button", label, {
+    type: "button",
+    class: (icon ? "yxp2-icon-btn" : "yxp2-act-btn") + (danger ? " is-danger" : "") + (cls ? " " + cls : ""),
+    ...(title ? { title } : {}),
+    ...(ariaLabel ? { "aria-label": ariaLabel } : title ? { "aria-label": title } : {}),
+  });
+  b.disabled = !!disabled;
+  if (onClick) b.addEventListener("click", onClick);
+  return b;
+}
+
+function yxp2StageSetting(doc, stageKey, create = false) {
+  if (!stageKey) return null;
+  const arr = (doc.modules.courses.stage_settings ||= []);
+  let s = arr.find((x) => x.stage_key === stageKey);
+  if (!s && create) {
+    s = { stage_key: stageKey, pending: false, pending_note: "" };
+    arr.push(s);
+  }
+  return s || null;
+}
+
 function yxp2Kit(locked, mark, st, ui) {
   const actRefresh = (pulseTarget = null) => (ui ? ui.refreshLeftAndPreview(pulseTarget) : st?._shell && mark());
   const runDiscrete = (fn, pulseTarget = null) => {
@@ -889,23 +986,21 @@ function yxp2Kit(locked, mark, st, ui) {
           mark({ skipHist: true });
         },
       });
-      picker.element.classList.add("yxp-field", "yx-date-off");
+      picker.element.classList.add("yxp-field", "yxp2-field", "yx-date-off");
       parent.append(picker.element);
       return picker.input || picker.trigger;
     }
-    const w = el("label", label, { class: "yxp-field" }),
-      i = type === "textarea" ? el("textarea", null, { rows: attrs.rows || "3", ...attrs }) : el("input", null, { type, ...attrs });
+    const i = type === "textarea" ? el("textarea", null, { rows: attrs.rows || "3", ...attrs }) : el("input", null, { type, ...attrs });
     i.value = value ?? "";
     i.disabled = locked;
     i.addEventListener(type === "month" ? "change" : "input", () => (on(i.value), mark()));
-    w.append(i);
+    const w = yxp2Field(label, i);
     parent.append(w);
     return i;
   };
   const num = (parent, label, value, on, attrs = {}) => inp(parent, label, value ?? "", (v) => on(v === "" ? null : Number(v)), "number", { step: "any", min: "0", ...attrs });
   const sel = (parent, label, value, opts, on) => {
-    const w = el("label", label, { class: "yxp-field" }),
-      s = el("select");
+    const s = el("select");
     for (const [k, t] of opts) s.append(el("option", t, { value: k }));
     s.value = value ?? "";
     s.disabled = locked;
@@ -915,33 +1010,47 @@ function yxp2Kit(locked, mark, st, ui) {
       yxp2HistCommit(st);
       mark({ skipHist: true });
     });
-    w.append(s);
+    const w = yxp2Field(label, s);
     parent.append(w);
     return s;
   };
-  const chk = (parent, label, value, on) => {
-    const w = el("label", null, { class: "yxp2-check" }),
-      c = el("input", null, { type: "checkbox" });
-    c.checked = !!value;
-    c.disabled = locked;
-    c.addEventListener("change", () => {
-      yxp2HistFlush(st);
-      on(c.checked);
-      yxp2HistCommit(st);
-      mark({ skipHist: true });
-    });
-    w.append(c, label);
-    parent.append(w);
-    return c;
+  const pill = (parent, label, value, on, ro = locked, extraCls = "") => {
+    const p = yxp2PillCheck(
+      label,
+      value,
+      (checked) => {
+        yxp2HistFlush(st);
+        on(checked);
+        yxp2HistCommit(st);
+        mark({ skipHist: true });
+      },
+      ro,
+      extraCls,
+    );
+    parent.append(p);
+    return p;
   };
-  const grid = (parent) => {
-    const g = el("div", null, { class: "yxp-grid" });
+  const chk = (parent, label, value, on) => pill(parent, label, value, on, locked);
+  const grid = (parent, cols = 2) => {
+    const cls = cols === 3 ? "yxp2-grid-3" : cols === 12 ? "yxp2-grid-12" : "yxp-grid yxp2-grid-2";
+    const g = el("div", null, { class: cls });
     parent.append(g);
     return g;
   };
-  // 一行小操作：上移 / 下移 / 删除
-  const ops = (arr, i, rerender, extra = [], beforeDelete = () => true, pulseFn = null) => {
-    const r = el("div", null, { class: "yxp2-ops" });
+  const group = (parent, caption = "", rightEl = null) => {
+    const box = el("div", null, { class: "yxp2-form-group" });
+    if (caption || rightEl) {
+      const gh = el("div", null, { class: "yxp2-group-head" });
+      if (caption) gh.append(el("span", caption, { class: "yxp2-group-label" }));
+      if (rightEl) gh.append(rightEl);
+      box.append(gh);
+    }
+    parent.append(box);
+    return box;
+  };
+  // 紧凑操作簇：上移 / 下移 / 删除
+  const ops = (arr, i, rerender, extra = [], beforeDelete = () => true, pulseFn = null, compactDel = true) => {
+    const r = el("div", null, { class: "yxp2-ops yxp2-action-cluster" });
     if (locked) return r;
     const go = (fn, targetIdx = null) => () => {
       yxp2HistFlush(st);
@@ -952,16 +1061,22 @@ function yxp2Kit(locked, mark, st, ui) {
         else rerender();
       }
     };
-    const upBtn = button("↑", go(() => (i > 0 ? ([arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]) : false), i - 1));
-    upBtn.disabled = i <= 0;
-    const dnBtn = button("↓", go(() => (i < arr.length - 1 ? ([arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]) : false), i + 1));
-    dnBtn.disabled = i >= arr.length - 1;
-    r.append(
-      ...extra,
-      upBtn,
-      dnBtn,
-      button("删除", go(() => (beforeDelete() !== false ? arr.splice(i, 1) : false))),
+    const upBtn = yxp2ActBtn("↑", go(() => (i > 0 ? ([arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]) : false), i - 1), {
+      icon: true,
+      title: "上移",
+      disabled: i <= 0,
+    });
+    const dnBtn = yxp2ActBtn("↓", go(() => (i < arr.length - 1 ? ([arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]) : false), i + 1), {
+      icon: true,
+      title: "下移",
+      disabled: i >= arr.length - 1,
+    });
+    const delBtn = yxp2ActBtn(
+      compactDel ? "×" : "删除",
+      go(() => (beforeDelete() !== false ? arr.splice(i, 1) : false)),
+      { danger: true, icon: compactDel, title: "删除" },
     );
+    r.append(...extra, upBtn, dnBtn, delBtn);
     return r;
   };
   const bindSort = (container, rowSelector, arr, pulseFn = null) => {
@@ -969,15 +1084,18 @@ function yxp2Kit(locked, mark, st, ui) {
     yxp2BindDragSort(container, rowSelector, (fromIdx, toIdx) => {
       runDiscrete(
         () => yxp2MoveItem(arr, fromIdx, toIdx),
-        pulseFn ? pulseFn(toIdx) : (l) => {
-          const rows = container.isConnected ? [...container.querySelectorAll(":scope > " + rowSelector)] : [];
-          return rows[toIdx] || null;
-        },
+        pulseFn
+          ? pulseFn(toIdx)
+          : () => {
+              const rows = container.isConnected ? [...container.querySelectorAll(":scope > " + rowSelector)] : [];
+              return rows[toIdx] || null;
+            },
       );
     });
   };
-  const lines = (parent, label, arr, set) => inp(parent, label + "（每行一条）", (arr || []).join("\n"), (v) => set(v.split("\n").map((x) => x.trim()).filter(Boolean)), "textarea");
-  return { inp, num, sel, chk, grid, ops, bindSort, runDiscrete, lines };
+  const lines = (parent, label, arr, set, rows = "3") =>
+    inp(parent, label + "（每行一条）", (arr || []).join("\n"), (v) => set(v.split("\n").map((x) => x.trim()).filter(Boolean)), "textarea", { rows });
+  return { inp, num, sel, chk, pill, grid, group, ops, bindSort, runDiscrete, lines };
 }
 
 function yxp2Modules(left, st, locked, mark, rerender, ui) {
@@ -990,16 +1108,18 @@ function yxp2Modules(left, st, locked, mark, rerender, ui) {
   const doRefreshBoth = (pulse = null) => (ui ? ui.refreshLeftAndPreview(pulse) : rerender());
 
   const accTools = el("div", null, { class: "yxp2-acc-tools" });
-  accTools.append(
-    button("收起全部", () => {
+  const accBtnCluster = el("div", null, { class: "yxp2-action-cluster" });
+  accBtnCluster.append(
+    yxp2ActBtn("收起全部", () => {
       openSet.clear();
       doRefresh(true);
     }),
-    button("展开全部", () => {
+    yxp2ActBtn("展开全部", () => {
       for (const k of doc.module_order) openSet.add(k);
       doRefresh(true);
     }),
   );
+  accTools.append(accBtnCluster);
   if (!locked) accTools.append(el("span", "按住 ⠿ 拖动排序", { class: "v-muted yxp2-acc-hint" }));
   left.append(accTools);
 
@@ -1011,18 +1131,24 @@ function yxp2Modules(left, st, locked, mark, rerender, ui) {
     const box = el("section", null, {
       class: "yxp-acc" + (open ? " is-open" : "") + (isActive ? " is-active" : "") + (mod.visible === false ? " is-hidden" : ""),
       "data-left-mod": key,
+      "data-plan-mod": key,
     });
     if (isBasic) box.dataset.dragPinned = "true";
     const head = el("div", null, { class: "yxp-acc-head yxp-acc-h" });
-    if (!isBasic && !locked) {
-      const dh = yxp2DragHandle(false);
-      if (dh) head.append(dh);
+    if (!locked) {
+      if (!isBasic) {
+        const dh = yxp2DragHandle(false);
+        if (dh) head.append(dh);
+      } else {
+        head.append(el("span", "·", { class: "yxp2-drag-spacer", "aria-hidden": "true", title: "基本信息固定置顶" }));
+      }
     }
     const tgl = el("button", null, { type: "button", class: "yxp-acc-btn", "aria-expanded": String(open) });
     tgl.append(
-      el("span", String(idx + 1), { class: "yx-num" }),
-      el("strong", ("title" in mod && mod.title) || YXP2_MODS[key]),
-      el("span", mod.visible === false ? "不显示" : yxp2ModSummary(doc, key), { class: "v-muted yxp-acc-sum", "data-mod-sum": key }),
+      el("span", String(idx + 1).padStart(2, "0"), { class: "yx-num yxp-acc-num" }),
+      el("strong", ("title" in mod && mod.title) || YXP2_MODS[key], { class: "yxp-acc-title" }),
+      el("span", mod.visible === false ? "已隐藏" : yxp2ModSummary(doc, key), { class: "v-muted yxp-acc-sum", "data-mod-sum": key }),
+      el("span", "▾", { class: "yxp-acc-chev", "aria-hidden": "true" }),
     );
     tgl.addEventListener("click", () => {
       if (open) {
@@ -1056,8 +1182,28 @@ function yxp2Modules(left, st, locked, mark, rerender, ui) {
     if (open) {
       const b = el("div", null, { class: "yxp-acc-body" });
       if (!locked && !isBasic) {
-        const row = el("div", null, { class: "yxp2-modbar" });
-        if ("title" in mod) K.inp(row, "版块标题（家长看到的）", mod.title, (v) => (mod.title = v), "text", { maxlength: "80", placeholder: YXP2_MODS[key] });
+        const metaRow = el("div", null, { class: "yxp2-sec-meta" });
+        const bar = el("div", null, { class: "yxp2-sec-titlebar" });
+        if ("title" in mod) {
+          bar.append(el("span", "显示标题", { class: "yxp2-sec-micro" }));
+          const ti = el("input", null, {
+            type: "text",
+            class: "yxp2-sec-title-input",
+            value: mod.title ?? "",
+            maxlength: "80",
+            placeholder: YXP2_MODS[key],
+            "aria-label": "显示标题",
+          });
+          ti.addEventListener("input", () => {
+            mod.title = ti.value;
+            const headTitle = head.querySelector(".yxp-acc-title");
+            if (headTitle) headTitle.textContent = mod.title || YXP2_MODS[key];
+            mark();
+          });
+          bar.append(ti);
+        } else {
+          bar.append(el("span", YXP2_MODS[key] + " · 版块顺序", { class: "yxp2-sec-micro is-fill" }));
+        }
         const minIdx = doc.module_order[0] === "basic" ? 1 : 0;
         const mv = (d) => () => {
           const o = doc.module_order,
@@ -1067,14 +1213,14 @@ function yxp2Modules(left, st, locked, mark, rerender, ui) {
             [o[idx], o[j]] = [o[j], o[idx]];
           }, key);
         };
-        const r2 = el("div", null, { class: "yxp2-ops" });
-        const upMod = button("上移", mv(-1));
-        upMod.disabled = idx <= minIdx;
-        const dnMod = button("下移", mv(1));
-        dnMod.disabled = idx >= doc.module_order.length - 1;
-        r2.append(el("span", "版块顺序", { class: "v-muted" }), upMod, dnMod);
-        row.append(r2);
-        b.append(row);
+        const moves = el("div", null, { class: "yxp2-sec-moves yxp2-action-cluster" });
+        moves.append(
+          yxp2ActBtn("↑", mv(-1), { icon: true, title: "上移版块", disabled: idx <= minIdx }),
+          yxp2ActBtn("↓", mv(1), { icon: true, title: "下移版块", disabled: idx >= doc.module_order.length - 1 }),
+        );
+        bar.append(moves);
+        metaRow.append(bar);
+        b.append(metaRow);
       }
       yxp2Mod[key](b, st, K, locked, mark, doRefreshBoth, en, ui);
       box.append(b);
@@ -1093,8 +1239,10 @@ function yxp2Modules(left, st, locked, mark, rerender, ui) {
 }
 
 function yxp2ContactCard(b, st, K, locked, mark, rerender) {
-  const cbox = el("div", null, { class: "yxp2-card yxp2-contact-card", "data-left-item": "contact:card" });
-  cbox.append(el("strong", "本方案封底顾问联系方式与二维码（可选）"), el("p", "留空则默认展示机构统一地址、电话与咨询二维码；填写后仅对本份方案生效。", { class: "v-muted" }));
+  const cbox = el("div", null, { class: "yxp2-card yxp2-subcard yxp2-contact-card", "data-left-item": "contact:card" });
+  const gh = el("div", null, { class: "yxp2-group-head" });
+  gh.append(el("span", "封底顾问名片（仅本方案生效）", { class: "yxp2-group-label" }));
+  cbox.append(gh);
   const getC = () => st.doc.meta?.contact || {};
   const setC = (patch, discrete = false) => {
     if (discrete) yxp2HistFlush(st);
@@ -1113,181 +1261,416 @@ function yxp2ContactCard(b, st, K, locked, mark, rerender) {
       mark();
     }
   };
-  const cg = K.grid(cbox);
-  K.inp(cg, "顾问 / 联系人称呼", getC().name ?? "", (v) => setC({ name: v === "" ? null : v }), "text", { maxlength: "100", placeholder: me?.user?.name || "默认使用经办顾问" });
-  K.inp(cg, "本单咨询电话 / 微信号", getC().phone ?? "", (v) => setC({ phone: v === "" ? null : v }), "text", { maxlength: "100", placeholder: st.profile?.contact_phone || "默认使用机构电话" });
-  K.inp(cbox, "本单校区地址", getC().address ?? "", (v) => setC({ address: v === "" ? null : v }), "text", { maxlength: "300", placeholder: st.profile?.address || "默认使用机构地址" });
+  const cg = K.grid(cbox, 2);
+  K.inp(cg, "顾问称呼", getC().name ?? "", (v) => setC({ name: v === "" ? null : v }), "text", { maxlength: "100", placeholder: me?.user?.name || "默认经办顾问" });
+  K.inp(cg, "咨询电话 / 微信", getC().phone ?? "", (v) => setC({ phone: v === "" ? null : v }), "text", { maxlength: "100", placeholder: st.profile?.contact_phone || "默认机构电话" });
+  K.inp(cbox, "本单校区地址", getC().address ?? "", (v) => setC({ address: v === "" ? null : v }), "text", { maxlength: "300", placeholder: st.profile?.address || "留空默认展示机构统一地址" });
   if (!locked) {
-    const qrow = el("div", null, { class: "yxv-btnrow" });
     const curQr = getC().qr_image_id || null;
-    qrow.append(
-      button(curQr ? "更换本单咨询二维码" : "上传 / 选择本单顾问二维码", () =>
+    const autoQrSrc = !curQr ? st.brandQrUrl || (st.brandQr ? yxp2Media(st.brandQr) : null) : null;
+    const mediaBar = el("div", null, { class: "yxp2-media-card" });
+    if (curQr || autoQrSrc) {
+      const thumb = el("img", null, { src: curQr ? yxp2Media(curQr) : autoQrSrc, alt: "顾问二维码", class: "yxp2-media-thumb" });
+      mediaBar.append(thumb);
+    } else {
+      mediaBar.append(el("span", "码", { class: "yxp2-media-placeholder", "aria-hidden": "true" }));
+    }
+    mediaBar.append(el("span", curQr ? "已设专属咨询二维码" : autoQrSrc ? "已自动带入机构二维码" : "默认使用机构二维码", { class: "yxp2-media-caption" }));
+    const qActs = el("div", null, { class: "yxp2-action-cluster" });
+    qActs.append(
+      yxp2ActBtn(curQr ? "更换二维码" : "上传二维码", () =>
         yxcPickImage(st, (id) => {
           setC({ qr_image_id: id }, true);
-          rerender();
+          rerender("contact:card");
         }),
       ),
       ...(curQr
         ? [
-            button("恢复默认机构二维码", () => {
+            yxp2ActBtn("恢复默认", () => {
               setC({ qr_image_id: null }, true);
-              rerender();
+              rerender("contact:card");
             }),
           ]
         : []),
     );
-    cbox.append(qrow);
+    mediaBar.append(qActs);
+    cbox.append(mediaBar);
   }
   b.append(cbox);
 }
 
 const yxp2Mod = {
   basic(b, st, K, locked, mark, rerender) {
-    const m = st.doc.modules.basic,
-      g = K.grid(b);
-    K.inp(g, "学员姓名", m.student_name, (v) => (m.student_name = v), "text", { maxlength: "100" });
-    K.inp(g, "年级", m.grade, (v) => (m.grade = v), "text", { maxlength: "100" });
-    K.inp(g, "方案日期", m.plan_date || "", (v) => (m.plan_date = v || null), "date");
-    K.inp(g, "专业方向", m.direction, (v) => (m.direction = v), "text", { maxlength: "200" });
-    if (m.english_enabled) K.inp(b, "英文专业方向", m.direction_en, (v) => (m.direction_en = v), "text", { maxlength: "200" });
-    K.chk(b, "显示英文名（专业方向、课程、目标）", m.english_enabled, (v) => ((m.english_enabled = v), rerender()));
-    K.chk(b, "要封面", m.cover_visible, (v) => ((m.cover_visible = v), rerender()));
+    const doc = st.doc,
+      m = doc.modules.basic,
+      sty = doc.style,
+      meta = (doc.meta ||= {});
+    meta.target ||= { node_key: null, month: null, text: "" };
+    meta.budget ||= { amount: null, period: "unspecified", note: "" };
+
+    // 分组 A：封面与标题
+    const grpCover = K.group(b, "封面与标题");
+    const subCover = el("div", null, { class: "yxp2-subcard" });
+    const titleInp = K.inp(
+      subCover,
+      "方案主标题",
+      doc.title || "",
+      (v) => {
+        doc.title = v;
+        const barInp = st._shell?.querySelector(".yxv-title-input");
+        if (barInp && barInp.value !== v) barInp.value = v;
+      },
+      "text",
+      { maxlength: "200", placeholder: "如：专属声乐进阶学习方案" },
+    );
+    titleInp.classList.add("yxp2-strong-input");
+
+    const pillRow = el("div", null, { class: "yxp2-pill-group" });
+    K.pill(pillRow, "展示封面页", m.cover_visible, (v) => ((m.cover_visible = v), rerender()));
+    K.pill(pillRow, "双语名称", m.english_enabled, (v) => ((m.english_enabled = v), rerender()));
+    subCover.append(pillRow);
+
     if (m.cover_visible) {
-      K.inp(b, "封面眉题（如 声乐学习方案）", m.cover_eyebrow, (v) => (m.cover_eyebrow = v), "text", { maxlength: "200" });
-      K.inp(b, "封面副标题", m.cover_subtitle, (v) => (m.cover_subtitle = v), "textarea", { maxlength: "1000", rows: "2" });
+      const cg = K.grid(subCover, 2);
+      K.inp(cg, "封面眉题", m.cover_eyebrow, (v) => (m.cover_eyebrow = v), "text", { maxlength: "200", placeholder: "如：声乐学习方案" });
+      K.inp(cg, "封面副标题 / 寄语", m.cover_subtitle, (v) => (m.cover_subtitle = v), "text", { maxlength: "1000", placeholder: "选填：阶段周期或寄语" });
+
+      const coverMedia = el("div", null, { class: "yxp2-media-card" });
+      if (sty.cover_image_id) {
+        coverMedia.append(el("img", null, { src: yxp2Media(sty.cover_image_id), alt: "封面配图", class: "yxp2-media-thumb" }));
+      } else {
+        coverMedia.append(el("span", "图", { class: "yxp2-media-placeholder", "aria-hidden": "true" }));
+      }
+      coverMedia.append(el("span", sty.cover_image_id ? "已设封面配图" : "未设封面配图（纯色画册风）", { class: "yxp2-media-caption" }));
+      if (!locked) {
+        const cActs = el("div", null, { class: "yxp2-action-cluster" });
+        cActs.append(
+          yxp2ActBtn(sty.cover_image_id ? "更换封面图" : "上传封面图", () =>
+            yxcPickImage(st, (id) =>
+              K.runDiscrete(() => {
+                sty.cover_image_id = id;
+              }, "basic"),
+            ),
+          ),
+          ...(sty.cover_image_id
+            ? [
+                yxp2ActBtn(
+                  "移除",
+                  () =>
+                    K.runDiscrete(() => {
+                      sty.cover_image_id = null;
+                    }, "basic"),
+                  { danger: true },
+                ),
+              ]
+            : []),
+        );
+        coverMedia.append(cActs);
+      }
+      subCover.append(coverMedia);
     }
-    if (!locked && (st.student || st.partyName))
-      b.append(
-        button("从学员档案带入姓名和年级", () => {
-          K.runDiscrete(() => {
-            m.student_name = st.student?.name || st.partyName || m.student_name;
-            if (st.student?.grade) m.grade = st.student.grade;
-            if (st.student?.direction) m.direction = st.student.direction;
-          });
-        }),
-      );
+    grpCover.append(subCover);
+
+    // 分组 B：学员与规划参数
+    const fillBtn =
+      !locked && (st.student || st.partyName)
+        ? yxp2ActBtn("从档案带入", () => {
+            K.runDiscrete(() => {
+              m.student_name = st.student?.name || st.partyName || m.student_name;
+              if (st.student?.grade) m.grade = st.student.grade;
+              if (st.student?.direction) m.direction = st.student.direction;
+            });
+          })
+        : null;
+    const grpParam = K.group(b, "学员与规划参数", fillBtn);
+    const subParam = el("div", null, { class: "yxp2-subcard" });
+    const gStudent = K.grid(subParam, 2);
+    K.inp(gStudent, "学员姓名", m.student_name, (v) => (m.student_name = v), "text", { maxlength: "100", placeholder: "仅用于本方案展示" });
+    K.inp(gStudent, "年级", m.grade, (v) => (m.grade = v), "text", { maxlength: "100", placeholder: "如：初二 / 高一" });
+    const gDir = K.grid(subParam, 2);
+    K.inp(gDir, "方案日期", m.plan_date || "", (v) => (m.plan_date = v || null), "date");
+    K.inp(gDir, "专业方向", m.direction, (v) => (m.direction = v), "text", { maxlength: "200", placeholder: "如：钢琴 / 声乐艺考" });
+    if (m.english_enabled) K.inp(subParam, "英文专业方向", m.direction_en, (v) => (m.direction_en = v), "text", { maxlength: "200", placeholder: "e.g. Classical Piano" });
+
+    const gPlan = K.grid(subParam, 2);
+    const startMonthInp = K.inp(
+      gPlan,
+      "起始月份",
+      meta.start_month || "",
+      (v) => {
+        if (/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(v)) meta.start_month = v;
+        else startMonthInp.value = meta.start_month || "";
+      },
+      "month",
+    );
+    K.inp(gPlan, "目标月份（选填）", meta.target?.month || "", (v) => (meta.target = { ...(meta.target || { node_key: null, text: "" }), month: v || null }), "month");
+
+    const gTarget = K.grid(subParam, 2);
+    K.inp(gTarget, "目标档位", meta.target?.text || "", (v) => (meta.target = { ...(meta.target || { node_key: null, month: null }), text: v }), "text", { maxlength: "1000", placeholder: "如：英皇 8 级优秀" });
+    K.num(gTarget, "预算参考(元)", meta.budget?.amount, (v) => {
+      const nextPeriod = meta.budget?.period || "unspecified";
+      meta.budget = { ...(meta.budget || { period: nextPeriod, note: "" }), amount: v };
+      meta.budget_cap = nextPeriod === "total" ? (v ?? null) : null;
+    });
+    grpParam.append(subParam);
+
     yxp2ContactCard(b, st, K, locked, mark, rerender);
-    b.append(el("p", "这里的姓名只用在方案里，不会改学员档案。主图和模板在“样式”里换。", { class: "v-muted" }));
   },
   assessment(b, st, K, locked, mark, rerender) {
     const m = st.doc.modules.assessment;
-    K.inp(b, "测评内容（可用 **加粗** 和以 - 开头的列表）", m.text, (v) => (m.text = v), "textarea", { rows: "9", maxlength: "12000" });
-    const scWrap = el("div", null, { class: "yxp2-list" });
-    scWrap.append(el("small", "评分（可选）", { class: "yxv-label" }));
-    const scRows = el("div", null, { class: "yxp2-list" });
-    m.scores.forEach((x, i) => {
-      const r = el("div", null, { class: "yxp2-row", "data-left-item": "score:" + i });
-      const dh = yxp2DragHandle(locked);
-      if (dh) r.append(dh);
-      K.inp(r, "项目", x.label, (v) => (x.label = v), "text", { maxlength: "50" });
-      K.num(r, "分数", x.value, (v) => (x.value = v));
-      K.num(r, "满分", x.max, (v) => (x.max = v ?? 5), { min: "1", max: "100" });
-      r.append(K.ops(m.scores, i, rerender, [], () => true, (idx) => "score:" + idx));
-      scRows.append(r);
+    const addDimBtn =
+      !locked && m.scores.length < 20
+        ? yxp2ActBtn("＋ 添加维度", () =>
+            K.runDiscrete(() => {
+              m.scores.push({ id: yxp2Tmp("sc"), label: "", value: null, max: 5 });
+            }, "score:" + m.scores.length),
+          )
+        : null;
+    const grpDim = K.group(b, "能力维度评分（可选）", addDimBtn);
+    const dimCard = el("div", null, { class: "yxp2-subcard" });
+    if (m.scores.length) {
+      const scRows = el("div", null, { class: "yxp2-list yxp2-dim-list" });
+      m.scores.forEach((x, i) => {
+        const r = el("div", null, { class: "yxp2-dim-row", "data-left-item": "score:" + i });
+        const dh = yxp2DragHandle(locked);
+        if (dh) r.append(dh);
+        const nmInp = el("input", null, {
+          type: "text",
+          class: "yxp2-dim-name",
+          value: x.label ?? "",
+          maxlength: "50",
+          placeholder: "维度（如：音准节奏）",
+          "aria-label": "评分维度",
+        });
+        nmInp.disabled = locked;
+        nmInp.addEventListener("input", () => ((x.label = nmInp.value), mark()));
+
+        const scoreBox = el("div", null, { class: "yxp2-dim-score" });
+        const valInp = el("input", null, {
+          type: "number",
+          class: "yxp2-dim-val",
+          value: x.value ?? "",
+          min: "0",
+          max: String(x.max || 100),
+          step: "any",
+          placeholder: "得分",
+          "aria-label": "得分",
+        });
+        valInp.disabled = locked;
+        valInp.addEventListener("input", () => {
+          const raw = valInp.value === "" ? null : Number(valInp.value);
+          x.value = raw != null && x.max != null && raw > x.max ? x.max : raw;
+          mark();
+        });
+        const sep = el("span", "/", { class: "yxp2-dim-sep", "aria-hidden": "true" });
+        const maxInp = el("input", null, {
+          type: "number",
+          class: "yxp2-dim-max",
+          value: x.max ?? 5,
+          min: "1",
+          max: "100",
+          step: "1",
+          placeholder: "满分",
+          "aria-label": "满分",
+        });
+        maxInp.disabled = locked;
+        maxInp.addEventListener("input", () => {
+          const mx = maxInp.value === "" ? 5 : Math.max(1, Math.min(100, Number(maxInp.value)));
+          x.max = mx;
+          valInp.max = String(mx);
+          if (x.value != null && x.value > mx) {
+            x.value = mx;
+            valInp.value = String(mx);
+          }
+          mark();
+        });
+        scoreBox.append(valInp, sep, maxInp);
+
+        r.append(nmInp, scoreBox, K.ops(m.scores, i, rerender, [], () => true, (idx) => "score:" + idx, true));
+        scRows.append(r);
+      });
+      K.bindSort(scRows, ".yxp2-dim-row", m.scores, (idx) => "score:" + idx);
+      dimCard.append(scRows);
+    } else {
+      dimCard.append(el("p", "暂无维度评分，点右上角「＋ 添加维度」可展示可视化评分条。", { class: "v-muted yxp2-empty-hint" }));
+    }
+    K.inp(dimCard, "特征亮点标签（逗号分隔）", m.tags.join("，"), (v) => (m.tags = v.split(/[,，、]/).map((x) => x.trim()).filter(Boolean).slice(0, 30)), "text", {
+      placeholder: "如：乐感敏锐，识谱扎实，手型待巩固",
     });
-    K.bindSort(scRows, ".yxp2-row", m.scores, (idx) => "score:" + idx);
-    scWrap.append(scRows);
-    if (!locked && m.scores.length < 20)
-      scWrap.append(
-        button("＋ 加一项评分", () =>
-          K.runDiscrete(() => {
-            m.scores.push({ id: yxp2Tmp("sc"), label: "", value: null, max: 5 });
-          }, "score:" + m.scores.length),
-        ),
-      );
-    b.append(scWrap);
-    K.inp(b, "标签（用逗号分开）", m.tags.join("，"), (v) => (m.tags = v.split(/[,，、]/).map((x) => x.trim()).filter(Boolean).slice(0, 30)));
+    grpDim.append(dimCard);
+
+    const grpDiag = K.group(b, "综合测评诊断");
+    const diagCard = el("div", null, { class: "yxp2-subcard" });
+    K.inp(diagCard, "诊断正文（支持 **加粗** 与 - 列表）", m.text, (v) => (m.text = v), "textarea", {
+      rows: "7",
+      maxlength: "12000",
+      placeholder: "结合体验课或测评表现，总结学员现阶段优势与核心突破点…",
+    });
+    grpDiag.append(diagCard);
   },
   strategy(b, st, K) {
     const m = st.doc.modules.strategy;
-    K.inp(b, "策略说明（可用 **加粗** 和 - 列表）", m.text, (v) => (m.text = v), "textarea", { rows: "10", maxlength: "12000" });
+    const grp = K.group(b, "培养策略与升学建议");
+    const sub = el("div", null, { class: "yxp2-subcard" });
+    K.inp(sub, "策略说明（支持 **加粗** 与 - 列表）", m.text, (v) => (m.text = v), "textarea", {
+      rows: "8",
+      maxlength: "12000",
+      placeholder: "阐述阶段推进逻辑、日常练习频次要求及家校配合建议…",
+    });
+    grp.append(sub);
   },
   path(b, st, K, locked, mark, rerender) {
     const P = st.doc.modules.path,
       C = Object.fromEntries((st.doc.computed?.stages || []).map((x) => [x.key, x]));
     const stageList = el("div", null, { class: "yxp2-list" });
     P.stages.forEach((sg, i) => {
-      const card = el("div", null, { class: "yxp-stage yxp2-card", "data-left-item": "stage:" + sg.key });
-      const head = el("div", null, { class: "yxp-stage-head" });
+      const stageItemKey = "stage:" + sg.key;
+      const card = el("div", null, {
+        class: "yxp-stage yxp2-card yxp2-subcard yxp2-stage-card",
+        "data-left-item": stageItemKey,
+        "data-plan-stage": sg.key,
+      });
+      const head = el("div", null, { class: "yxp-stage-head yxp2-stage-head" });
       const dh = yxp2DragHandle(locked);
       if (dh) head.append(dh);
+      head.append(el("span", "阶段 " + (i + 1), { class: "yxp2-stage-badge" }));
+      const nmInp = el("input", null, {
+        type: "text",
+        class: "yxp2-stage-name",
+        value: sg.name ?? "",
+        maxlength: "100",
+        placeholder: "阶段名称（如：基础夯实期）",
+        "aria-label": "阶段名称",
+      });
+      nmInp.disabled = locked;
+      nmInp.addEventListener("input", () => ((sg.name = nmInp.value), mark()));
       head.append(
-        el("span", "①②③④⑤⑥⑦⑧⑨⑩"[i] || String(i + 1), { class: "yxp-num" }),
-        el("span", C[sg.key]?.months ? C[sg.key].months + " 个月 · " + (C[sg.key].weeks_display ?? "—") + " 周" : "", { class: "v-muted", "data-path-stage-sum": sg.key }),
-      );
-      head.append(
+        nmInp,
+        el("span", C[sg.key]?.months ? C[sg.key].months + " 个月 · " + (C[sg.key].weeks_display ?? "—") + " 周" : "", {
+          class: "v-muted yxp2-stage-dur",
+          "data-path-stage-sum": sg.key,
+        }),
         K.ops(
           P.stages,
           i,
           rerender,
-          [
-            ...(st.types.length && !locked
-              ? [
-                  (() => {
-                    const s = el("select", null, { "aria-label": "按机构阶段类型带入", class: "yxp2-mini" });
-                    s.append(el("option", "带入阶段类型…", { value: "" }));
-                    for (const t of st.types) s.append(el("option", t.name, { value: t.id }));
-                    s.addEventListener("change", () => {
-                      const t = st.types.find((x) => x.id === s.value);
-                      if (!t) return;
-                      K.runDiscrete(() => {
-                        sg.stage_type_id = t.id;
-                        sg.name = sg.name || t.name;
-                        if (!sg.goals.length && t.goals?.length) sg.goals = [...t.goals];
-                      }, "stage:" + sg.key);
-                    });
-                    return s;
-                  })(),
-                ]
-              : []),
-          ],
+          [],
           () => {
             if (yxp2DeleteStage(st.doc, sg.key)) return true;
             notice("请先移走或删除该阶段的课程，再删除阶段。");
             return false;
           },
           (idx) => "stage:" + (P.stages[idx]?.key || sg.key),
+          true,
         ),
       );
       card.append(head);
-      const g = K.grid(card);
-      K.inp(g, "阶段名称", sg.name, (v) => (sg.name = v), "text", { maxlength: "100" });
-      K.inp(g, "开始月份", sg.start_month || "", (v) => (sg.start_month = v || null), "month");
-      K.inp(g, "结束月份", sg.end_month || "", (v) => (sg.end_month = v || null), "month");
-      K.num(g, "教学周数（可空）", sg.teaching_weeks, (v) => (sg.teaching_weeks = v), { min: "1", step: "1" });
-      K.inp(g, "教学周数说明（手填周数时必填）", sg.weeks_note, (v) => (sg.weeks_note = v), "text", { maxlength: "500" });
-      K.lines(card, "阶段目标", sg.goals, (v) => (sg.goals = v.slice(0, 30)));
-      const nd = el("div", null, { class: "yxp2-list" });
-      nd.append(el("small", "阶段内的节点（如暑期音乐节、学期汇报）", { class: "yxv-label" }));
-      const ndRows = el("div", null, { class: "yxp2-list" });
-      sg.nodes.forEach((x, k) => {
-        const r = el("div", null, { class: "yxp2-row" });
-        const ndh = yxp2DragHandle(locked);
-        if (ndh) r.append(ndh);
-        K.inp(r, "日期", x.date || "", (v) => (x.date = v || null), "date");
-        K.inp(r, "名称", x.name, (v) => (x.name = v), "text", { maxlength: "200" });
-        K.inp(r, "备注", x.note, (v) => (x.note = v), "text", { maxlength: "1000" });
-        r.append(K.ops(sg.nodes, k, rerender));
-        ndRows.append(r);
-      });
-      K.bindSort(ndRows, ".yxp2-row", sg.nodes);
-      nd.append(ndRows);
-      if (!locked && sg.nodes.length < 50)
-        nd.append(
-          button("＋ 加节点", () =>
+
+      if (st.types.length && !locked) {
+        const presetBar = el("div", null, { class: "yxp2-line-originbar" });
+        presetBar.append(el("span", "阶段模板", { class: "yxp2-sec-micro" }));
+        const s = el("select", null, { "aria-label": "按机构阶段类型带入", class: "yxp2-mini yxp2-mini-select" });
+        s.append(el("option", "带入机构阶段预设…", { value: "" }));
+        for (const t of st.types) s.append(el("option", t.name, { value: t.id }));
+        s.addEventListener("change", () => {
+          const t = st.types.find((x) => x.id === s.value);
+          if (!t) return;
+          K.runDiscrete(() => {
+            sg.stage_type_id = t.id;
+            sg.name = sg.name || t.name;
+            if (!sg.goals.length && t.goals?.length) sg.goals = [...t.goals];
+          }, stageItemKey);
+        });
+        presetBar.append(s);
+        card.append(presetBar);
+      }
+
+      const gMonths = K.grid(card, 2);
+      K.inp(gMonths, "开始月份", sg.start_month || "", (v) => (sg.start_month = v || null), "month");
+      K.inp(gMonths, "结束月份", sg.end_month || "", (v) => (sg.end_month = v || null), "month");
+
+      const gWeeks = K.grid(card, 2);
+      K.num(gWeeks, "手填周数（选填）", sg.teaching_weeks, (v) => (sg.teaching_weeks = v), { min: "1", step: "1", placeholder: "默认按月折算" });
+      K.inp(gWeeks, "周数说明", sg.weeks_note, (v) => (sg.weeks_note = v), "text", { maxlength: "500", placeholder: "手填周数时必填原因" });
+
+      K.lines(card, "阶段培养目标", sg.goals, (v) => (sg.goals = v.slice(0, 30)), "2");
+
+      // 阶段内里程碑小节点
+      const ndWrap = el("div", null, { class: "yxp2-stage-nodes" });
+      const ndHead = el("div", null, { class: "yxp2-group-head" });
+      ndHead.append(el("span", "阶段内节点（汇报 / 集训）", { class: "yxp2-group-label" }));
+      if (!locked && sg.nodes.length < 50) {
+        ndHead.append(
+          yxp2ActBtn("＋ 加节点", () =>
             K.runDiscrete(() => {
               sg.nodes.push({ id: yxp2Tmp("nd"), date: null, name: "", note: "" });
-            }),
+            }, stageItemKey),
           ),
         );
-      card.append(nd);
+      }
+      ndWrap.append(ndHead);
+      if (sg.nodes.length) {
+        const ndRows = el("div", null, { class: "yxp2-list" });
+        sg.nodes.forEach((x, k) => {
+          const r = el("div", null, { class: "yxp2-ms-mini-row" });
+          const ndh = yxp2DragHandle(locked);
+          if (ndh) r.append(ndh);
+          const gNd = K.grid(r, 2);
+          K.inp(gNd, "日期", x.date || "", (v) => (x.date = v || null), "date");
+          K.inp(gNd, "节点名称", x.name, (v) => (x.name = v), "text", { maxlength: "200", placeholder: "如：学期汇报演出" });
+          const ndFoot = el("div", null, { class: "yxp2-ms-mini-foot" });
+          const noteInp = el("input", null, {
+            type: "text",
+            class: "yxp2-note-compact",
+            value: x.note ?? "",
+            maxlength: "1000",
+            placeholder: "备注（选填）",
+            "aria-label": "节点备注",
+          });
+          noteInp.disabled = locked;
+          noteInp.addEventListener("input", () => ((x.note = noteInp.value), mark()));
+          ndFoot.append(noteInp, K.ops(sg.nodes, k, rerender, [], () => true, null, true));
+          r.append(ndFoot);
+          ndRows.append(r);
+        });
+        K.bindSort(ndRows, ".yxp2-ms-mini-row", sg.nodes);
+        ndWrap.append(ndRows);
+      }
+      card.append(ndWrap);
+
+      // 底部：本阶段课程待定胶囊开关
+      const curSet = yxp2StageSetting(st.doc, sg.key, false);
+      const foot = el("div", null, { class: "yxp2-line-footer yxp2-stage-foot" });
+      const pillBox = el("div", null, { class: "yxp2-pill-group" });
+      pillBox.append(
+        yxp2PillCheck(
+          "本阶段课程待定",
+          !!curSet?.pending,
+          (checked) => {
+            K.runDiscrete(() => {
+              const sObj = yxp2StageSetting(st.doc, sg.key, true);
+              sObj.pending = checked;
+            }, stageItemKey);
+          },
+          locked,
+        ),
+      );
+      foot.append(pillBox);
+      card.append(foot);
+      if (curSet?.pending) {
+        K.inp(card, "待定说明（展示给家长）", curSet.pending_note, (v) => (curSet.pending_note = v), "text", {
+          maxlength: "2000",
+          placeholder: "如：视上一阶段掌握进度动态排课",
+        });
+      }
       stageList.append(card);
     });
     K.bindSort(stageList, ".yxp-stage", P.stages, (idx) => "stage:" + P.stages[idx]?.key);
     b.append(stageList);
-    if (!locked)
-      b.append(
-        button("＋ 加阶段", () => {
+    if (!locked) {
+      const addBar = el("div", null, { class: "yxp2-add-bar" });
+      addBar.append(
+        button("＋ 新增阶段", () => {
           const last = P.stages[P.stages.length - 1];
           const sm = last?.end_month ? yxp2AddMonth(last.end_month, 1) : st.doc.meta?.start_month || null;
           const newKey = yxp2Tmp("stage");
@@ -1296,32 +1679,55 @@ const yxp2Mod = {
           }, "stage:" + newKey);
         }),
       );
-    b.append(el("p", "删除阶段前，先把这一阶段的课程改到别的阶段或删掉。", { class: "v-muted" }));
+      b.append(addBar);
+    }
   },
   timeline(b, st, K, locked, mark, rerender) {
     const T = st.doc.modules.timeline;
     const tlList = el("div", null, { class: "yxp2-list" });
     T.items.forEach((x, i) => {
       const tlId = "tl:" + (x.id || i);
-      const card = el("div", null, { class: "yxp2-card", "data-left-item": tlId });
-      const head = el("div", null, { class: "yxp2-line-top" });
+      const card = el("div", null, { class: "yxp2-card yxp2-subcard yxp2-ms-card", "data-left-item": tlId });
+      const head = el("div", null, { class: "yxp2-ms-head" });
       const dh = yxp2DragHandle(locked);
       if (dh) head.append(dh);
-      head.append(el("span", "#" + (i + 1) + (x.name ? " · " + x.name : ""), { class: "v-muted" }), el("span", null, { class: "v-spacer" }), K.ops(T.items, i, rerender, [], () => true, (idx) => "tl:" + (T.items[idx]?.id || idx)));
+      head.append(el("span", "#" + (i + 1), { class: "yxp2-ms-idx" }));
+      const nmInp = el("input", null, {
+        type: "text",
+        class: "yxp2-ms-title",
+        value: x.name ?? "",
+        maxlength: "200",
+        placeholder: "关键节点名称（如：英皇五级考级 / 年度音乐会）",
+        "aria-label": "节点事件名称",
+      });
+      nmInp.disabled = locked;
+      nmInp.addEventListener("input", () => ((x.name = nmInp.value), mark()));
+      head.append(nmInp, K.ops(T.items, i, rerender, [], () => true, (idx) => "tl:" + (T.items[idx]?.id || idx), true));
       card.append(head);
-      const g = K.grid(card);
-      K.inp(g, "日期", x.date || "", (v) => (x.date = v || null), "date");
-      K.sel(g, "类型", x.type, Object.entries(YXP2_TL), (v) => (x.type = v));
-      K.inp(card, "事件", x.name, (v) => (x.name = v), "text", { maxlength: "200" });
-      K.inp(card, "备注", x.note, (v) => (x.note = v), "text", { maxlength: "2000" });
+
+      const g = K.grid(card, 2);
+      K.inp(g, "节点日期", x.date || "", (v) => (x.date = v || null), "date");
+      K.sel(g, "节点类型", x.type, Object.entries(YXP2_TL), (v) => (x.type = v));
+
+      const noteInp = el("input", null, {
+        type: "text",
+        class: "yxp2-note-compact",
+        value: x.note ?? "",
+        maxlength: "2000",
+        placeholder: "选填备注：报名截止、曲目要求或备赛重点",
+        "aria-label": "节点备注",
+      });
+      noteInp.disabled = locked;
+      noteInp.addEventListener("input", () => ((x.note = noteInp.value), mark()));
+      card.append(noteInp);
       tlList.append(card);
     });
     K.bindSort(tlList, ".yxp2-card", T.items, (idx) => "tl:" + (T.items[idx]?.id || idx));
     b.append(tlList);
     if (!locked) {
-      const r = el("div", null, { class: "yxv-btnrow" });
+      const r = el("div", null, { class: "yxp2-add-bar" });
       r.append(
-        button("＋ 加节点", () => {
+        button("＋ 添加节点", () => {
           const nid = yxp2Tmp("tl");
           K.runDiscrete(() => {
             T.items.push({ id: nid, date: null, name: "", type: "other", note: "", source_key: null });
@@ -1330,8 +1736,8 @@ const yxp2Mod = {
       );
       const cal = st.calendar?.items || [];
       if (cal.length) {
-        const s = el("select", null, { "aria-label": "从机构节点日历带入", class: "yxp2-mini" });
-        s.append(el("option", "从节点日历带入…", { value: "" }));
+        const s = el("select", null, { "aria-label": "从机构节点日历带入", class: "yxp2-mini yxp2-mini-select" });
+        s.append(el("option", "从机构日历带入…", { value: "" }));
         for (const c of cal) s.append(el("option", c.name + (c.date ? " · " + c.date : ""), { value: c.key }));
         s.addEventListener("change", () => {
           const c = cal.find((x) => x.key === s.value);
@@ -1345,65 +1751,103 @@ const yxp2Mod = {
       }
       b.append(r);
     }
-    b.append(el("p", "考级、比赛、艺考、演出等规划都放在这里。带入后可以随意改，不影响机构日历。", { class: "v-muted" }));
   },
   courses: (...a) => yxp2Courses(...a),
   teachers(b, st, K, locked, mark, rerender) {
     const T = st.doc.modules.teachers;
     const grpList = el("div", null, { class: "yxp2-list" });
     T.groups.forEach((g, gi) => {
-      const card = el("div", null, { class: "yxp2-card" });
-      const h = el("div", null, { class: "yxp2-row" });
+      const card = el("div", null, { class: "yxp2-card yxp2-subcard yxp2-role-card" });
+      const h = el("div", null, { class: "yxp2-role-head" });
       const gdh = yxp2DragHandle(locked);
       if (gdh) h.append(gdh);
-      K.inp(h, "角色（如“声乐主专业导师”）", g.role, (v) => (g.role = v), "text", { maxlength: "100" });
-      h.append(K.ops(T.groups, gi, rerender));
+      const roleInp = el("input", null, {
+        type: "text",
+        class: "yxp2-role-input",
+        value: g.role ?? "",
+        maxlength: "100",
+        placeholder: "导师组别（如：声乐主专业导师 / 艺术指导）",
+        "aria-label": "导师角色组别",
+      });
+      roleInp.disabled = locked;
+      roleInp.addEventListener("input", () => ((g.role = roleInp.value), mark()));
+      h.append(roleInp, K.ops(T.groups, gi, rerender, [], () => true, null, true));
       card.append(h);
+
       const memList = el("div", null, { class: "yxp2-list" });
       g.members.forEach((p, pi) => {
         const tId = "teacher:" + (p.id || pi);
-        const pc = el("div", null, { class: "yxp2-sub", "data-left-item": tId });
-        const topBar = el("div", null, { class: "yxp2-line-top" });
+        const pc = el("div", null, { class: "yxp2-sub yxp2-subcard yxp2-teacher-card", "data-left-item": tId });
+        const topBar = el("div", null, { class: "yxp2-teacher-head" });
         const mdh = yxp2DragHandle(locked);
         if (mdh) topBar.append(mdh);
-        topBar.append(el("small", p.name || "老师 " + (pi + 1), { class: "v-muted" }));
-        pc.append(topBar);
-        const r = K.grid(pc);
-        K.inp(r, "姓名", p.name, (v) => (p.name = v), "text", { maxlength: "100" });
-        K.inp(r, "头衔", p.title, (v) => (p.title = v), "text", { maxlength: "200" });
-        K.inp(pc, "介绍", p.introduction, (v) => (p.introduction = v), "textarea", { rows: "4", maxlength: "12000" });
-        const tools = el("div", null, { class: "yxp2-ops" });
+
+        const avatar = el("div", null, { class: "yxp2-avatar-badge" });
+        if (p.photo_image_id) {
+          avatar.append(el("img", null, { src: yxp2Media(p.photo_image_id), alt: p.name || "导师照片" }));
+        } else {
+          avatar.append(el("span", Array.from(String(p.name || "").trim())[0] || "师", { "aria-hidden": "true" }));
+        }
+        const namePreview = el("strong", p.name || "导师 " + (pi + 1), { class: "yxp2-teacher-name-preview" });
+        topBar.append(avatar, namePreview);
+
+        const photoExtras = [];
         if (!locked) {
-          tools.append(
-            button(p.photo_image_id ? "换照片" : "加照片", () =>
+          photoExtras.push(
+            yxp2ActBtn(p.photo_image_id ? "换图" : "传图", () =>
               yxcPickImage(st, (id) =>
                 K.runDiscrete(() => {
                   p.photo_image_id = id;
                 }, tId),
               ),
             ),
-            ...(p.photo_image_id
-              ? [
-                  button("去掉照片", () =>
-                    K.runDiscrete(() => {
-                      p.photo_image_id = null;
-                    }, tId),
-                  ),
-                ]
-              : []),
           );
+          if (p.photo_image_id) {
+            photoExtras.push(
+              yxp2ActBtn("删图", () =>
+                K.runDiscrete(() => {
+                  p.photo_image_id = null;
+                }, tId),
+              ),
+            );
+          }
         }
-        K.chk(tools, "标“拟”", p.proposed, (v) => (p.proposed = v));
-        tools.append(K.ops(g.members, pi, rerender, [], () => true, (idx) => "teacher:" + (g.members[idx]?.id || idx)));
-        pc.append(tools);
+        topBar.append(K.ops(g.members, pi, rerender, photoExtras, () => true, (idx) => "teacher:" + (g.members[idx]?.id || idx), true));
+        pc.append(topBar);
+
+        const r = K.grid(pc, 2);
+        K.inp(
+          r,
+          "教师姓名",
+          p.name,
+          (v) => {
+            p.name = v;
+            namePreview.textContent = v || "导师 " + (pi + 1);
+            if (!p.photo_image_id && avatar.firstChild) avatar.firstChild.textContent = Array.from(String(v || "").trim())[0] || "师";
+          },
+          "text",
+          { maxlength: "100", placeholder: "如：林知夏" },
+        );
+        K.inp(r, "教学头衔 / 教龄", p.title, (v) => (p.title = v), "text", { maxlength: "200", placeholder: "如：旅欧青年女高音 · 8年教龄" });
+        K.inp(pc, "履历与教学特色", p.introduction, (v) => (p.introduction = v), "textarea", {
+          rows: "3",
+          maxlength: "12000",
+          placeholder: "毕业院校、演出获奖经历及授课风格…",
+        });
+
+        const foot = el("div", null, { class: "yxp2-line-footer" });
+        const pills = el("div", null, { class: "yxp2-pill-group" });
+        K.pill(pills, "标为「拟派」导师", p.proposed, (v) => (p.proposed = v));
+        foot.append(pills);
+        pc.append(foot);
         memList.append(pc);
       });
       K.bindSort(memList, ".yxp2-sub", g.members, (idx) => "teacher:" + (g.members[idx]?.id || idx));
       card.append(memList);
       if (!locked && T.groups.reduce((n, x) => n + x.members.length, 0) < 60) {
-        const r = el("div", null, { class: "yxv-btnrow" });
+        const r = el("div", null, { class: "yxp2-add-bar" });
         r.append(
-          button("＋ 直接填写一位老师", () => {
+          yxp2ActBtn("＋ 手填导师", () => {
             const tid = yxp2Tmp("tm");
             K.runDiscrete(() => {
               g.members.push({ id: tid, teacher_id: null, name: "", title: "", introduction: "", photo_image_id: null, proposed: false });
@@ -1411,8 +1855,8 @@ const yxp2Mod = {
           }),
         );
         if (st.teachers.length) {
-          const s = el("select", null, { "aria-label": "从系统老师带入", class: "yxp2-mini" });
-          s.append(el("option", "从系统老师带入…", { value: "" }));
+          const s = el("select", null, { "aria-label": "从系统老师带入", class: "yxp2-mini yxp2-mini-select" });
+          s.append(el("option", "从机构师资库带入…", { value: "" }));
           for (const t of st.teachers) s.append(el("option", t.name, { value: t.id }));
           s.addEventListener("change", () => {
             const t = st.teachers.find((x) => x.id === s.value);
@@ -1439,8 +1883,11 @@ const yxp2Mod = {
     });
     K.bindSort(grpList, ".yxp2-card", T.groups);
     b.append(grpList);
-    if (!locked) b.append(button("＋ 加一组角色", () => K.runDiscrete(() => T.groups.push({ id: yxp2Tmp("tg"), role: "", members: [] }))));
-    b.append(el("p", "系统里没有的老师也可以直接写，不会新建老师账号。带入后的介绍是这份方案自己的文字。", { class: "v-muted" }));
+    if (!locked) {
+      const addBar = el("div", null, { class: "yxp2-add-bar" });
+      addBar.append(button("＋ 新增导师角色组", () => K.runDiscrete(() => T.groups.push({ id: yxp2Tmp("tg"), role: "", members: [] }))));
+      b.append(addBar);
+    }
   },
   fees: (...a) => yxp2Fees(...a),
   goals(b, st, K, locked, mark, rerender, en) {
@@ -1448,51 +1895,81 @@ const yxp2Mod = {
     const grpList = el("div", null, { class: "yxp2-list" });
     G.groups.forEach((g, gi) => {
       const goalId = "goal:" + (g.id || gi);
-      const card = el("div", null, { class: "yxp2-card", "data-left-item": goalId });
-      const h = el("div", null, { class: "yxp2-row" });
+      const card = el("div", null, { class: "yxp2-card yxp2-subcard yxp2-role-card", "data-left-item": goalId });
+      const h = el("div", null, { class: "yxp2-role-head" });
       const gdh = yxp2DragHandle(locked);
       if (gdh) h.append(gdh);
-      K.inp(h, "分组标题（如“英国院校”“考级目标”）", g.title, (v) => (g.title = v), "text", { maxlength: "100" });
-      h.append(K.ops(G.groups, gi, rerender, [], () => true, (idx) => "goal:" + (G.groups[idx]?.id || idx)));
+      const grpInp = el("input", null, {
+        type: "text",
+        class: "yxp2-role-input",
+        value: g.title ?? "",
+        maxlength: "100",
+        placeholder: "目标分组（如：冲刺院校 / 考级目标）",
+        "aria-label": "目标分组标题",
+      });
+      grpInp.disabled = locked;
+      grpInp.addEventListener("input", () => ((g.title = grpInp.value), mark()));
+      h.append(grpInp, K.ops(G.groups, gi, rerender, [], () => true, (idx) => "goal:" + (G.groups[idx]?.id || idx), true));
       card.append(h);
+
       const itemList = el("div", null, { class: "yxp2-list" });
       g.items.forEach((x, k) => {
-        const r = el("div", null, { class: "yxp2-sub" });
-        const topBar = el("div", null, { class: "yxp2-line-top" });
+        const r = el("div", null, { class: "yxp2-sub yxp2-subcard yxp2-goal-card" });
+        const topBar = el("div", null, { class: "yxp2-ms-head" });
         const idh = yxp2DragHandle(locked);
         if (idh) topBar.append(idh);
-        topBar.append(el("small", x.name || "目标 " + (k + 1), { class: "v-muted" }), el("span", null, { class: "v-spacer" }), K.ops(g.items, k, rerender));
+        topBar.append(el("span", "#" + (k + 1), { class: "yxp2-ms-idx" }));
+        const nmInp = el("input", null, {
+          type: "text",
+          class: "yxp2-ms-title",
+          value: x.name ?? "",
+          maxlength: "200",
+          placeholder: "院校或考级目标名称",
+          "aria-label": "目标名称",
+        });
+        nmInp.disabled = locked;
+        nmInp.addEventListener("input", () => ((x.name = nmInp.value), mark()));
+        topBar.append(nmInp, K.ops(g.items, k, rerender, [], () => true, null, true));
         r.append(topBar);
-        const gg = K.grid(r);
-        K.inp(gg, "名称", x.name, (v) => (x.name = v), "text", { maxlength: "200" });
-        if (en) K.inp(gg, "英文名", x.name_en, (v) => (x.name_en = v), "text", { maxlength: "200" });
-        K.inp(gg, "档次（冲刺 / 主申 / 保底…）", x.tier, (v) => (x.tier = v), "text", { maxlength: "50" });
-        K.inp(r, "备注", x.note, (v) => (x.note = v), "text", { maxlength: "2000" });
+
+        const gg = K.grid(r, 2);
+        K.inp(gg, "目标档次", x.tier, (v) => (x.tier = v), "text", { maxlength: "50", placeholder: "冲刺 / 主申 / 保底" });
+        if (en) {
+          K.inp(gg, "英文名", x.name_en, (v) => (x.name_en = v), "text", { maxlength: "200", placeholder: "English Name" });
+          K.inp(r, "备注说明", x.note, (v) => (x.note = v), "text", { maxlength: "2000", placeholder: "选填：专业要求或曲目说明" });
+        } else {
+          K.inp(gg, "备注说明", x.note, (v) => (x.note = v), "text", { maxlength: "2000", placeholder: "选填：录取或曲目要求" });
+        }
         itemList.append(r);
       });
       K.bindSort(itemList, ".yxp2-sub", g.items);
       card.append(itemList);
-      if (!locked && g.items.length < 100)
-        card.append(
-          button("＋ 加一项", () =>
+      if (!locked && g.items.length < 100) {
+        const addItemBar = el("div", null, { class: "yxp2-add-bar" });
+        addItemBar.append(
+          yxp2ActBtn("＋ 添加目标项", () =>
             K.runDiscrete(() => {
               g.items.push({ id: yxp2Tmp("gl"), name: "", name_en: "", tier: "", note: "" });
             }, goalId),
           ),
         );
+        card.append(addItemBar);
+      }
       grpList.append(card);
     });
     K.bindSort(grpList, ".yxp2-card", G.groups, (idx) => "goal:" + (G.groups[idx]?.id || idx));
     b.append(grpList);
     if (!locked && G.groups.length < 30) {
-      b.append(
-        button("＋ 加一组", () => {
+      const addGrpBar = el("div", null, { class: "yxp2-add-bar" });
+      addGrpBar.append(
+        button("＋ 新增目标分组", () => {
           const gid = yxp2Tmp("gg");
           K.runDiscrete(() => {
             G.groups.push({ id: gid, title: "", items: [] });
           }, "goal:" + gid);
         }),
       );
+      b.append(addGrpBar);
     }
   },
   photos(b, st, K, locked, mark, rerender) {
@@ -1500,30 +1977,37 @@ const yxp2Mod = {
     const pgList = el("div", null, { class: "yxp2-list" });
     Ph.pages.forEach((p, i) => {
       const pgId = "photo:" + (p.id || i);
-      const card = el("div", null, { class: "yxp2-card", "data-left-item": pgId });
-      const topBar = el("div", null, { class: "yxp2-line-top" });
+      const card = el("div", null, { class: "yxp2-card yxp2-subcard", "data-left-item": pgId });
+      const topBar = el("div", null, { class: "yxp2-ms-head" });
       const dh = yxp2DragHandle(locked);
       if (dh) topBar.append(dh);
-      topBar.append(el("small", p.title || "照片页 " + (i + 1), { class: "v-muted" }), el("span", null, { class: "v-spacer" }), K.ops(Ph.pages, i, rerender, [], () => true, (idx) => "photo:" + (Ph.pages[idx]?.id || idx)));
+      topBar.append(
+        el("span", "照片页 " + (i + 1), { class: "yxp2-stage-badge" }),
+        el("span", p.image_ids.length + " / 8 张", { class: "v-muted yxp2-stage-dur" }),
+        K.ops(Ph.pages, i, rerender, [], () => true, (idx) => "photo:" + (Ph.pages[idx]?.id || idx), true),
+      );
       card.append(topBar);
-      const g = K.grid(card);
-      K.inp(g, "页标题", p.title, (v) => (p.title = v), "text", { maxlength: "100" });
-      K.sel(g, "排版", p.layout, [["grid_2x3", "2 列（大图）"], ["grid_3x3", "3 列（小图）"]], (v) => ((p.layout = v), rerender()));
-      const strip = el("div", null, { class: "yxp2-thumbs" });
-      p.image_ids.forEach((id, k) => {
-        const t = el("figure");
-        t.append(el("img", null, { src: yxp2Media(id), alt: "照片 " + (k + 1) }));
-        if (!locked) {
-          const x = el("button", "✕", { type: "button", "aria-label": "去掉这张" });
-          x.addEventListener("click", () => K.runDiscrete(() => p.image_ids.splice(k, 1), pgId));
-          t.append(x);
-        }
-        strip.append(t);
-      });
-      card.append(strip);
-      if (!locked && p.image_ids.length < 8)
-        card.append(
-          button("＋ 从图库加照片", () =>
+      const g = K.grid(card, 2);
+      K.inp(g, "页标题", p.title, (v) => (p.title = v), "text", { maxlength: "100", placeholder: "如：校区环境与演出剪影" });
+      K.sel(g, "网格版式", p.layout, [["grid_2x3", "2 列大图"], ["grid_3x3", "3 列紧凑"]], (v) => ((p.layout = v), rerender(pgId)));
+      if (p.image_ids.length) {
+        const strip = el("div", null, { class: "yxp2-thumbs" });
+        p.image_ids.forEach((id, k) => {
+          const t = el("figure");
+          t.append(el("img", null, { src: yxp2Media(id), alt: "照片 " + (k + 1) }));
+          if (!locked) {
+            const x = el("button", "✕", { type: "button", "aria-label": "去掉这张" });
+            x.addEventListener("click", () => K.runDiscrete(() => p.image_ids.splice(k, 1), pgId));
+            t.append(x);
+          }
+          strip.append(t);
+        });
+        card.append(strip);
+      }
+      if (!locked && p.image_ids.length < 8) {
+        const addImgBar = el("div", null, { class: "yxp2-add-bar" });
+        addImgBar.append(
+          yxp2ActBtn("＋ 从图库选照片", () =>
             yxcPickImage(st, (id) =>
               p.image_ids.includes(id)
                 ? notice("这张已经在这一页了")
@@ -1531,39 +2015,42 @@ const yxp2Mod = {
             ),
           ),
         );
+        card.append(addImgBar);
+      }
       pgList.append(card);
     });
     K.bindSort(pgList, ".yxp2-card", Ph.pages, (idx) => "photo:" + (Ph.pages[idx]?.id || idx));
     b.append(pgList);
     if (!locked && Ph.pages.length < 20) {
-      b.append(
-        button("＋ 加照片页", () => {
+      const addPgBar = el("div", null, { class: "yxp2-add-bar" });
+      addPgBar.append(
+        button("＋ 新增照片页", () => {
           const pid = yxp2Tmp("pg");
           K.runDiscrete(() => Ph.pages.push({ id: pid, title: "", layout: "grid_2x3", image_ids: [] }), "photo:" + pid);
         }),
       );
+      b.append(addPgBar);
     }
-    b.append(el("p", "校区环境、成果展示、录取通知等，每页最多 8 张。", { class: "v-muted" }));
   },
   about(b, st, K, locked, mark, rerender) {
     const A = st.doc.modules.about;
-    K.chk(b, "自己写这一页的文字（不勾选就用机构档案）", A.text != null, (v) => ((A.text = v ? A.text ?? "" : null), rerender()));
-    if (A.text != null) K.inp(b, "机构介绍", A.text, (v) => (A.text = v), "textarea", { rows: "6", maxlength: "12000" });
-    const strip = el("div", null, { class: "yxp2-thumbs" });
-    (A.image_ids || []).forEach((id, k) => {
-      const t = el("figure");
-      t.append(el("img", null, { src: yxp2Media(id), alt: "图片 " + (k + 1) }));
-      if (!locked) {
-        const x = el("button", "✕", { type: "button", "aria-label": "去掉这张" });
-        x.addEventListener("click", () => K.runDiscrete(() => A.image_ids.splice(k, 1)));
-        t.append(x);
-      }
-      strip.append(t);
-    });
-    b.append(strip);
-    if (!locked)
-      b.append(
-        button("＋ 从图库加图片", () =>
+    const grp = K.group(b, "机构实力与简介");
+    const sub = el("div", null, { class: "yxp2-subcard" });
+    const pillRow = el("div", null, { class: "yxp2-pill-group" });
+    K.pill(pillRow, "自定义本方案机构介绍（不勾选则沿用机构档案）", A.text != null, (v) => ((A.text = v ? A.text ?? "" : null), rerender()));
+    sub.append(pillRow);
+    if (A.text != null) {
+      K.inp(sub, "机构介绍正文", A.text, (v) => (A.text = v), "textarea", {
+        rows: "5",
+        maxlength: "12000",
+        placeholder: "支持 **加粗** 与 - 列表，介绍机构教学理念、教研体系与办学成果…",
+      });
+    }
+    const imgHead = el("div", null, { class: "yxp2-group-head" });
+    imgHead.append(el("span", "机构环境与荣誉配图", { class: "yxp2-group-label" }));
+    if (!locked) {
+      imgHead.append(
+        yxp2ActBtn("＋ 从图库加图", () =>
           yxcPickImage(st, (id) =>
             K.runDiscrete(() => {
               (A.image_ids ||= []).push(id);
@@ -1571,6 +2058,23 @@ const yxp2Mod = {
           ),
         ),
       );
+    }
+    sub.append(imgHead);
+    if ((A.image_ids || []).length) {
+      const strip = el("div", null, { class: "yxp2-thumbs" });
+      (A.image_ids || []).forEach((id, k) => {
+        const t = el("figure");
+        t.append(el("img", null, { src: yxp2Media(id), alt: "图片 " + (k + 1) }));
+        if (!locked) {
+          const x = el("button", "✕", { type: "button", "aria-label": "去掉这张" });
+          x.addEventListener("click", () => K.runDiscrete(() => A.image_ids.splice(k, 1)));
+          t.append(x);
+        }
+        strip.append(t);
+      });
+      sub.append(strip);
+    }
+    grp.append(sub);
 
     yxp2ContactCard(b, st, K, locked, mark, rerender);
   },
@@ -1588,31 +2092,46 @@ function yxp2Courses(b, st, K, locked, mark, rerender, en) {
     stages = doc.modules.path.stages,
     CL = Object.fromEntries((doc.computed?.lines || []).map((x) => [x.line_id, x])),
     CS = Object.fromEntries((doc.computed?.stages || []).map((x) => [x.key, x]));
-  const setting = (key) => {
-    let s = Cm.stage_settings.find((x) => x.stage_key === key);
-    if (!s) Cm.stage_settings.push((s = { stage_key: key, pending: false, pending_note: "" }));
-    return s;
-  };
-  const sections = [...stages.map((s) => [s.key, s.name || "未命名阶段"]), [null, stages.length ? "未分阶段" : "课程（还没排阶段，也可以先在“学习路径”里加阶段）"]];
+  const sections = [...stages.map((s) => [s.key, s.name || "未命名阶段"]), [null, stages.length ? "未分阶段课程" : "课程列表（也可先在「学习路径」排阶段）"]];
   for (const [key, name] of sections) {
     const lines = Cm.lines.filter((l) => (l.stage_key ?? null) === key);
     const groups = Cm.groups.filter((g) => (g.stage_key ?? null) === key);
     if (key === null && !lines.length && !groups.length && stages.length) continue;
-    const sec = el("div", null, { class: "yxp2-card yxp2-csec", ...(key ? { "data-left-item": "stage:" + key } : {}) });
+    const sec = el("div", null, {
+      class: "yxp2-card yxp2-subcard yxp2-csec",
+      ...(key ? { "data-left-item": "stage:" + key, "data-plan-stage": key } : {}),
+    });
     const cs = key ? CS[key] : doc.computed?.unassigned;
-    const head = el("div", null, { class: "yxp-stage-head" });
+    const curSet = key ? yxp2StageSetting(doc, key, false) : null;
+    const head = el("div", null, { class: "yxp-stage-head yxp2-csec-head" });
     head.append(
-      el("strong", name),
+      el("strong", name, { class: "yxp2-csec-title" }),
       el("span", cs ? (cs.units ?? cs.known_units ?? 0) + " 课时 · " + (cs.amount != null ? yxp2Money(cs.amount) : "已确定 " + yxp2Money(cs.known_amount)) : "", {
-        class: "v-muted",
+        class: "v-muted yxp2-csec-sum",
         "data-stage-sum": key || "__unassigned",
       }),
     );
-    sec.append(head);
     if (key) {
-      const sg = setting(key);
-      K.chk(sec, "这一阶段课程待定", sg.pending, (v) => ((sg.pending = v), rerender()));
-      if (sg.pending) K.inp(sec, "待定说明（家长看到的）", sg.pending_note, (v) => (sg.pending_note = v), "textarea", { rows: "2", maxlength: "2000" });
+      head.append(
+        yxp2PillCheck(
+          "待定",
+          !!curSet?.pending,
+          (checked) => {
+            K.runDiscrete(() => {
+              const sObj = yxp2StageSetting(doc, key, true);
+              sObj.pending = checked;
+            }, "stage:" + key);
+          },
+          locked,
+        ),
+      );
+    }
+    sec.append(head);
+    if (key && curSet?.pending) {
+      K.inp(sec, "待定说明（家长可见）", curSet.pending_note, (v) => (curSet.pending_note = v), "text", {
+        maxlength: "2000",
+        placeholder: "如：根据上一阶段考评进度再确定具体排课",
+      });
     }
     const drawSubsetBox = (subset) => {
       const lbox = el("div", null, { class: "yxp2-list yxp2-lines-box" });
@@ -1629,26 +2148,30 @@ function yxp2Courses(b, st, K, locked, mark, rerender, en) {
     drawSubsetBox(loose);
     for (const g of groups) {
       const gh = el("div", null, { class: "yxp2-ghead" });
-      const gi = el("input", null, { type: "text", value: g.name, placeholder: "分组名（如“基础 / 核心”）", "aria-label": "分组名", maxlength: "100" });
+      const gi = el("input", null, { type: "text", value: g.name, placeholder: "分组名称（如：主修核心课 / 素养辅修课）", "aria-label": "分组名", maxlength: "100" });
       gi.disabled = locked;
       gi.addEventListener("input", () => ((g.name = gi.value), mark()));
       gh.append(gi);
-      if (!locked)
+      if (!locked) {
         gh.append(
-          button("删分组", () =>
-            K.runDiscrete(() => {
-              for (const l of Cm.lines) if (l.group_id === g.id) l.group_id = null;
-              Cm.groups = Cm.groups.filter((x) => x !== g);
-            }),
+          yxp2ActBtn(
+            "删分组",
+            () =>
+              K.runDiscrete(() => {
+                for (const l of Cm.lines) if (l.group_id === g.id) l.group_id = null;
+                Cm.groups = Cm.groups.filter((x) => x !== g);
+              }),
+            { danger: true },
           ),
         );
+      }
       sec.append(gh);
       drawSubsetBox(lines.filter((l) => l.group_id === g.id));
     }
     if (!locked) {
-      const add = el("div", null, { class: "yxv-btnrow yxp2-add" });
-      const pick = el("select", null, { "aria-label": "从课程库加课", class: "yxp2-mini" });
-      pick.append(el("option", "＋ 从课程库加课…", { value: "" }));
+      const add = el("div", null, { class: "yxp2-add-bar yxp2-add" });
+      const pick = el("select", null, { "aria-label": "从课程库加课", class: "yxp2-mini yxp2-mini-select is-grow" });
+      pick.append(el("option", "＋ 从课程库选课…", { value: "" }));
       for (const c of st.courses.filter((c) => c.active)) {
         const hasPrice = !!(c.pricing && c.pricing.amount != null && c.price_cents !== null);
         pick.append(
@@ -1716,13 +2239,34 @@ function yxp2Courses(b, st, K, locked, mark, rerender, en) {
       });
       add.append(
         pick,
-        button("＋ 自由课程", () => {
+        yxp2ActBtn("＋ 自定义课程", () => {
           const lid = yxp2Tmp("ln");
           K.runDiscrete(() => {
-            Cm.lines.push({ line_id: lid, stage_key: key, group_id: groups[groups.length - 1]?.id || null, pricing_source: "manual", course_id: null, origin_course_id: null, name: "", name_en: "", frequency_text: "", minutes: null, billing_mode: "per_unit", qty: { units: null }, teaching_units: null, manual_unit_price: null, price_tbd: false, units_per_package: null, optional: false, note: "", includes: [], ai_filled: false });
+            Cm.lines.push({
+              line_id: lid,
+              stage_key: key,
+              group_id: groups[groups.length - 1]?.id || null,
+              pricing_source: "manual",
+              course_id: null,
+              origin_course_id: null,
+              name: "",
+              name_en: "",
+              frequency_text: "",
+              minutes: null,
+              billing_mode: "per_unit",
+              qty: { units: null },
+              teaching_units: null,
+              manual_unit_price: null,
+              price_tbd: false,
+              units_per_package: null,
+              optional: false,
+              note: "",
+              includes: [],
+              ai_filled: false,
+            });
           }, "line:" + lid);
         }),
-        button("＋ 分组", () => K.runDiscrete(() => Cm.groups.push({ id: yxp2Tmp("grp"), stage_key: key, name: "" }))),
+        yxp2ActBtn("＋ 分组", () => K.runDiscrete(() => Cm.groups.push({ id: yxp2Tmp("grp"), stage_key: key, name: "" }))),
       );
       sec.append(add);
     }
@@ -1734,39 +2278,77 @@ function yxp2Courses(b, st, K, locked, mark, rerender, en) {
   b.append(totEl);
   if (!locked && Cm.lines.some((l) => l.pricing_source === "manual")) {
     st.manualAcked = st.manualAcked !== false;
-    const ackRow = el("label", null, { class: "yxp2-check" });
-    const ackCb = el("input", null, { type: "checkbox" });
-    ackCb.checked = st.manualAcked;
-    ackCb.addEventListener("change", () => (st.manualAcked = ackCb.checked));
-    ackRow.append(ackCb, "已核对本方案自定义课程单价与另议项（导出或发送时一键放行）");
-    b.append(ackRow);
+    const ackBox = el("div", null, { class: "yxp2-subcard yxp2-ack-bar" });
+    ackBox.append(
+      yxp2PillCheck(
+        "已核对自定义单价与另议项（导出/发送一键放行）",
+        st.manualAcked,
+        (checked) => {
+          st.manualAcked = checked;
+        },
+        false,
+        "is-wide",
+      ),
+    );
+    b.append(ackBox);
   }
-  b.append(el("p", "课程库里的课按价目表算，也可点“转为本方案自定义调价”单独改价；自由课程可手填单价或标“价格另议”。", { class: "v-muted" }));
 }
+
+const YXP2_MODE_LABELS = {
+  per_unit: ["按课时", "课时数", "单价(¥)"],
+  per_month: ["按月", "月数", "月费(¥)"],
+  package: ["一口价", "课包数", "总价(¥)"],
+  per_term: ["按期", "期数", "期费(¥)"],
+  per_semester: ["按学期", "学期数", "学期费(¥)"],
+};
 
 function yxp2Line(st, ln, K, locked, mark, rerender, en, cl, groups, subset = [], idxInSubset = 0) {
   const lineItemKey = "line:" + ln.line_id;
-  const row = el("div", null, { class: "yxp2-line" + (ln.pricing_source === "manual" ? " is-manual" : ""), "data-left-item": lineItemKey });
+  const isCatalog = ln.pricing_source === "catalog";
+  const catCourse = isCatalog ? st.courses.find((x) => x.id === ln.course_id) : null;
+  const row = el("div", null, {
+    class: "yxp2-line yxp2-line-card" + (ln.pricing_source === "manual" ? " is-manual" : " is-catalog") + (ln.optional ? " is-optional" : ""),
+    "data-left-item": lineItemKey,
+    "data-plan-line": ln.line_id,
+  });
+
+  // Row 1: 拖拽把手 + 全宽不截断课程名称 + 右侧小计胶囊
   const top = el("div", null, { class: "yxp2-line-top yxp2-line-head" });
   const dh = yxp2DragHandle(locked);
   if (dh) top.append(dh);
-  const nm = el("input", null, { type: "text", value: ln.name, placeholder: "课程名称", "aria-label": "课程名称", maxlength: "200", class: "yxp2-line-name" });
+  const nm = el("input", null, {
+    type: "text",
+    value: ln.name ?? "",
+    placeholder: "填写课程名称",
+    "aria-label": "课程名称",
+    maxlength: "200",
+    class: "yxp2-line-name",
+  });
   nm.disabled = locked;
   nm.addEventListener("input", () => ((ln.name = nm.value), mark()));
   top.append(nm);
   const amt = yxp2LineAmtText(ln, cl);
-  top.append(el("span", amt, { class: "yxp2-amt" + (amt === "待报价" ? " is-warn" : ""), "data-line-amt": ln.line_id }));
-  if (ln.pricing_source === "manual") top.append(el("span", "非价目表", { class: "yxp2-tag" }));
-  if (ln.optional) top.append(el("span", "可选", { class: "yxp2-tag is-soft" }));
-  if (ln.pricing_source === "catalog" && !locked) {
-    top.append(
-      button("转为本方案自定义调价", () => {
-        const catCourse = st.courses.find((x) => x.id === ln.course_id);
+  top.append(el("strong", amt, { class: "yxp2-amt yxp2-line-amt" + (amt === "待报价" ? " is-warn" : ""), "data-line-amt": ln.line_id }));
+  row.append(top);
+
+  // Sub-Strip: 计价来源状态条 + 一键转自定义调价 + 可选分组选择
+  const originBar = el("div", null, { class: "yxp2-line-originbar" });
+  if (isCatalog) {
+    originBar.append(el("span", "价目表标准价", { class: "yxp2-origin-pill is-catalog" }));
+    if (ln.optional) originBar.append(el("span", "可选课", { class: "yxp2-origin-pill is-soft" }));
+    if (!locked) {
+      const convertBtn = el("button", "转为本方案自定义调价", { type: "button", class: "yxp2-link-btn" });
+      convertBtn.addEventListener("click", () => {
         K.runDiscrete(() => {
           ln.origin_course_id = ln.course_id;
           ln.course_id = null;
           ln.pricing_source = "manual";
-          ln.manual_unit_price = ln.snapshot?.pricing?.amount_cents != null ? ln.snapshot.pricing.amount_cents / 100 : catCourse?.pricing?.amount != null ? Number(catCourse.pricing.amount) : 200;
+          ln.manual_unit_price =
+            ln.snapshot?.pricing?.amount_cents != null
+              ? ln.snapshot.pricing.amount_cents / 100
+              : catCourse?.pricing?.amount != null
+                ? Number(catCourse.pricing.amount)
+                : 200;
           ln.billing_mode = ln.billing_mode || ln.snapshot?.pricing?.mode || catCourse?.pricing?.mode || "per_unit";
           if (ln.billing_mode === "package" && ln.units_per_package == null) {
             ln.units_per_package = ln.snapshot?.pricing?.units_per_package || catCourse?.pricing?.units_per_package || 10;
@@ -1777,167 +2359,455 @@ function yxp2Line(st, ln, K, locked, mark, rerender, en, cl, groups, subset = []
           delete ln.snapshot;
         }, lineItemKey);
         notice("已解锁为本方案自定义课程，可自由修改单价、计费方式与课时，不影响全局价目表", "success");
+      });
+      originBar.append(convertBtn);
+    }
+  } else {
+    originBar.append(
+      el("span", ln.origin_course_id ? "本方案自定义调价" : "自定义课程", {
+        class: "yxp2-origin-pill is-manual",
       }),
     );
   }
-  row.append(top);
-  const g = K.grid(row);
-  if (en) K.inp(g, "英文名", ln.name_en, (v) => (ln.name_en = v), "text", { maxlength: "200" });
-  K.inp(g, "频率（如“每周 1 次 · 每次 1 课时”）", ln.frequency_text, (v) => (ln.frequency_text = v), "text", { maxlength: "500" });
-  K.num(g, "每课时分钟", ln.minutes, (v) => (ln.minutes = v), { min: "1", max: "1440", step: "1" });
-  if (ln.pricing_source === "manual") {
-    K.sel(g, "计价方式", ln.billing_mode, Object.entries(YXP2_BILL).map(([k, [, u]]) => [k, "按" + u]), (v) => {
-      ln.billing_mode = v;
-      ln.qty = { [YXP2_QTY[v][0]]: null };
-      if (v === "package" && ln.units_per_package == null) ln.units_per_package = 10;
-      rerender(lineItemKey);
-    });
-  }
-  const [qk, unit] = YXP2_BILL[ln.billing_mode] || ["units", "课时"];
-  K.num(g, "数量（" + unit + "）", ln.qty?.[qk], (v) => (ln.qty = { [qk]: v }));
-  if (ln.billing_mode === "package" && ln.pricing_source === "manual") K.num(g, "每包课时", ln.units_per_package, (v) => (ln.units_per_package = v), { min: "1", step: "1" });
-  if (ln.billing_mode !== "per_unit" && ln.billing_mode !== "package") K.num(g, "折合课时（可空）", ln.teaching_units, (v) => (ln.teaching_units = v));
-  if (ln.pricing_source === "manual") {
-    if (!ln.price_tbd) K.num(g, "单价（元 / " + unit + "）", ln.manual_unit_price, (v) => (ln.manual_unit_price = v));
-    K.chk(row, "价格另议（家长看到“另议”）", ln.price_tbd, (v) => ((ln.price_tbd = v), v && (ln.manual_unit_price = null), rerender(lineItemKey)));
-    K.chk(row, "可选课程（不计入总价）", ln.optional, (v) => (ln.optional = v));
-  }
-  if (groups.length) K.sel(row, "分组", ln.group_id || "", [["", "（不分组）"], ...groups.map((x) => [x.id, x.name || "未命名分组"])], (v) => ((ln.group_id = v || null), rerender(lineItemKey)));
-  K.inp(row, "备注", ln.note, (v) => (ln.note = v), "text", { maxlength: "2000" });
-  if (!locked) {
-    const ops = el("div", null, { class: "yxp2-ops" });
-    const stages = st.doc.modules.path.stages;
-    const mv = el("select", null, { "aria-label": "移到阶段", class: "yxp2-mini" });
-    mv.append(el("option", "移到阶段…", { value: "" }));
-    for (const s of stages) if (s.key !== ln.stage_key) mv.append(el("option", s.name || "未命名阶段", { value: s.key }));
-    if (ln.stage_key) mv.append(el("option", "未分阶段", { value: "__none" }));
-    mv.addEventListener("change", () => {
-      if (!mv.value) return;
-      const targetStage = mv.value === "__none" ? null : mv.value;
+  if (groups.length > 0) {
+    const grpSel = el("select", null, { "aria-label": "所属分组", class: "yxp2-mini yxp2-mini-select is-right" });
+    grpSel.append(el("option", "不分组", { value: "" }));
+    for (const g of groups) grpSel.append(el("option", g.name || "未命名分组", { value: g.id }));
+    grpSel.value = ln.group_id || "";
+    grpSel.disabled = locked;
+    grpSel.addEventListener("change", () => {
       K.runDiscrete(() => {
-        ln.stage_key = targetStage;
-        ln.group_id = null;
+        ln.group_id = grpSel.value || null;
       }, lineItemKey);
     });
-    const upBtn = button("↑", () => {
-      if (idxInSubset <= 0) return;
-      K.runDiscrete(() => yxp2MoveSubsetItem(st.doc.modules.courses.lines, subset, idxInSubset, idxInSubset - 1), lineItemKey);
+    originBar.append(grpSel);
+  }
+  row.append(originBar);
+
+  // Row 2: 3 列核心计价网格（计价方式 | 数量 | 单价）
+  const [qk] = YXP2_BILL[ln.billing_mode] || ["units", "课时"];
+  const [, qtyLabel, unitPriceLabel] = YXP2_MODE_LABELS[ln.billing_mode] || ["按课时", "课时数", "单价(¥)"];
+  const g3 = el("div", null, { class: "yxp2-grid-3" });
+
+  const modeSel = el("select");
+  for (const k of ["per_unit", "per_month", "package", "per_term", "per_semester"]) {
+    modeSel.append(el("option", YXP2_MODE_LABELS[k][0], { value: k }));
+  }
+  modeSel.value = ln.billing_mode || "per_unit";
+  modeSel.disabled = locked || isCatalog;
+  modeSel.addEventListener("change", () => {
+    K.runDiscrete(() => {
+      ln.billing_mode = modeSel.value;
+      ln.qty = { [YXP2_QTY[ln.billing_mode][0]]: null };
+      if (ln.billing_mode === "package" && ln.units_per_package == null) ln.units_per_package = 10;
+    }, lineItemKey);
+  });
+  g3.append(yxp2Field("计价方式", modeSel));
+
+  const posDec = (raw) => {
+    if (raw === "") return null;
+    const n = Math.round(Number(raw) * 100) / 100;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const qtyInp = el("input", null, { type: "number", step: "any", min: "0.01", placeholder: "待定" });
+  qtyInp.value = ln.qty?.[qk] ?? "";
+  qtyInp.disabled = locked;
+  qtyInp.addEventListener("input", () => {
+    ln.qty = { [qk]: posDec(qtyInp.value) };
+    mark();
+  });
+  g3.append(yxp2Field(qtyLabel, qtyInp));
+
+  const catUnitVal =
+    ln.snapshot?.pricing?.amount_cents != null
+      ? ln.snapshot.pricing.amount_cents / 100
+      : catCourse?.pricing?.amount != null
+        ? Number(catCourse.pricing.amount)
+        : "";
+  const priceInp = el("input", null, {
+    type: "number",
+    step: "any",
+    min: "0",
+    placeholder: !isCatalog && ln.price_tbd ? "另议" : "0.00",
+  });
+  priceInp.value = isCatalog ? catUnitVal : ln.price_tbd ? "" : (ln.manual_unit_price ?? "");
+  priceInp.disabled = locked || isCatalog || Boolean(ln.price_tbd);
+  if (!isCatalog) {
+    priceInp.addEventListener("input", () => {
+      const raw = priceInp.value;
+      const n = raw === "" ? null : Math.round(Number(raw) * 100) / 100;
+      ln.manual_unit_price = n != null && Number.isFinite(n) && n >= 0 ? n : null;
+      mark();
     });
-    upBtn.disabled = idxInSubset <= 0;
-    const dnBtn = button("↓", () => {
-      if (idxInSubset >= subset.length - 1) return;
-      K.runDiscrete(() => yxp2MoveSubsetItem(st.doc.modules.courses.lines, subset, idxInSubset, idxInSubset + 1), lineItemKey);
+  }
+  g3.append(yxp2Field(unitPriceLabel, priceInp));
+  row.append(g3);
+
+  // Row 3: 12 列紧凑排课参数与单行备注网格
+  const g12 = el("div", null, { class: "yxp2-grid-12" });
+  if (en) {
+    const enInp = el("input", null, { type: "text", maxlength: "200", placeholder: "Course English Name" });
+    enInp.value = ln.name_en ?? "";
+    enInp.disabled = locked;
+    enInp.addEventListener("input", () => ((ln.name_en = enInp.value), mark()));
+    g12.append(yxp2Field("英文课程名", enInp, "yxp2-col-12"));
+  }
+  const hasExtraUnitCol = ln.billing_mode === "package" || ln.billing_mode !== "per_unit";
+  if (ln.billing_mode === "package") {
+    const pkgInp = el("input", null, { type: "number", min: "1", step: "1", placeholder: "10" });
+    pkgInp.value = ln.units_per_package ?? "";
+    pkgInp.disabled = locked || isCatalog;
+    pkgInp.addEventListener("input", () => {
+      const n = pkgInp.value === "" ? null : Math.round(Number(pkgInp.value));
+      ln.units_per_package = n != null && Number.isFinite(n) && n >= 1 ? n : null;
+      mark();
     });
-    dnBtn.disabled = idxInSubset >= subset.length - 1;
-    ops.append(
-      mv,
-      upBtn,
-      dnBtn,
-      button("复制", () => {
+    g12.append(yxp2Field("每包课时", pkgInp, "yxp2-col-3"));
+  } else if (ln.billing_mode !== "per_unit") {
+    const tuInp = el("input", null, { type: "number", min: "0.01", step: "any", placeholder: "可空" });
+    tuInp.value = ln.teaching_units ?? "";
+    tuInp.disabled = locked;
+    tuInp.addEventListener("input", () => {
+      ln.teaching_units = posDec(tuInp.value);
+      mark();
+    });
+    g12.append(yxp2Field("折合课时", tuInp, "yxp2-col-3"));
+  }
+
+  const minInp = el("input", null, { type: "number", min: "1", max: "1440", step: "1", placeholder: "45" });
+  minInp.value = ln.minutes ?? "";
+  minInp.disabled = locked;
+  minInp.addEventListener("input", () => {
+    const n = minInp.value === "" ? null : Math.round(Number(minInp.value));
+    ln.minutes = n != null && Number.isFinite(n) && n >= 1 ? Math.min(1440, n) : null;
+    mark();
+  });
+  g12.append(yxp2Field("单节分钟", minInp, hasExtraUnitCol ? "yxp2-col-3" : "yxp2-col-4"));
+
+  const freqInp = el("input", null, { type: "text", maxlength: "500", placeholder: "如：每周 1 节" });
+  freqInp.value = ln.frequency_text ?? "";
+  freqInp.disabled = locked;
+  freqInp.addEventListener("input", () => ((ln.frequency_text = freqInp.value), mark()));
+  g12.append(yxp2Field("上课频率", freqInp, hasExtraUnitCol ? "yxp2-col-6" : "yxp2-col-8"));
+
+  const noteInp = el("input", null, {
+    type: "text",
+    class: "yxp2-note-compact",
+    maxlength: "2000",
+    placeholder: "选填：教材、陪练或赠课说明",
+  });
+  noteInp.value = ln.note ?? "";
+  noteInp.disabled = locked;
+  noteInp.addEventListener("input", () => ((ln.note = noteInp.value), mark()));
+  g12.append(yxp2Field("备注（选填）", noteInp, "yxp2-col-12"));
+  row.append(g12);
+
+  // Row 4: 统一底栏工具条（左侧胶囊开关 + 右侧移动与操作簇）
+  const foot = el("div", null, { class: "yxp2-line-footer" });
+  const pillGroup = el("div", null, { class: "yxp2-pill-group" });
+  const tbdPill = yxp2PillCheck(
+    "价格另议",
+    !!ln.price_tbd,
+    (v) => {
+      K.runDiscrete(() => {
+        ln.price_tbd = v;
+        if (v) ln.manual_unit_price = null;
+      }, lineItemKey);
+    },
+    locked || isCatalog,
+  );
+  const optPill = yxp2PillCheck(
+    "可选课",
+    !!ln.optional,
+    (v) => {
+      K.runDiscrete(() => {
+        ln.optional = v;
+      }, lineItemKey);
+    },
+    locked || isCatalog,
+  );
+  if (isCatalog && !locked) {
+    tbdPill.title = "请先点上方「转为本方案自定义调价」后再修改";
+    optPill.title = "请先点上方「转为本方案自定义调价」后再修改";
+  }
+  pillGroup.append(tbdPill, optPill);
+  foot.append(pillGroup);
+
+  if (!locked) {
+    const actCluster = el("div", null, { class: "yxp2-ops yxp2-action-cluster" });
+    const stages = st.doc.modules.path.stages;
+    if (stages.length > 0) {
+      const mv = el("select", null, { "aria-label": "移到阶段", class: "yxp2-mini yxp2-mini-select" });
+      mv.append(el("option", "移至…", { value: "" }));
+      for (const s of stages) if (s.key !== ln.stage_key) mv.append(el("option", s.name || "未命名阶段", { value: s.key }));
+      if (ln.stage_key) mv.append(el("option", "未分阶段", { value: "__none" }));
+      if (mv.options.length > 1) {
+        mv.addEventListener("change", () => {
+          if (!mv.value) return;
+          const targetStage = mv.value === "__none" ? null : mv.value;
+          K.runDiscrete(() => {
+            ln.stage_key = targetStage;
+            ln.group_id = null;
+          }, lineItemKey);
+        });
+        actCluster.append(mv);
+      }
+    }
+    actCluster.append(
+      yxp2ActBtn(
+        "↑",
+        () => {
+          if (idxInSubset <= 0) return;
+          K.runDiscrete(() => yxp2MoveSubsetItem(st.doc.modules.courses.lines, subset, idxInSubset, idxInSubset - 1), lineItemKey);
+        },
+        { icon: true, title: "上移课程", disabled: idxInSubset <= 0 },
+      ),
+      yxp2ActBtn(
+        "↓",
+        () => {
+          if (idxInSubset >= subset.length - 1) return;
+          K.runDiscrete(() => yxp2MoveSubsetItem(st.doc.modules.courses.lines, subset, idxInSubset, idxInSubset + 1), lineItemKey);
+        },
+        { icon: true, title: "下移课程", disabled: idxInSubset >= subset.length - 1 },
+      ),
+      yxp2ActBtn("复制", () => {
         const copyId = yxp2Tmp("ln");
         K.runDiscrete(() => {
           st.doc.modules.courses.lines.push({ ...yxClone(ln), line_id: copyId, snapshot: undefined });
         }, "line:" + copyId);
       }),
-      button("删除", () =>
-        K.runDiscrete(() => {
-          st.doc.modules.courses.lines = st.doc.modules.courses.lines.filter((x) => x !== ln);
-        }),
+      yxp2ActBtn(
+        "删除",
+        () =>
+          K.runDiscrete(() => {
+            st.doc.modules.courses.lines = st.doc.modules.courses.lines.filter((x) => x !== ln);
+          }),
+        { danger: true },
       ),
     );
-    row.append(ops);
+    foot.append(actCluster);
   }
+  row.append(foot);
   return row;
 }
 
-// 费用与缴费：附加费 / 其他费用 / 优惠 / 分期；家长预算放在这里对比
+// 费用与缴费：顶部三格 KPI 概览 + 优惠与预算对比 + 附加费 + 分期明细卡
 function yxp2Fees(b, st, K, locked, mark, rerender) {
   const doc = st.doc,
     F = doc.modules.fees,
     stages = doc.modules.path.stages,
-    meta = doc.meta;
-  const sum = el("div", null, { class: "yxp2-feesum" });
-  yxp2FillFeeSum(sum, doc);
-  b.append(sum);
-  const g0 = K.grid(b);
-  K.num(g0, "家长预算（元，可空）", meta.budget?.amount, (v) => (meta.budget = { ...(meta.budget || { period: "unspecified", note: "" }), amount: v }));
-  K.sel(g0, "预算周期", meta.budget?.period || "unspecified", [["unspecified", "未说明"], ["total", "全程"], ["year", "每年"], ["month", "每月"]], (v) => (meta.budget = { ...(meta.budget || { amount: null, note: "" }), period: v, ...(v === "total" ? {} : {}) }));
-  K.inp(b, "预算备注", meta.budget?.note || "", (v) => (meta.budget = { ...(meta.budget || { amount: null, period: "unspecified" }), note: v }), "text", { maxlength: "500" });
-  // 附加费
-  const list = (title, arr, withStage, mk) => {
-    const box = el("div", null, { class: "yxp2-list" });
-    box.append(el("small", title, { class: "yxv-label" }));
-    const rowsBox = el("div", null, { class: "yxp2-list" });
-    arr.forEach((x, i) => {
-      const r = el("div", null, { class: "yxp2-row" });
-      const dh = yxp2DragHandle(locked);
-      if (dh) r.append(dh);
-      if (withStage) K.sel(r, "阶段", x.stage_key || "", [["", "未分阶段"], ...stages.map((s) => [s.key, s.name || "未命名阶段"])], (v) => (x.stage_key = v || null));
-      K.inp(r, "名称", x.label, (v) => (x.label = v), "text", { maxlength: "100" });
-      K.num(r, "金额（元）", x.amount, (v) => (x.amount = v));
-      r.append(K.ops(arr, i, rerender));
-      rowsBox.append(r);
-    });
-    K.bindSort(rowsBox, ".yxp2-row", arr);
-    box.append(rowsBox);
-    if (!locked && arr.length < 100) box.append(button("＋ 添加", () => K.runDiscrete(() => arr.push(mk()))));
-    b.append(box);
-  };
-  list("阶段附加费（教材、演出、考级报名等）", F.stage_extras, true, () => ({ id: yxp2Tmp("fee"), stage_key: null, label: "", amount: null, note: "" }));
-  list("其他费用（申请服务费等）", F.other_fees, false, () => ({ id: yxp2Tmp("fee"), label: "", amount: null, note: "" }));
-  // 优惠
+    meta = (doc.meta ||= {});
+  meta.budget ||= { amount: null, period: "unspecified", note: "" };
+
+  // 顶部三指标 KPI 横幅（必选合计 | 可选课程 | 方案实付总额）
+  const kpiStrip = el("div", null, { class: "yxp2-fee-kpis" });
+  yxp2FillFeeKpis(kpiStrip, doc);
+  b.append(kpiStrip);
+
+  // 分组 A：优惠与家长预算对比
   const d = (F.discount ||= { type: "none", amount: null, rate_bps: null, note: "" });
-  const g1 = K.grid(b);
-  K.sel(g1, "优惠", d.type, [["none", "无"], ["fixed", "减固定金额"], ["percent", "按比例减免"]], (v) => ((d.type = v), (d.amount = null), (d.rate_bps = null), rerender()));
-  if (d.type === "fixed") K.num(g1, "减免金额（元）", d.amount, (v) => (d.amount = v));
-  if (d.type === "percent") K.num(g1, "减免比例（%）", d.rate_bps == null ? null : d.rate_bps / 100, (v) => (d.rate_bps = v == null ? null : Math.round(v * 100)), { min: "0.01", max: "100" });
-  if (d.type !== "none") K.inp(b, "优惠说明", d.note, (v) => (d.note = v), "text", { maxlength: "1000" });
-  // 分期
-  K.sel(b, "缴费方式", F.installments, [["per_stage", "按阶段缴费"], ["custom", "按比例分期"], ["fixed", "直接填每期金额"]], (v) => {
-    F.installments = v;
-    if (v === "custom" && !F.custom.length) F.custom = [{ stage_key: null, label: "第1期", due: null, ratio_bps: 10000 }];
-    if (v !== "custom") F.custom = [];
-    if (v !== "fixed") F.fixed = [];
-    rerender();
+  const grpDisc = K.group(b, "优惠减免与预算参考");
+  const subDisc = el("div", null, { class: "yxp2-subcard" });
+  const g1 = K.grid(subDisc, 2);
+  K.sel(
+    g1,
+    "优惠方式",
+    d.type,
+    [
+      ["none", "无优惠"],
+      ["fixed", "减免固定金额"],
+      ["percent", "按比例折扣"],
+    ],
+    (v) => {
+      d.type = v;
+      d.amount = v === "fixed" ? (d.amount ?? 0) : null;
+      d.rate_bps = v === "percent" ? (d.rate_bps ?? 500) : null;
+      rerender();
+    },
+  );
+  if (d.type === "fixed") {
+    K.num(g1, "减免金额(¥)", d.amount, (v) => (d.amount = v ?? 0));
+  } else if (d.type === "percent") {
+    K.num(g1, "减免比例(%)", d.rate_bps == null ? null : d.rate_bps / 100, (v) => (d.rate_bps = v == null ? 100 : Math.max(1, Math.min(10000, Math.round(v * 100)))), {
+      min: "0.01",
+      max: "100",
+    });
+  } else {
+    const noneHint = el("input", null, { type: "text", value: "原价计算", disabled: true });
+    g1.append(yxp2Field("当前减免", noneHint));
+  }
+  if (d.type !== "none") {
+    K.inp(subDisc, "优惠说明", d.note, (v) => (d.note = v), "text", { maxlength: "1000", placeholder: "如：老学员续费减免 / 早鸟报名礼遇" });
+  }
+
+  const gBudget = K.grid(subDisc, 2);
+  K.num(gBudget, "家长预算(¥)", meta.budget?.amount, (v) => {
+    const curPeriod = meta.budget?.period || "unspecified";
+    meta.budget = { ...(meta.budget || { period: curPeriod, note: "" }), amount: v };
+    meta.budget_cap = curPeriod === "total" ? (v ?? null) : null;
   });
+  K.sel(
+    gBudget,
+    "预算周期",
+    meta.budget?.period || "unspecified",
+    [
+      ["unspecified", "未说明"],
+      ["total", "全程总预算"],
+      ["year", "按年"],
+      ["month", "按月"],
+    ],
+    (v) => {
+      meta.budget = { ...(meta.budget || { amount: null, note: "" }), period: v };
+      meta.budget_cap = v === "total" ? (meta.budget.amount ?? null) : null;
+    },
+  );
+  K.inp(subDisc, "预算备注", meta.budget?.note || "", (v) => (meta.budget = { ...(meta.budget || { amount: null, period: "unspecified" }), note: v }), "text", {
+    maxlength: "500",
+    placeholder: "选填：家长对预算或付款节奏的期望",
+  });
+  grpDisc.append(subDisc);
+
+  // 分组 B：附加费与其他费用
+  const renderFeeList = (title, arr, withStage, mk) => {
+    const addBtn = !locked && arr.length < 100 ? yxp2ActBtn("＋ 添加", () => K.runDiscrete(() => arr.push(mk()))) : null;
+    const grp = K.group(b, title, addBtn);
+    const sub = el("div", null, { class: "yxp2-subcard" });
+    if (arr.length) {
+      const rowsBox = el("div", null, { class: "yxp2-list" });
+      arr.forEach((x, i) => {
+        const r = el("div", null, { class: "yxp2-inst-card" });
+        const headRow = el("div", null, { class: "yxp2-inst-head" });
+        const dh = yxp2DragHandle(locked);
+        if (dh) headRow.append(dh);
+        const lblInp = el("input", null, {
+          type: "text",
+          class: "yxp2-ms-title",
+          value: x.label ?? "",
+          maxlength: "100",
+          placeholder: "费用名称（如：教材费 / 报名费）",
+          "aria-label": "费用名称",
+        });
+        lblInp.disabled = locked;
+        lblInp.addEventListener("input", () => ((x.label = lblInp.value), mark()));
+        headRow.append(lblInp, K.ops(arr, i, rerender, [], () => true, null, true));
+        r.append(headRow);
+        const fg = K.grid(r, 2);
+        if (withStage) {
+          K.sel(fg, "归属阶段", x.stage_key || "", [["", "未分阶段"], ...stages.map((s) => [s.key, s.name || "未命名阶段"])], (v) => (x.stage_key = v || null));
+        }
+        K.num(fg, "金额(¥)", x.amount, (v) => (x.amount = v), { placeholder: "0.00" });
+        if (!withStage) {
+          K.inp(fg, "费用说明", x.note || "", (v) => (x.note = v), "text", { maxlength: "1000", placeholder: "选填" });
+        }
+        rowsBox.append(r);
+      });
+      K.bindSort(rowsBox, ".yxp2-inst-card", arr);
+      sub.append(rowsBox);
+    } else {
+      sub.append(el("p", "暂无附加项，需要时点右上角「＋ 添加」。", { class: "v-muted yxp2-empty-hint" }));
+    }
+    grp.append(sub);
+  };
+  renderFeeList("阶段附加费（教材 / 集训 / 报名费）", F.stage_extras, true, () => ({ id: yxp2Tmp("fee"), stage_key: null, label: "", amount: null, note: "" }));
+  renderFeeList("其他综合费用（申请服务费等）", F.other_fees, false, () => ({ id: yxp2Tmp("fee"), label: "", amount: null, note: "" }));
+
+  // 分组 C：分期与缴费计划
+  const addInstBtn =
+    !locked && F.installments !== "per_stage"
+      ? yxp2ActBtn("＋ 加一期", () =>
+          K.runDiscrete(() => {
+            if (F.installments === "custom") {
+              F.custom.push({ stage_key: null, label: "第" + (F.custom.length + 1) + "期", due: null, ratio_bps: 0 });
+            } else {
+              F.fixed.push({ id: yxp2Tmp("ins"), stage_key: null, label: "第" + (F.fixed.length + 1) + "期", due: null, amount: null });
+            }
+          }),
+        )
+      : null;
+  const grpInst = K.group(b, "缴费方式与分期计划", addInstBtn);
+  const subInst = el("div", null, { class: "yxp2-subcard" });
+  K.sel(
+    subInst,
+    "缴费方式",
+    F.installments,
+    [
+      ["per_stage", "按培养阶段分期缴费"],
+      ["custom", "按比例分期（合计 100%）"],
+      ["fixed", "手动指定每期金额"],
+    ],
+    (v) => {
+      F.installments = v;
+      if (v === "custom" && !F.custom.length) F.custom = [{ stage_key: null, label: "第1期", due: null, ratio_bps: 10000 }];
+      if (v !== "custom") F.custom = [];
+      if (v !== "fixed") F.fixed = [];
+      rerender();
+    },
+  );
+
   const inst = el("div", null, { class: "yxp2-list" });
   if (F.installments === "per_stage") {
-    for (const s of stages) {
-      const r = el("div", null, { class: "yxp2-row" });
-      r.append(el("span", s.name || "未命名阶段", { class: "yxp2-rowlabel" }));
-      K.inp(r, "缴费日期", F.due_dates?.[s.key] || "", (v) => (F.due_dates = { ...(F.due_dates || {}), [s.key]: v || null }), "date");
-      inst.append(r);
+    if (stages.length) {
+      for (const s of stages) {
+        const r = el("div", null, { class: "yxp2-inst-card is-stage-due" });
+        r.append(el("span", s.name || "未命名阶段", { class: "yxp2-stage-badge" }));
+        K.inp(r, "应付日期", F.due_dates?.[s.key] || "", (v) => (F.due_dates = { ...(F.due_dates || {}), [s.key]: v || null }), "date");
+        inst.append(r);
+      }
+    } else {
+      inst.append(el("p", "当前未划分阶段，默认按一次性缴费展示。", { class: "v-muted yxp2-empty-hint" }));
     }
   } else if (F.installments === "custom") {
     const custRows = el("div", null, { class: "yxp2-list" });
     F.custom.forEach((x, i) => {
-      const r = el("div", null, { class: "yxp2-row" });
+      const r = el("div", null, { class: "yxp2-inst-card" });
+      const headRow = el("div", null, { class: "yxp2-inst-head" });
       const dh = yxp2DragHandle(locked);
-      if (dh) r.append(dh);
-      K.inp(r, "名称", x.label, (v) => (x.label = v), "text", { maxlength: "30" });
-      K.inp(r, "日期", x.due || "", (v) => (x.due = v || null), "date");
-      K.num(r, "比例（%）", x.ratio_bps / 100, (v) => (x.ratio_bps = Math.round((v || 0) * 100)), { min: "0.01", max: "100", step: "0.01" });
-      r.append(K.ops(F.custom, i, rerender));
+      if (dh) headRow.append(dh);
+      const lblInp = el("input", null, {
+        type: "text",
+        class: "yxp2-ms-title",
+        value: x.label ?? "",
+        maxlength: "30",
+        placeholder: "期次名称（如：首期款）",
+        "aria-label": "期次名称",
+      });
+      lblInp.disabled = locked;
+      lblInp.addEventListener("input", () => ((x.label = lblInp.value), mark()));
+      headRow.append(lblInp, K.ops(F.custom, i, rerender, [], () => true, null, true));
+      r.append(headRow);
+      const ig = K.grid(r, 2);
+      K.num(ig, "比例(%)", x.ratio_bps / 100, (v) => (x.ratio_bps = Math.round((v || 0) * 100)), { min: "0.01", max: "100", step: "0.01" });
+      K.inp(ig, "应付日期", x.due || "", (v) => (x.due = v || null), "date");
       custRows.append(r);
     });
-    K.bindSort(custRows, ".yxp2-row", F.custom);
+    K.bindSort(custRows, ".yxp2-inst-card", F.custom);
     inst.append(custRows);
-    if (!locked) inst.append(button("＋ 加一期", () => K.runDiscrete(() => F.custom.push({ stage_key: null, label: "第" + (F.custom.length + 1) + "期", due: null, ratio_bps: 0 }))));
   } else {
     const fixRows = el("div", null, { class: "yxp2-list" });
     F.fixed.forEach((x, i) => {
-      const r = el("div", null, { class: "yxp2-row" });
+      const r = el("div", null, { class: "yxp2-inst-card" });
+      const headRow = el("div", null, { class: "yxp2-inst-head" });
       const dh = yxp2DragHandle(locked);
-      if (dh) r.append(dh);
-      K.inp(r, "名称", x.label, (v) => (x.label = v), "text", { maxlength: "100" });
-      K.inp(r, "日期", x.due || "", (v) => (x.due = v || null), "date");
-      K.num(r, "金额（元）", x.amount, (v) => (x.amount = v));
-      r.append(K.ops(F.fixed, i, rerender));
+      if (dh) headRow.append(dh);
+      const lblInp = el("input", null, {
+        type: "text",
+        class: "yxp2-ms-title",
+        value: x.label ?? "",
+        maxlength: "100",
+        placeholder: "期次名称（如：第 1 期）",
+        "aria-label": "期次名称",
+      });
+      lblInp.disabled = locked;
+      lblInp.addEventListener("input", () => ((x.label = lblInp.value), mark()));
+      headRow.append(lblInp, K.ops(F.fixed, i, rerender, [], () => true, null, true));
+      r.append(headRow);
+      const ig = K.grid(r, 2);
+      K.num(ig, "应付金额(¥)", x.amount, (v) => (x.amount = v));
+      K.inp(ig, "应付日期", x.due || "", (v) => (x.due = v || null), "date");
       fixRows.append(r);
     });
-    K.bindSort(fixRows, ".yxp2-row", F.fixed);
+    K.bindSort(fixRows, ".yxp2-inst-card", F.fixed);
     inst.append(fixRows);
-    if (!locked) inst.append(button("＋ 加一期", () => K.runDiscrete(() => F.fixed.push({ id: yxp2Tmp("ins"), stage_key: null, label: "第" + (F.fixed.length + 1) + "期", due: null, amount: null }))));
   }
   const validation = el("p", null, { class: "yxs-warn", role: "status" });
   const updateValidation = () => {
@@ -1950,8 +2820,13 @@ function yxp2Fees(b, st, K, locked, mark, rerender) {
   const instPreview = el("div", null, { class: "yxp2-inst-preview" });
   yxp2FillFeeInstPreview(instPreview, doc);
   inst.append(instPreview);
-  b.append(inst);
-  K.inp(b, "费用说明", F.note, (v) => (F.note = v), "textarea", { rows: "2", maxlength: "3000" });
+  subInst.append(inst);
+  K.inp(subInst, "费用与退费说明", F.note, (v) => (F.note = v), "textarea", {
+    rows: "2",
+    maxlength: "3000",
+    placeholder: "选填：考级报名费说明、课时有效期或退转规则…",
+  });
+  grpInst.append(subInst);
 }
 
 function yxp2RewriteIds(val, idMap) {
@@ -2305,9 +3180,10 @@ function yxp2PreviewData(st) {
     consultant: { name: me?.user?.name || "" },
     brand: {
       name: brand?.display_name,
-      logo: brand?.logo || brand?.logo_url || null,
+      logo: st.brandLogo || brand?.logo || brand?.logo_url || null,
       primary_color: brand?.theme_color || brand?.primary_color || null,
       qr_image_id: st.brandQr || null,
+      qr_url: st.brandQrUrl || null,
     },
     profile: st.profile || null,
   };
@@ -3135,7 +4011,7 @@ function yxPlanDocument2(rd, manifest, mediaUrl, opts) {
   const cName = mc.name ?? (sty.show_consultant !== false ? rc.name : "") ?? "";
   const cPhone = mc.phone ?? rc.phone ?? rp.contact_phone ?? "";
   const cAddr = mc.address ?? rc.address ?? rp.address ?? "";
-  const qrUrl = rc.qr_url || rd.brand?.qr_url || (mc.qr_image_id && mediaUrl ? mediaUrl(mc.qr_image_id) : null) || (rd.brand?.qr_image_id && mediaUrl ? mediaUrl(rd.brand.qr_image_id) : null);
+  const qrUrl = (mc.qr_image_id && mediaUrl ? mediaUrl(mc.qr_image_id) : null) || rc.qr_url || rd.brand?.qr_url || (rd.brand?.qr_image_id && mediaUrl ? mediaUrl(rd.brand.qr_image_id) : null);
   if (blocks.length && (rd.brand?.name || cAddr || cPhone || cName || qrUrl)) {
     const contact = el("div", null, {
       class: "yxd-contact" + (activeMod === "basic" ? " is-active-sec" : ""),

@@ -276,13 +276,40 @@ function yxpAiBox(side, st, locked, mark, rerender) {
     } else box.append(el("p", "先在左边“学习路径”排好阶段，才能推荐配法。", { class: "v-muted yxai-note" }));
   }
   if (st.ai) box.append(yxpAiResult(st, mark, rerender, run));
-  // 底部：常用说法 + 一句话调整 + 撤销
+  // 底部：常用说法 + 按要求微调 + 撤销
   const foot = el("div", null, { class: "yxv-ai-foot" });
-  const ask = el("input", null, { type: "text", placeholder: "一句话调整，比如：第 3 段加视唱练耳", "aria-label": "一句话调整", maxlength: "300" });
+  const ask = el("input", null, {
+    type: "text",
+    placeholder: "对当前内容不满意？输入修改要求后按回车微调",
+    "aria-label": "对当前内容不满意？输入修改要求后按回车微调",
+    maxlength: "300",
+  });
   const page = el("select", null, { "aria-label": "调整哪一页", class: "yxv-page-pick" });
   for (const [k, tt] of YXP_AI_PAGES) page.append(el("option", tt, { value: k }));
   page.value = st.aiPage || "courses";
   page.addEventListener("change", () => (st.aiPage = page.value));
+  let syncTweak = () => {};
+  const tweakBtn = yxAiButton("按要求微调", async () => {
+    const v = ask.value.replace(/[<>]/g, "").trim();
+    if (!v) return notice("先写一句要怎么调整");
+    try {
+      await run("plan/adjust", { page: page.value, instruction: v }, "按要求微调");
+      if (!st.dirty) ask.value = "";
+    } finally {
+      setTimeout(syncTweak, 0);
+    }
+  });
+  syncTweak = () => {
+    if (!tweakBtn.hasAttribute("aria-busy")) tweakBtn.disabled = !ask.value.trim();
+  };
+  syncTweak();
+  ask.addEventListener("input", syncTweak);
+  ask.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !ev.isComposing) {
+      ev.preventDefault();
+      if (ask.value.trim() && !tweakBtn.disabled) tweakBtn.click();
+    }
+  });
   const quick = el("div", null, { class: "yxv-chips" });
   for (const [pg, tt] of [["path", "考级推迟一个月"], ["courses", "不要集训营"], ["courses", "每周多加一节课"], ["courses", "预算控制在 1 万以内"]]) {
     const q = el("button", tt, { type: "button" });
@@ -290,20 +317,13 @@ function yxpAiBox(side, st, locked, mark, rerender) {
       ask.value = tt;
       page.value = pg;
       st.aiPage = pg;
+      syncTweak();
       ask.focus();
     });
     quick.append(q);
   }
   const adj = el("div", null, { class: "yxv-row" });
-  adj.append(
-    page,
-    ask,
-    yxAiButton("发送", async () => {
-      const v = ask.value.trim();
-      if (!v) return notice("先写一句要怎么调整");
-      await run("plan/adjust", { page: page.value, instruction: v }, "一句话调整");
-    }),
-  );
+  adj.append(page, ask, tweakBtn);
   const row2 = el("div", null, { class: "yxv-row" });
   const undo = button("↶ 撤销", () => {
     st.doc = st.undo.pop();

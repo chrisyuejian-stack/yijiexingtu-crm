@@ -35,7 +35,7 @@ const YXC_TONES = [
   ["playful", "有梗"],
 ];
 const YXC_FLAG = { ad_law: ["广告法", "is-bad"], banned: ["禁用词", "is-bad"], fact_mismatch: ["和资料不符", "is-bad"], needs_confirm: ["请确认", "is-warn"], privacy: ["学员隐私", "is-warn"], placeholder: ["待填", "is-warn"] };
-const YXC_CREATIVE = ["outline", "section", "versions", "rewrite"];
+const YXC_CREATIVE = ["outline", "section", "versions", "rewrite", "moments-cards"];
 const YXC_EN = { article: "公众号专栏", moments: "朋友圈动态", xhs: "小红书笔记", poster: "视觉海报", poster_text: "视觉海报", event_invite: "海报 · 邀请函", group_notice: "历史通知" };
 const YXC_ICON = { article: "book", moments: "users", xhs: "edit", poster: "eye", poster_text: "eye", group_notice: "bell", event_invite: "calendar" };
 // 广告法常见违禁说法（只做提醒，最终以人工审稿为准）
@@ -44,6 +44,22 @@ const yxcListState = { type: "", status: "", author: "", q: "", tplCollapsed: fa
 
 const YXC_CH_TONE = { article: "is-purple", xhs: "is-rose", moments: "is-amber", poster: "is-blue", poster_text: "is-blue", event_invite: "is-green", group_notice: "is-slate" };
 const YXC_ST_BADGE = { draft: ["草稿", "is-slate"], ready: ["待发布", "is-amber"], copied: ["已复制", "is-blue"], published: ["已发布", "is-green"] };
+
+const YXC_MOMENTS_TPLS = [
+  { id: "cover", label: "海报主视觉", short: "主视觉", desc: "大字主标题与副标导语" },
+  { id: "photo_caption", label: "实拍图文", short: "实拍图", desc: "66%高清实拍与杂志图注" },
+  { id: "checklist", label: "要点清单", short: "清单卡", desc: "01–04 编号卖点清单" },
+  { id: "quote", label: "口碑金句", short: "金句卡", desc: "家长口碑与教学理念" },
+  { id: "metric", label: "喜报数据", short: "数据卡", desc: "高对比奖项或席位焦点" },
+  { id: "qr_end", label: "扫码预约", short: "扫码卡", desc: "品牌Logo与机构二维码" },
+];
+
+const YXC_MOMENTS_SUITES = [
+  { id: "enrol6", label: "招生 6 宫格", fullLabel: "春季/日常招生 6 宫格", slots: ["cover", "checklist", "photo_caption", "metric", "quote", "qr_end"] },
+  { id: "photo9", label: "实拍 9 宫格", fullLabel: "课堂实拍纪实 9 宫格", slots: ["cover", "photo_caption", "photo_caption", "quote", "photo_caption", "checklist", "photo_caption", "photo_caption", "qr_end"] },
+  { id: "goodnews4", label: "喜报 4 宫格", fullLabel: "考级演出喜报 4 宫格", slots: ["cover", "metric", "photo_caption", "qr_end"] },
+  { id: "trial3", label: "邀约 3 宫格", fullLabel: "体验课轻量邀约 3 宫格", slots: ["cover", "checklist", "qr_end"] },
+];
 
 const YXC_STYLE_PRESETS = [
   {
@@ -122,7 +138,7 @@ const YXC_DEFAULT_PACK = {
 
 const YXC_CHANNEL_META = {
   article: { label: "公众号专栏", ratio: "富文本长图文", hint: "刊头眉题 + 编号章节 + 行内高亮与名片卡，支持一键富文本复制到公众号", packId: "stp_article" },
-  moments: { label: "朋友圈动态", ratio: "不折叠短文 + 九宫格", hint: "6 行内不折叠黄金文案 + 1–9 张 1:1 方图编排，文案复制与方图打包分步即发", packId: "stp_content_coral" },
+  moments: { label: "朋友圈动态", ratio: "单图精修 + 九宫格", hint: "上方 1:1 大图精修 + 6 套方图模板 + 底部九宫格导航，支持 AI 按模板槽位填词", packId: "stp_content_coral" },
   xhs: { label: "小红书笔记", ratio: "1–9 页 3:4 图卡 + 配文", hint: "P1–P9 多页 3:4 图卡自由增删改字（零重叠）+ 独立种草配文与话题标签", packId: "stp_content_coral" },
   poster: { label: "视觉海报与邀请函", ratio: "9:16 海报 / 礼仪函", hint: "一键切换「主视觉海报（招生/喜报）」与「礼仪邀请函（演出/开放日）」，直出高清竖图", packId: "stp_content_salon" },
 };
@@ -140,7 +156,7 @@ const YXC_STARTERS = [
     desc: "痛点共鸣导语 + 阶段体系与师资拆解 + 底部顾问名片，一键复制到公众号",
     cta: "一键起草推文 ›",
     docTitle: "春季招生 · 为什么学艺术重在阶段体系",
-    article: { column: "美育专栏 · 春季特辑", theme: "stp_article", footer: { qr: true, address: true } },
+    article: { column: "美育专栏 · 春季特辑", theme: "stp_article", footer: { qr: true, address: true, logo: true } },
     blocks: [
       { type: "quote", text: "很多家长在给孩子挑选艺术班时都会问：同样是每周一节课，为什么有的孩子越学越自信、舞台表现力稳步提升？答案往往不在盲目堆砌时长，而在清晰可见的阶段成长体系。" },
       { type: "heading", text: "科学的阶段成长体系", level: 2 },
@@ -156,13 +172,25 @@ const YXC_STARTERS = [
     styleLabel: "元气珊瑚集",
     thumb: "is-coral",
     tag: "朋友圈九宫格",
-    miniLines: ["✦ 黄金不折叠短文案检测", "✦ 1–9 张 1:1 方图自由混排", "✦ 文案复制 + 方图逐张导出"],
+    miniLines: ["✦ 1:1 大尺寸单图精修主画布", "✦ 6 套单图版式 + 4 套宫格组合", "✦ AI 按宫格槽位填词 + 逐张导出"],
     miniFoot: "1080×1080 标准方图 · 高互动发圈",
     title: "朋友圈九宫格高转化快讯",
-    desc: "黄金不折叠短文案 + 1:1 九宫格实拍与亮点字卡编排，文案复制与方图下载两步即发",
+    desc: "单图精修主舞台 + 底部九宫格导航 + 6 套版式模板，文案复制与方图下载两步即发",
     cta: "生成发圈快讯 ›",
     docTitle: "新学期体验课开放 · 课堂高光瞬间",
-    article: { column: "课堂高光瞬间", theme: "stp_content_coral", footer: { qr: true, address: true } },
+    article: {
+      column: "课堂高光瞬间",
+      theme: "stp_content_coral",
+      footer: { qr: true, address: true, logo: true },
+      moments_cards: [
+        { tpl: "cover", kicker: "课堂高光瞬间", title: "新学期艺术体验课温暖开放", body: "在专注倾听与鼓励表达中，让每一次登台都从容发光", badge: "本周限额预约", items: [], image_id: null, pan_y: 50, fit: "cover" },
+        { tpl: "checklist", kicker: "核心亮点", title: "为什么孩子们喜欢这堂课", body: "", badge: "体系化美育", items: ["一对一潜能测评定制启蒙路径", "每次课后同步练习要点，陪练更省心", "定期沙龙展演，自然建立舞台自信"], image_id: null, pan_y: 50, fit: "cover" },
+        { tpl: "photo_caption", kicker: "课堂实景", title: "专注投入的课堂高光", body: "老师耐心示范引导，保护孩子对艺术的好奇心与热爱", badge: "实拍纪实", items: [], image_id: null, pan_y: 50, fit: "cover" },
+        { tpl: "metric", kicker: "精品教学保障", title: "小班精细指导与一对一测评", body: "按年龄与性格特点分层教学，保障课堂高频互动反馈", badge: "限 12 席", items: [], image_id: null, pan_y: 50, fit: "cover" },
+        { tpl: "quote", kicker: "家长真实反馈", title: "孩子现在每周主动盼着去上课，回家练习也更有章法了！", body: "看得见的阶段目标，让家长陪伴更安心", badge: "—— 在读学员家长", items: [], image_id: null, pan_y: 50, fit: "cover" },
+        { tpl: "qr_end", kicker: "体验预约通道", title: "扫码添加顾问 · 锁定一对一体验时段", body: "私信留「年龄+意向方向」或长按识别二维码咨询课表", badge: "长按识别二维码预约", items: [], image_id: null, pan_y: 50, fit: "cover" },
+      ],
+    },
     blocks: [
       { type: "paragraph", text: "专注的眼神，是课堂上动人的风景 ✨\n很多家长问几岁开始学合适？其实当孩子愿意静下心倾听与表达，就是好的起点。\n本周新开时段仅余少量体验名额，私信留「年龄+方向」为您预留一对一测评时段 👇" },
       { type: "list", ordered: false, items: ["一对一潜能测评｜结合年龄与性格特点定制启蒙路径"] },
@@ -182,7 +210,7 @@ const YXC_STARTERS = [
     desc: "预置 P1 封面 + P2/P3 分页干货图卡（可自由加页换图）+ 独立种草配文与话题标签",
     cta: "生成种草笔记 ›",
     docTitle: "选艺术班不踩坑！进门看这 4 个细节",
-    article: { column: "选班避坑指南", theme: "stp_content_coral", footer: { qr: true, address: true } },
+    article: { column: "选班避坑指南", theme: "stp_content_coral", footer: { qr: true, address: true, logo: true } },
     blocks: [
       { type: "quote", text: "陪孩子试听了多家机构才明白：真正值得长期坚持的课堂看这 4 点" },
       { type: "divider" },
@@ -225,7 +253,7 @@ const YXC_STARTERS = [
     desc: "合一承载「招生喜报主视觉海报」与「演出/开放日礼仪邀请函」，支持一键切换版式导出",
     cta: "生成视觉海报 ›",
     docTitle: "唤醒舞台自信 · 春季艺术潜能测评周",
-    article: { column: "春季招生特辑", event_time: "周六至周日 · 限额预约", theme: "stp_content_salon", footer: { qr: true, address: true } },
+    article: { column: "春季招生特辑", event_time: "周六至周日 · 限额预约", theme: "stp_content_salon", footer: { qr: true, address: true, logo: true } },
     blocks: [
       { type: "quote", text: "在专业陪伴中唤醒热爱，让每一次登台都闪耀从容光芒" },
       { type: "list", ordered: false, items: ["一对一艺术潜能测评与学习规划面谈", "全职导师亲授精品体验课（45 分钟）", "定制个人阶段成长路径与练习指导建议"] },
@@ -247,6 +275,26 @@ function yxcSliceCp(val, max) {
     units += ch.length;
   }
   return out.join("");
+}
+
+function yxcPlainClamp(val, maxCp) {
+  const clean = String(val ?? "").replace(/\r\n?/g, "\n").replace(/[<>]/g, "");
+  return maxCp ? yxcSliceCp(clean, maxCp) : clean;
+}
+
+function yxcSafeInline(val, maxCp = 20000) {
+  const stripped = String(val ?? "").replace(/\r\n?/g, "\n").replace(/[<>]/g, "");
+  const plain = typeof yxInlinePlain === "function" ? yxInlinePlain(stripped) : stripped;
+  if ([...plain].length <= maxCp && stripped.length <= maxCp) return stripped;
+  const cps = [...plain];
+  let hi = Math.min(cps.length, maxCp);
+  const escFn = typeof yxInlineEsc === "function" ? yxInlineEsc : (s) => s;
+  let out = escFn(cps.slice(0, hi).join(""));
+  while (out.length > maxCp && hi > 0) {
+    hi = Math.max(0, hi - Math.max(1, Math.ceil((out.length - maxCp) / 2)));
+    out = escFn(cps.slice(0, hi).join(""));
+  }
+  return out;
 }
 
 function yxcNormType(t) {
@@ -425,6 +473,15 @@ function yxcSceneStarter(x, chType) {
       blocks.push({ type: "heading", text: p, level: 2 }, { type: "paragraph", text: "在此补充「" + p + "」的具体安排、师资亮点或课堂细节，也可用右侧 AI 助手一键生成。" });
     }
   }
+  const momentsCards =
+    type === "moments"
+      ? [
+          { tpl: "cover", kicker: yxcSliceCp("专题 · " + nm, 30), title: yxcSliceCp(nm, 80), body: "每一次认真投入的练习，都在悄悄积蓄发光的力量", badge: "本期开放预约", items: [], image_id: null, pan_y: 50, fit: "cover" },
+          { tpl: "checklist", kicker: "本期重点安排", title: yxcSliceCp(nm + " · 核心亮点", 80), body: "", badge: "精选干货", items: pts.slice(0, 4).map((p) => yxcSliceCp(p + "：补充具体安排与师资亮点", 80)), image_id: null, pan_y: 50, fit: "cover" },
+          { tpl: "photo_caption", kicker: "现场高光记录", title: "专注投入的艺术瞬间", body: "点击上方图片区域上传课堂实拍或往期精彩照片", badge: "实景记录", items: [], image_id: null, pan_y: 50, fit: "cover" },
+          { tpl: "qr_end", kicker: "咨询与名额预约", title: "扫码联系顾问老师 · 获取详细安排", body: "长按识别二维码或直接私信顾问预留时段", badge: "长按识别二维码预约", items: [], image_id: null, pan_y: 50, fit: "cover" },
+        ]
+      : undefined;
   return {
     type,
     packId,
@@ -436,7 +493,8 @@ function yxcSceneStarter(x, chType) {
       column: yxcSliceCp((type === "event_invite" ? "诚挚邀约 · " : "专题 · ") + nm, 20),
       event_time: type === "event_invite" || type === "poster" ? "本周末 · 预约开放中" : "",
       theme: packId,
-      footer: { qr: true, address: true },
+      footer: { qr: true, address: true, logo: true },
+      ...(momentsCards ? { moments_cards: momentsCards } : {}),
     },
   };
 }
@@ -452,7 +510,16 @@ function yxcHydrateDoc(doc) {
 
 async function yxcWriteContent(id, body, version) {
   const saved = id ? await api("content/" + encodeURIComponent(id), "PUT", { ...body, version }) : await api("content", "POST", body);
-  return yxcHydrateDoc(saved);
+  const hydrated = yxcHydrateDoc(saved);
+  if (hydrated?.article && body?.article) {
+    if (body.article.moments_cards !== undefined && hydrated.article.moments_cards === undefined) {
+      hydrated.article.moments_cards = yxClone(body.article.moments_cards);
+    }
+    if (body.article.footer?.logo !== undefined && hydrated.article.footer && hydrated.article.footer.logo === undefined) {
+      hydrated.article.footer.logo = body.article.footer.logo;
+    }
+  }
+  return hydrated;
 }
 
 function yxcOpenNewPicker(onClose) {
@@ -469,7 +536,7 @@ function yxcOpenNewPicker(onClose) {
     await yxContentEditor(null, onClose, {
       type,
       packId,
-      ...(tpl ? { title: tpl.docTitle, blocks: yxClone(tpl.blocks), article: { ...yxClone(tpl.article), theme: packId } } : { article: { theme: packId, footer: { qr: true, address: true } } }),
+      ...(tpl ? { title: tpl.docTitle, blocks: yxClone(tpl.blocks), article: { ...yxClone(tpl.article), theme: packId } } : { article: { theme: packId, footer: { qr: true, address: true, logo: true } } }),
     });
   };
 
@@ -784,8 +851,7 @@ async function yxContentPage(c) {
   let cachedMeta = null;
   const loadListMeta = async () => {
     if (cachedMeta) return cachedMeta;
-    const [profile, brandInfo] = await Promise.all([api("settings/profile").catch(() => null), api("settings/brand").catch(() => null)]);
-    cachedMeta = { profile, brandInfo };
+    cachedMeta = await yxcLoadBrandBundle();
     return cachedMeta;
   };
 
@@ -833,7 +899,7 @@ async function yxContentPage(c) {
         try {
           const [rawFull, info] = await Promise.all([Array.isArray(d.blocks) ? Promise.resolve(d) : api("content/" + encodeURIComponent(d.id)), loadListMeta()]);
           const full = yxcHydrateDoc(yxClone(rawFull));
-          const tmpSt = { doc: full, scenes: scenes.items || [], styles: [], profile: info.profile, brandInfo: info.brandInfo };
+          const tmpSt = { doc: full, scenes: scenes.items || [], styles: [], profile: info.profile, brandInfo: info.brandInfo, extraBrand: info.extraBrand };
           const txt = yxcComposeCopyText(tmpSt);
           if (!txt) return notice("正文还是空的，请先打开编辑补充内容");
           const isArt = yxcNormType(full.type) === "article";
@@ -909,6 +975,7 @@ async function yxContentEditor(id, onClose, preset) {
     undo: [],
     subjects: [],
     sel: null,
+    mCardIdx: 0,
     tab: "article",
     aiTab: "draft",
     aiCollapsed: false,
@@ -918,6 +985,7 @@ async function yxContentEditor(id, onClose, preset) {
     refs: "",
     len: 1200,
     savedAt: null,
+    extraBrand: null,
   };
   shell.yxDispose = () => {
     st.closed = true;
@@ -963,7 +1031,7 @@ async function yxContentEditor(id, onClose, preset) {
           qr_image_id: null,
           ...(preset?.article ? yxClone(preset.article) : {}),
           theme: packId,
-          footer: { qr: true, address: true, ...(preset?.article?.footer || {}) },
+          footer: { qr: true, address: true, logo: true, ...(preset?.article?.footer || {}) },
         },
       };
       if (preset?.blocks?.length || preset?.title) st.dirty = true;
@@ -988,9 +1056,10 @@ async function yxContentEditor(id, onClose, preset) {
 async function yxcRun(st, action, extra, label, rerender, fresh) {
   if (!st.doc.id || st.dirty) await yxcSave(st);
   const body = { content_id: st.doc.id, ...extra, ...(st.aiDeep ? { tier: "deep" } : {}) };
+  if (typeof body.instruction === "string") body.instruction = yxcSliceCp(body.instruction.replace(/[<>]/g, ""), 10000);
   if (YXC_CREATIVE.includes(action)) {
     body.tone = st.tone || "balanced";
-    if (st.refs.trim()) body.references = yxcSliceCp(st.refs.trim(), 8000);
+    if (st.refs.trim()) body.references = yxcSliceCp(st.refs.replace(/[<>]/g, "").trim(), 8000);
   }
   const res = await yxAi("content/" + action, body, fresh);
   const key = action + JSON.stringify(extra.section_key ?? extra.block_index ?? "");
@@ -1017,8 +1086,17 @@ function yxcSectionDone(doc, title) {
   return i >= 0 && !!doc.blocks[i + 1] && doc.blocks[i + 1].type !== "heading";
 }
 
+function yxcMomentsCardsText(doc) {
+  const cards = doc?.article?.moments_cards;
+  if (!Array.isArray(cards) || !cards.length) return "";
+  return cards
+    .map((c) => [c?.kicker, c?.title, c?.body, c?.badge, ...(Array.isArray(c?.items) ? c.items : [])].filter(Boolean).join("\n"))
+    .filter(Boolean)
+    .join("\n");
+}
+
 function yxcBanned(doc) {
-  const text = doc.title + "\n" + yxcText(doc.blocks);
+  const text = doc.title + "\n" + yxcText(doc.blocks) + "\n" + yxcMomentsCardsText(doc);
   return YXC_BANNED.filter((w) => text.includes(w));
 }
 
@@ -1041,7 +1119,7 @@ function yxcTopActions(st, rerender) {
     ];
   }
   if (norm === "moments") {
-    const mCells = yxcMomentsCellList(st).length || 1;
+    const mCells = yxcMomentsEnsureCards(st).length || 1;
     return [
       button("下载宫格配图（" + mCells + "张）", () => yxcExportMomentsGrid(st).catch((e) => notice(e.message || "配图导出失败"))),
       button("复制发圈文案", onCopy, "primary"),
@@ -1050,11 +1128,15 @@ function yxcTopActions(st, rerender) {
   return [button("导出专栏长图", onExp), button("复制到公众号", onCopy, "primary")];
 }
 
-function yxcNormalizeForChannel(doc) {
+function yxcNormalizeForChannel(doc, st) {
   if (!doc) return;
   const norm = yxcNormType(doc.type);
-  if (norm === "moments") yxcMomentsNormalize(doc);
-  else if (norm === "xhs") yxcXhsSync(doc, yxcXhsParse(doc));
+  if (norm === "moments") {
+    yxcMomentsNormalize(doc);
+    if (st) yxcMomentsEnsureCards(st);
+  } else if (norm === "xhs") {
+    yxcXhsSync(doc, yxcXhsParse(doc));
+  }
 }
 
 function yxcRender(shell, st, close, rerender) {
@@ -1068,8 +1150,10 @@ function yxcRender(shell, st, close, rerender) {
   const wasCleanHist = st.hist && yxcSnap(st) === st.hist.cur;
   if (!ro) {
     const nType = yxcNormType(doc.type);
-    if (nType === "moments") yxcMomentsNormalize(doc);
-    else if (nType === "xhs") {
+    if (nType === "moments") {
+      yxcMomentsNormalize(doc);
+      yxcMomentsEnsureCards(st);
+    } else if (nType === "xhs") {
       const xm = yxcXhsParse(doc);
       if (!xm.isCanonical) yxcXhsSync(doc, xm);
     }
@@ -1229,12 +1313,17 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
   left.append(tabs);
 
   if (st.tab === "brand") {
+    const A0 = yxcArticleView(st);
     const s = yxcSection(left, "机构品牌默认项");
     const row = el("div", null, { class: "yxv-brandrow" });
     const sw = el("span", null, { class: "yxv-swatch" });
     sw.style.setProperty("background", yxcActivePack(st).primary);
-    row.append(sw, el("span", (brand?.display_name || "本机构") + " · 当前画布主色"));
-    s.append(row, el("p", "机构默认地址、电话和全局二维码可在“机构设置 · 品牌与图库 / 机构档案”维护；单篇物料也可在“物料设置”页签里单独覆盖。", { class: "v-muted" }));
+    row.append(sw, el("span", A0.orgName + " · 当前画布主色"));
+    s.append(
+      row,
+      el("p", (A0.logoSrc ? "已加载机构高清 Logo；" : "当前使用品牌简称徽章（" + A0.logoMark + "）；") + (A0.hasQr ? A0.qrSourceLabel + "。" : "机构尚未上传全局默认二维码。"), { class: "v-muted" }),
+      el("p", "机构默认地址、电话、Logo 与全局二维码可在“机构设置 · 品牌与图库 / 机构档案”维护；单篇物料也可在“物料设置”页签里单独覆盖。", { class: "v-muted" }),
+    );
     s.append(globalThis.ChannelV2.link("去品牌与图库", () => (location.hash = "inst-brand")));
     yxcStyles(yxcSection(left, "视觉风格模板", el("small", "4 套主题", { class: "v-muted" })), st, ro, mark, rerender);
     return;
@@ -1251,7 +1340,7 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
       if (on) return;
       yxcHistCommit(st);
       doc.type = k;
-      yxcNormalizeForChannel(doc);
+      yxcNormalizeForChannel(doc, st);
       st.sel = null;
       st.results = [];
       mark();
@@ -1268,95 +1357,182 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
   // 2. 四套视觉风格模板
   yxcStyles(yxcSection(left, "视觉风格模板", el("small", "实时换肤", { class: "v-muted" })), st, ro, mark, rerender);
 
-  // 3. 当前选中内容块控制
+  // 3. 当前选中内容块控制 / 朋友圈单图文案与排版双联表单
   const s1 = el("section", null, { class: "yxv-sec" });
   const h1 = el("div", null, { class: "yxv-sec-h" });
-  const b = st.sel != null ? doc.blocks[st.sel] : null;
-  h1.append(el("h3", b ? "选中：" + (YXC_BLOCKS.find((x) => x[0] === b.type)?.[1] || "") : "选中：无"));
-  s1.append(h1);
-  if (b && !ro && (normT === "article" || normT === "poster")) {
-    if (b.type === "heading") {
-      const lvBar = el("div", null, { class: "yxv-seg yxv-seg-full" });
-      for (const [lv, label] of [
-        [2, "二级标题"],
-        [3, "三级小标"],
-      ]) {
-        const lb = el("button", label, { type: "button", "aria-pressed": String((b.level || 2) === lv) });
-        lb.addEventListener("click", () => {
-          yxcHistCommit(st);
-          b.level = lv;
-          mark();
-          yxcHistCommit(st);
-          rerender();
-        });
-        lvBar.append(lb);
-      }
-      s1.append(lvBar);
-    } else if (b.type === "list") {
-      const ordBar = el("div", null, { class: "yxv-seg yxv-seg-full" });
-      for (const [ord, label] of [
-        [false, "无序列表"],
-        [true, "编号列表"],
-      ]) {
-        const ob = el("button", label, { type: "button", "aria-pressed": String(!!b.ordered === ord) });
-        ob.addEventListener("click", () => {
-          yxcHistCommit(st);
-          b.ordered = ord;
-          mark();
-          yxcHistCommit(st);
-          rerender();
-        });
-        ordBar.append(ob);
-      }
-      s1.append(ordBar);
-    }
-    const mv = (d) => {
-      const j = st.sel + d;
-      if (j < 0 || j >= doc.blocks.length) return;
-      yxcHistCommit(st);
-      [doc.blocks[st.sel], doc.blocks[j]] = [doc.blocks[j], doc.blocks[st.sel]];
-      st.sel = j;
-      mark();
-      yxcHistCommit(st);
-      rerender();
+  if (normT === "moments") {
+    const mCards = yxcMomentsEnsureCards(st);
+    const mIdx = Math.max(0, Math.min(mCards.length - 1, st.mCardIdx || 0));
+    st.mCardIdx = mIdx;
+    const mCard = mCards[mIdx];
+    h1.append(el("h3", "单图文案与排版 · 第 " + (mIdx + 1) + " / " + mCards.length + " 张"));
+    s1.append(h1);
+    const insp = el("div", null, { class: "yxc-mleft-inspector" });
+    const addField = (label, ctrl) => {
+      const f = el("label", null, { class: "yxv-field" });
+      f.append(el("small", label, { class: "v-muted" }), ctrl);
+      insp.append(f);
     };
-    const del = button("删除", () => {
+    const tplSel = el("select", null, { "aria-label": "当前单图版式模板", "data-mfield": "tpl" });
+    for (const tp of YXC_MOMENTS_TPLS) {
+      tplSel.append(el("option", tp.label + " · " + tp.desc, { value: tp.id }));
+    }
+    tplSel.value = mCard.tpl;
+    tplSel.disabled = ro;
+    tplSel.addEventListener("change", () => {
       yxcHistCommit(st);
-      doc.blocks.splice(st.sel, 1);
-      st.sel = null;
+      yxcMomentsSwitchCardTpl(st, mIdx, tplSel.value);
       mark();
       yxcHistCommit(st);
       rerender();
     });
-    del.classList.add("yxv-danger");
-    const ops = el("div", null, { class: "yxv-btnrow" });
-    if (b.type === "image") {
-      ops.append(
-        button("更换图片", () =>
-          yxcPickImage(st, (imgId) => {
+    addField("第 " + (mIdx + 1) + " 张版式模板", tplSel);
+
+    const mkCardInp = (field, val, ph, maxLen) => {
+      const inp = el("input", null, { type: "text", value: val || "", placeholder: ph, maxlength: String(maxLen), "data-mfield": field });
+      inp.disabled = ro;
+      inp.addEventListener("input", () => {
+        mCard[field] = yxcPlainClamp(inp.value, maxLen).replace(/\s*\n\s*/g, " ");
+        if (inp.value !== mCard[field]) inp.value = mCard[field];
+        yxcMomentsSync(st);
+        mark();
+        if (syncCanvasOnly) syncCanvasOnly();
+      });
+      return inp;
+    };
+    addField("眉题 / 栏目胶囊", mkCardInp("kicker", mCard.kicker, "如：课堂高光瞬间 / 核心亮点", 30));
+    addField("单图主标题", mkCardInp("title", mCard.title, "点击输入这张方图的主标题", 80));
+
+    if (mCard.tpl === "checklist") {
+      const itemsTa = yxcArea(
+        (mCard.items || []).join("\n"),
+        "要点清单（每行一条，最多4条）",
+        (v) => {
+          mCard.items = String(v || "")
+            .split("\n")
+            .slice(0, 4)
+            .map((x) => yxcPlainClamp(x, 80));
+          yxcMomentsSync(st);
+          mark();
+          if (syncCanvasOnly) syncCanvasOnly();
+        },
+        ro,
+        4,
+        { maxLen: 340, stripAngles: true },
+      );
+      itemsTa.dataset.mfield = "items";
+      itemsTa.placeholder = "每行一条核心要点（最多 4 条，每条不超过 80 字）";
+      addField("要点清单（每行一条，最多 4 条）", itemsTa);
+    } else {
+      const bodyTa = yxcArea(
+        mCard.body || "",
+        "单图说明或图注文案",
+        (v) => {
+          mCard.body = yxcPlainClamp(v, 300);
+          yxcMomentsSync(st);
+          mark();
+          if (syncCanvasOnly) syncCanvasOnly();
+        },
+        ro,
+        3,
+        { maxLen: 300, stripAngles: true },
+      );
+      bodyTa.dataset.mfield = "body";
+      bodyTa.placeholder = mCard.tpl === "qr_end" ? "如：顾问电话、微信号或校区地址" : "补充副标导语、实拍图注或细节说明";
+      addField(mCard.tpl === "photo_caption" ? "实拍图注说明" : mCard.tpl === "qr_end" ? "预约联系方式说明" : "副标导语 / 补充说明", bodyTa);
+    }
+
+    const badgeLabel = mCard.tpl === "metric" ? "超大焦点数字 / 奖项" : mCard.tpl === "quote" ? "口碑署名" : mCard.tpl === "qr_end" ? "底部扫码引导语" : "左下角标胶囊";
+    const badgePh = mCard.tpl === "metric" ? "如：98% / 一等奖 / 限 12 席" : mCard.tpl === "quote" ? "如：—— 学员家长真实反馈" : mCard.tpl === "qr_end" ? "长按识别二维码预约" : "如：本周体验开放";
+    addField(badgeLabel, mkCardInp("badge", mCard.badge, badgePh, 30));
+    s1.append(insp);
+    s1.append(el("p", "可直接点击中间 1:1 大画布改字或拖拽照片焦点，也可在此表单修改，两侧实时同步。", { class: "v-muted" }));
+  } else {
+    const b = st.sel != null ? doc.blocks[st.sel] : null;
+    h1.append(el("h3", b ? "选中：" + (YXC_BLOCKS.find((x) => x[0] === b.type)?.[1] || "") : "选中：无"));
+    s1.append(h1);
+    if (b && !ro && (normT === "article" || normT === "poster")) {
+      if (b.type === "heading") {
+        const lvBar = el("div", null, { class: "yxv-seg yxv-seg-full" });
+        for (const [lv, label] of [
+          [2, "二级标题"],
+          [3, "三级小标"],
+        ]) {
+          const lb = el("button", label, { type: "button", "aria-pressed": String((b.level || 2) === lv) });
+          lb.addEventListener("click", () => {
             yxcHistCommit(st);
-            b.image_id = imgId;
+            b.level = lv;
             mark();
             yxcHistCommit(st);
             rerender();
-          }),
-        ),
-      );
+          });
+          lvBar.append(lb);
+        }
+        s1.append(lvBar);
+      } else if (b.type === "list") {
+        const ordBar = el("div", null, { class: "yxv-seg yxv-seg-full" });
+        for (const [ord, label] of [
+          [false, "无序列表"],
+          [true, "编号列表"],
+        ]) {
+          const ob = el("button", label, { type: "button", "aria-pressed": String(!!b.ordered === ord) });
+          ob.addEventListener("click", () => {
+            yxcHistCommit(st);
+            b.ordered = ord;
+            mark();
+            yxcHistCommit(st);
+            rerender();
+          });
+          ordBar.append(ob);
+        }
+        s1.append(ordBar);
+      }
+      const mv = (d) => {
+        const j = st.sel + d;
+        if (j < 0 || j >= doc.blocks.length) return;
+        yxcHistCommit(st);
+        [doc.blocks[st.sel], doc.blocks[j]] = [doc.blocks[j], doc.blocks[st.sel]];
+        st.sel = j;
+        mark();
+        yxcHistCommit(st);
+        rerender();
+      };
+      const del = button("删除", () => {
+        yxcHistCommit(st);
+        doc.blocks.splice(st.sel, 1);
+        st.sel = null;
+        mark();
+        yxcHistCommit(st);
+        rerender();
+      });
+      del.classList.add("yxv-danger");
+      const ops = el("div", null, { class: "yxv-btnrow" });
+      if (b.type === "image") {
+        ops.append(
+          button("更换图片", () =>
+            yxcPickImage(st, (imgId) => {
+              yxcHistCommit(st);
+              b.image_id = imgId;
+              mark();
+              yxcHistCommit(st);
+              rerender();
+            }),
+          ),
+        );
+      }
+      ops.append(button("上移", () => mv(-1)), button("下移", () => mv(1)), del);
+      s1.append(ops);
     }
-    ops.append(button("上移", () => mv(-1)), button("下移", () => mv(1)), del);
-    s1.append(ops);
-  }
-  s1.append(
-    el(
-      "p",
-      normT === "moments"
-        ? "在中间直接修改不折叠短文案与 1:1 九宫格方图；每格均支持调序、换图与单张下载。"
-        : normT === "xhs"
+    s1.append(
+      el(
+        "p",
+        normT === "xhs"
           ? "在中间自由增删 P1–P9 图卡并点击卡面文字直接修改，下方独立编辑种草配文与话题。"
           : "点击画布中任意标题、段落、列表或表格即可直接编辑，顶部“插入”会加在选中块下方。",
-      { class: "v-muted" },
-    ),
-  );
+        { class: "v-muted" },
+      ),
+    );
+  }
   left.append(s1);
 
   // 4. 封面主图与本单联系信息（全部 4 大渠道全面开放）
@@ -1371,7 +1547,9 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
     const i = el("input", null, { type: "text", value: val || "", placeholder: ph, maxlength: String(maxLen) });
     i.disabled = ro;
     i.addEventListener("input", () => {
-      set(yxcSliceCp(i.value, maxLen));
+      const clean = yxcSliceCp(i.value.replace(/[<>]/g, ""), maxLen);
+      if (i.value !== clean) i.value = clean;
+      set(clean);
       mark();
       if (syncCanvasOnly) syncCanvasOnly();
       else yxcRefreshMeta(st);
@@ -1386,18 +1564,36 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
   const hb = el("div", null, { class: "yxv-btnrow" });
   if (!ro) {
     if (normT === "moments") {
-      const mTotal = yxcMomentsCellList(st).length;
+      const mCards = yxcMomentsEnsureCards(st);
+      const hasEmptySlot = mCards.some((c) => c.tpl === "photo_caption" && !c.image_id);
       const addMPhoto = button("＋ 添加实拍图", () =>
         yxcPickImage(st, (imgId) => {
           yxcHistCommit(st);
-          yxcMomentsNormalize(doc);
-          doc.blocks.push({ type: "image", image_id: imgId, caption: "" });
+          const curCards = yxcMomentsEnsureCards(st);
+          const curActive = curCards[st.mCardIdx || 0];
+          if (curActive && (curActive.tpl === "photo_caption" || curActive.tpl === "cover") && !curActive.image_id) {
+            curActive.image_id = imgId;
+          } else {
+            const emptyIdx = curCards.findIndex((c) => c.tpl === "photo_caption" && !c.image_id);
+            if (emptyIdx >= 0) {
+              curCards[emptyIdx].image_id = imgId;
+              st.mCardIdx = emptyIdx;
+            } else if (curCards.length < 9) {
+              const nextCard = yxcMomentsDefaultCard("photo_caption", doc, A);
+              nextCard.image_id = imgId;
+              const qrAt = curCards.findIndex((c) => c.tpl === "qr_end");
+              const insAt = qrAt >= 0 ? qrAt : curCards.length;
+              curCards.splice(insAt, 0, nextCard);
+              st.mCardIdx = insAt;
+            }
+          }
+          yxcMomentsSync(st);
           mark();
           yxcHistCommit(st);
           rerender();
         }),
       );
-      addMPhoto.disabled = mTotal >= 9;
+      addMPhoto.disabled = mCards.length >= 9 && !hasEmptySlot;
       hb.append(addMPhoto);
     } else {
       hb.append(
@@ -1427,7 +1623,7 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
   hr.append(hb);
   s2.append(hr);
 
-  row("署名 / 主办方", txt(doc.article?.author, brand?.display_name || "机构名称", (v) => (yxcArt(st).author = yxcSliceCp(v, 20)), 20));
+  row("署名 / 主办方", txt(doc.article?.author, A.orgName || "机构名称", (v) => (yxcArt(st).author = yxcSliceCp(v, 20)), 20));
 
   const date = el("input", null, { type: "date", value: doc.article?.publish_date || "" });
   date.disabled = ro;
@@ -1444,12 +1640,48 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
   row("本单联系电话 / 微信", txt(doc.article?.contact_phone, st.profile?.contact_phone || "默认引用机构电话", (v) => (yxcArt(st).contact_phone = v), 60));
   row("本单校区 / 场馆地址", txt(doc.article?.address, st.profile?.address || "默认引用机构地址", (v) => (yxcArt(st).address = v), 200));
 
-  const qrRow = el("div", null, { class: "yxv-field" });
-  qrRow.append(el("small", "本单专属二维码", { class: "v-muted" }));
-  const qrBtns = el("div", null, { class: "yxv-btnrow" });
+  // 机构品牌 Logo 与二维码自动带入预览卡
+  const brandAssetCard = el("div", null, { class: "yxc-brand-asset-card" });
+  const logoAssetRow = el("div", null, { class: "yxc-brand-asset-row is-logo" });
+  const logoThumb = el("div", null, { class: "yxc-brand-asset-thumb" });
+  const logoMono = el("span", A.logoMark, { class: "yxc-logo-monogram" });
+  if (A.logoSrc) {
+    logoMono.hidden = true;
+    const lgIm = el("img", null, { src: A.logoSrc, alt: A.orgName, class: "yxc-brand-logo-img" });
+    lgIm.style.setProperty("width", "100%");
+    lgIm.style.setProperty("height", "100%");
+    lgIm.style.setProperty("object-fit", "contain");
+    lgIm.addEventListener("error", () => {
+      lgIm.remove();
+      logoMono.hidden = false;
+    });
+    logoThumb.append(lgIm, logoMono);
+  } else {
+    logoThumb.append(logoMono);
+  }
+  const logoMeta = el("div", null, { class: "yxc-brand-asset-meta" });
+  logoMeta.append(el("strong", A.orgName), el("small", "全渠道自动展示机构 Logo", { class: "v-muted" }));
+  logoAssetRow.append(logoThumb, logoMeta);
+
+  const qrAssetRow = el("div", null, { class: "yxc-brand-asset-row is-qr" });
+  const qrThumb = el("div", null, { class: "yxc-brand-qr-thumb" + (A.hasQr ? "" : " is-empty") });
+  if (A.hasQr) {
+    const qIm = el("img", null, { src: A.qrSrc, alt: "咨询二维码" });
+    qIm.style.setProperty("width", "48px");
+    qIm.style.setProperty("height", "48px");
+    qIm.style.setProperty("object-fit", "contain");
+    qrThumb.append(qIm);
+  } else {
+    qrThumb.append(el("span", "待传码"));
+  }
+  const qrMeta = el("div", null, { class: "yxc-brand-asset-meta" });
+  const qrBadgeText = A.hasQr ? (A.isCustomQr ? "当前：本单专属二维码" : "已自动填入机构默认二维码") : "机构尚未上传默认码，点击上传本单二维码";
+  const qrBadgeTone = A.hasQr ? (A.isCustomQr ? "is-custom" : "is-auto") : "is-missing";
+  qrMeta.append(el("span", qrBadgeText, { class: "yxc-qr-status-badge " + qrBadgeTone }));
   if (!ro) {
+    const qrBtns = el("div", null, { class: "yxv-btnrow" });
     qrBtns.append(
-      button("上传 / 更换本单二维码", () =>
+      button(A.hasQr ? "更换本单二维码" : "上传本单二维码", () =>
         yxcPickImage(st, (imgId) => {
           yxcHistCommit(st);
           yxcArt(st).qr_image_id = imgId;
@@ -1459,9 +1691,9 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
         }),
       ),
     );
-    if (doc.article?.qr_image_id) {
+    if (A.isCustomQr) {
       qrBtns.append(
-        button("恢复机构默认二维码", () => {
+        button("恢复机构默认码", () => {
           yxcHistCommit(st);
           yxcArt(st).qr_image_id = null;
           mark();
@@ -1470,14 +1702,17 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
         }),
       );
     }
+    qrMeta.append(qrBtns);
   }
-  qrRow.append(qrBtns);
-  s2.append(qrRow);
+  qrAssetRow.append(qrThumb, qrMeta);
+  brandAssetCard.append(logoAssetRow, qrAssetRow);
+  s2.append(brandAssetCard);
 
-  // 5. 底栏附加开关
-  const s3 = yxcSection(left, "底栏转化区显示");
+  // 5. 底栏与品牌展示
+  const s3 = yxcSection(left, "底栏与品牌展示");
   for (const [k, t, src] of [
-    ["qr", "显示二维码", doc.article?.qr_image_id ? "本单专属" : "默认品牌二维码"],
+    ["logo", "展示机构品牌 Logo", A.logoSrc ? "机构高清 Logo" : "品牌简称徽章"],
+    ["qr", "显示二维码", A.isCustomQr ? "本单专属二维码" : A.hasQr ? "已自动带入机构二维码" : "待上传二维码"],
     ["address", "显示地址与电话", doc.article?.address || doc.article?.contact_phone ? "本单专属" : "默认机构档案"],
   ]) {
     const r = el("label", null, { class: "yxv-kv yxv-toggle" });
@@ -1485,9 +1720,11 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
     c.checked = A.footer[k] !== false;
     c.disabled = ro;
     c.addEventListener("change", () => {
+      yxcHistCommit(st);
       const a = yxcArt(st);
-      a.footer = { ...(a.footer || { qr: true, address: true }), [k]: c.checked };
+      a.footer = { qr: true, address: true, logo: true, ...(a.footer || {}), [k]: c.checked };
       mark();
+      yxcHistCommit(st);
       rerender();
     });
     const tx = el("span");
@@ -1496,26 +1733,67 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
     s3.append(r);
   }
   const miss = [];
-  if (A.footer.qr !== false && !A.qrId) miss.push("尚未配置二维码（可点上方按钮直接上传）");
+  if (A.footer.qr !== false && !A.hasQr) miss.push("尚未配置二维码（可点上方按钮直接上传）");
   if (A.footer.address !== false && !A.address && !A.contactPhone) miss.push("尚未填写本单或机构地址电话");
-  s3.append(el("p", miss.length ? miss.join("；") + "。" : "画布与导出高清图均会自动同步以上联系信息与二维码。", { class: miss.length ? "yxv-note-warn" : "v-muted" }));
+  s3.append(el("p", miss.length ? miss.join("；") + "。" : "画布与导出高清图均会自动同步机构品牌 Logo、二维码与联系信息。", { class: miss.length ? "yxv-note-warn" : "v-muted" }));
 }
 
 const shellRef = () => document.querySelector(".yxv-editor") || document.body;
 
+function yxcGalleryUrl(id) {
+  return id ? base + "api/gallery/" + encodeURIComponent(id) + "/file" : "";
+}
+
+function yxcResolveAssetUrl(rawUrl) {
+  const u = String(rawUrl || "").trim();
+  if (!u) return "";
+  if (/^(data:image\/|blob:|https?:\/\/|\/)/i.test(u)) return u;
+  return base + u.replace(/^\/+/, "");
+}
+
 function yxcArticleView(st) {
-  const doc = st.doc,
+  const doc = st.doc || {},
     a = doc.article;
   const scene = (st.scenes || []).find((x) => x.id === doc.scene);
-  const legacyHead = a == null && doc.type === "article" && doc.blocks[0]?.type === "image" ? doc.blocks[0] : null;
+  const legacyHead = a == null && doc.type === "article" && doc.blocks?.[0]?.type === "image" ? doc.blocks[0] : null;
   const sceneLabel = scene ? String(scene.name || "").trim() : yxcTypeName(doc.type);
   const columnDefault = yxcSliceCp((doc.type === "event_invite" ? "诚挚邀约 · " : "招生 · ") + sceneLabel, 20);
+
+  let qrSrc = "";
+  let isCustomQr = false;
+  let qrSourceLabel = "尚未配置二维码";
+  if (a?.qr_image_id) {
+    qrSrc = yxcGalleryUrl(a.qr_image_id);
+    isCustomQr = true;
+    qrSourceLabel = "本单专属二维码";
+  } else if (st.brandInfo?.qr_url) {
+    qrSrc = yxcResolveAssetUrl(st.brandInfo.qr_url);
+    isCustomQr = false;
+    qrSourceLabel = "已自动带入机构二维码";
+  } else if (st.brandInfo?.qr_image_id) {
+    qrSrc = yxcGalleryUrl(st.brandInfo.qr_image_id);
+    isCustomQr = false;
+    qrSourceLabel = "已自动带入机构二维码";
+  } else if (st.extraBrand?.qrUrl || globalThis.brand?.consultant_qr) {
+    qrSrc = yxcResolveAssetUrl(st.extraBrand?.qrUrl || globalThis.brand?.consultant_qr);
+    isCustomQr = false;
+    qrSourceLabel = "已自动带入机构二维码";
+  }
+
+  const logoSrc = yxcResolveAssetUrl(st.brandInfo?.logo || globalThis.brand?.logo || st.extraBrand?.logoUrl || "");
+  const orgName = yxcSliceCp(a?.author || st.brandInfo?.name || globalThis.brand?.display_name || st.extraBrand?.name || "艺术教育中心", 20);
+  const logoMark = Array.from(orgName.replace(/\s+/g, "")).slice(0, 2).join("") || "艺星";
+
   return {
     legacyHead,
     headerId: a == null ? legacyHead?.image_id || null : a.header_image_id || null,
     columnDefault,
     column: yxcSliceCp(a?.column || columnDefault, 20),
-    author: yxcSliceCp(a?.author || brand?.display_name || "艺术教育中心", 20),
+    orgName,
+    author: orgName,
+    logoSrc,
+    hasLogo: Boolean(logoSrc),
+    logoMark,
     date: String(a?.publish_date || doc.updated_at || new Date().toISOString()).slice(0, 10).replaceAll("-", "."),
     eventTime: String(a?.event_time || "").trim(),
     contactName: String(a?.contact_name || "").trim(),
@@ -1524,9 +1802,67 @@ function yxcArticleView(st) {
     classHours: String(st.profile?.class_hours || "").trim(),
     qrOverrideId: a?.qr_image_id || null,
     qrId: a?.qr_image_id || st.brandInfo?.qr_image_id || null,
+    qrSrc,
+    hasQr: Boolean(qrSrc),
+    isCustomQr,
+    qrSourceLabel,
     theme: yxcActivePackId(doc),
-    footer: { qr: a?.footer?.qr !== false, address: a?.footer?.address !== false },
+    footer: { qr: a?.footer?.qr !== false, address: a?.footer?.address !== false, logo: a?.footer?.logo !== false },
   };
+}
+
+function yxcBrandLockupDom(AV, variantOrOpts = "bar") {
+  const opts = typeof variantOrOpts === "string" ? { variant: variantOrOpts } : variantOrOpts || {};
+  const variant = opts.variant || "bar";
+  if (AV.footer?.logo === false && !opts.force) return null;
+  const wrap = el("div", null, {
+    class: "yxc-brand-lockup is-" + variant + (opts.inverse ? " is-inverse" : ""),
+  });
+  const badge = el("span", null, { class: "yxc-brand-badge" });
+  const mono = el("span", AV.logoMark || "艺星", { class: "yxc-brand-monogram" });
+  if (AV.logoSrc) {
+    mono.hidden = true;
+    const im = el("img", null, { src: AV.logoSrc, alt: AV.orgName || "机构 Logo", class: "yxc-brand-logo-img" });
+    im.style.setProperty("width", "100%");
+    im.style.setProperty("height", "100%");
+    im.style.setProperty("max-height", "none");
+    im.style.setProperty("object-fit", "contain");
+    im.style.setProperty("display", "block");
+    im.addEventListener("error", () => {
+      im.remove();
+      mono.hidden = false;
+    });
+    badge.append(im, mono);
+  } else {
+    badge.append(mono);
+  }
+  wrap.append(badge);
+  if (!opts.badgeOnly) {
+    const textWrap = el("span", null, { class: "yxc-brand-text" });
+    if (opts.editableAuthor) {
+      const { st, ro, mark } = opts.editableAuthor;
+      const orgNode = yxcPlainEditable(
+        "span",
+        AV.orgName,
+        "机构名称",
+        (v) => {
+          yxcArt(st).author = yxcSliceCp(v, 20);
+          mark();
+        },
+        ro,
+        "yxc-brand-orgname yxc-poster-brand",
+        20,
+      );
+      textWrap.append(orgNode);
+    } else {
+      textWrap.append(el("span", AV.orgName, { class: "yxc-brand-orgname" }));
+    }
+    if (opts.subText) {
+      textWrap.append(el("small", opts.subText, { class: "yxc-brand-sub" }));
+    }
+    wrap.append(textWrap);
+  }
+  return wrap;
 }
 
 function yxcArt(st) {
@@ -1544,14 +1880,14 @@ function yxcArt(st) {
       address: "",
       qr_image_id: null,
       theme: yxcActivePackId(doc),
-      footer: { qr: true, address: true },
+      footer: { qr: true, address: true, logo: true },
     };
     if (legacy) {
       doc.blocks.shift();
       if (st.sel != null) st.sel = st.sel > 0 ? st.sel - 1 : null;
     }
   } else {
-    doc.article.footer ||= { qr: true, address: true };
+    doc.article.footer = { qr: true, address: true, logo: true, ...(doc.article.footer || {}) };
   }
   return doc.article;
 }
@@ -1560,6 +1896,9 @@ function yxcRefreshMeta(st) {
   const A = yxcArticleView(st);
   const m = shellRef().querySelector(".yxv-art-meta");
   if (m) m.textContent = A.author + " · " + A.date + (A.eventTime ? " · " + A.eventTime : "");
+  for (const org of shellRef().querySelectorAll(".yxc-brand-orgname")) {
+    if (document.activeElement !== org) org.textContent = A.orgName;
+  }
   const e = shellRef().querySelector(".yxc-mast-col, .yxc-poster-pill");
   if (e && document.activeElement !== e) e.textContent = A.column;
 }
@@ -1727,7 +2066,7 @@ function yxcSwitchPosterLayout(st, targetMode, mark, rerender) {
       { type: "list", ordered: false, items: ["一对一艺术潜能测评与规划面谈", "全职导师亲授精品体验课", "定制阶段成长路径与练习指导建议"] },
     ];
   }
-  yxcNormalizeForChannel(doc);
+  yxcNormalizeForChannel(doc, st);
   st.sel = null;
   mark();
   yxcHistCommit(st);
@@ -1781,7 +2120,7 @@ function yxcMomentsFoldStat(raw) {
 function yxcMomentsNormalize(doc) {
   if (!doc || yxcNormType(doc.type) !== "moments") return { copyIdx: 0, gridIdxs: [] };
   doc.blocks ||= [];
-  const maxGrid = doc.article?.footer?.qr === false ? 9 : 8;
+  const maxGrid = Array.isArray(doc.article?.moments_cards) && doc.article.moments_cards.length ? 9 : doc.article?.footer?.qr === false ? 9 : 8;
   const alreadyNorm =
     !doc.article?.header_image_id &&
     doc.blocks.length >= 1 &&
@@ -1789,6 +2128,16 @@ function yxcMomentsNormalize(doc) {
     doc.blocks.length - 1 <= maxGrid &&
     doc.blocks.slice(1).every((b) => (b.type === "image" && b.image_id) || (b.type === "list" && b.ordered === false && Array.isArray(b.items) && b.items.length === 1));
   if (alreadyNorm) {
+    doc.blocks[0].text = yxcSafeInline(doc.blocks[0].text ?? "", 20000);
+    for (let i = 1; i < doc.blocks.length; i++) {
+      const b = doc.blocks[i];
+      if (b.type === "image") {
+        b.caption = yxcSafeInline(b.caption ?? "", 1000);
+      } else if (b.type === "list") {
+        const cleaned = yxcSafeInline(b.items?.[0] ?? "", 3000);
+        b.items = [yxInlinePlain(cleaned).trim() ? cleaned : "亮点聚焦"];
+      }
+    }
     return {
       copyIdx: 0,
       gridIdxs: doc.blocks.slice(1).map((_, idx) => idx + 1),
@@ -1803,60 +2152,473 @@ function yxcMomentsNormalize(doc) {
   for (const b of doc.blocks) {
     if (!b) continue;
     if (b.type === "image" && b.image_id) {
-      gridBlocks.push({ type: "image", image_id: b.image_id, caption: b.caption || "" });
+      gridBlocks.push({ type: "image", image_id: b.image_id, caption: yxcSafeInline(b.caption || "", 1000) });
     } else if (b.type === "list") {
       for (const it of b.items || []) {
-        const clean = String(it ?? "").trim();
-        if (clean) gridBlocks.push({ type: "list", ordered: false, items: [clean] });
+        const clean = yxcSafeInline(String(it ?? "").trim(), 3000);
+        if (yxInlinePlain(clean).trim()) gridBlocks.push({ type: "list", ordered: false, items: [clean] });
       }
     } else if (b.type === "table") {
       for (const r of (b.rows || []).slice(1)) {
-        const ln = r.map((c) => yxInlinePlain(c).trim()).filter(Boolean).join("｜");
-        if (ln) gridBlocks.push({ type: "list", ordered: false, items: [ln] });
+        const ln = r
+          .map((c) => yxInlinePlain(c).replace(/[<>]/g, "").trim())
+          .filter(Boolean)
+          .join("｜");
+        const cleanLn = yxcSafeInline(ln, 3000);
+        if (yxInlinePlain(cleanLn).trim()) gridBlocks.push({ type: "list", ordered: false, items: [cleanLn] });
       }
     } else if (b.type === "heading") {
-      const clean = yxInlinePlain(b.text).trim();
+      const clean = yxInlinePlain(b.text).replace(/[<>]/g, "").trim();
       if (clean === "小红书配文" || /^0\d\s+核心(干货|要点)/.test(clean)) continue;
       if (clean) copyLines.push(clean);
     } else if (b.type === "paragraph" || b.type === "quote") {
-      const clean = yxInlinePlain(b.text || "").trim();
+      const clean = yxInlinePlain(b.text || "").replace(/[<>]/g, "").trim();
       if (clean) copyLines.push(clean);
     }
   }
   const capped = gridBlocks.slice(0, maxGrid);
-  doc.blocks = [{ type: "paragraph", text: copyLines.join("\n") }, ...capped];
+  const mergedCopy = yxcSafeInline(copyLines.join("\n"), 20000);
+  doc.blocks = [{ type: "paragraph", text: mergedCopy }, ...capped];
   return {
     copyIdx: 0,
     gridIdxs: capped.map((_, idx) => idx + 1),
   };
 }
 
-function yxcMomentsCellList(st) {
-  const doc = st.doc;
-  const AV = yxcArticleView(st);
-  const blocks = doc?.blocks || [];
-  const cells = [];
-  if (doc?.article?.header_image_id) {
-    cells.push({ kind: "photo", imageId: doc.article.header_image_id, caption: "" });
+const YXC_MOMENTS_TPL_IDS = new Set(YXC_MOMENTS_TPLS.map((x) => x.id));
+
+function yxcCleanMomentsCard(raw, fallbackTpl = "cover", trimStrings = false) {
+  const tpl = YXC_MOMENTS_TPL_IDS.has(raw?.tpl) ? raw.tpl : YXC_MOMENTS_TPL_IDS.has(fallbackTpl) ? fallbackTpl : "cover";
+  const cleanLine = (v, max) => {
+    const s = yxcPlainClamp(String(v ?? "").replace(/\s*\n\s*/g, " "), max);
+    return trimStrings ? s.trim() : s;
+  };
+  const cleanMulti = (v, max) => {
+    const s = yxcPlainClamp(String(v ?? ""), max);
+    return trimStrings ? s.trim() : s;
+  };
+  const rawItems = Array.isArray(raw?.items) ? raw.items.slice(0, 4) : [];
+  const items = rawItems.map((it) => cleanLine(it, 80));
+  const finalItems = trimStrings ? items.filter(Boolean) : items;
+  const imgRaw = typeof raw?.image_id === "string" ? raw.image_id.trim() : "";
+  const panNum = Number(raw?.pan_y);
+  return {
+    tpl,
+    kicker: cleanLine(raw?.kicker, 30),
+    title: cleanLine(raw?.title, 80),
+    body: cleanMulti(raw?.body, 300),
+    badge: cleanLine(raw?.badge, 30),
+    items: finalItems,
+    image_id: imgRaw ? yxcSliceCp(imgRaw.replace(/[<>]/g, ""), 100) : null,
+    pan_y: Number.isFinite(panNum) ? Math.max(0, Math.min(100, Math.round(panNum))) : 50,
+    fit: raw?.fit === "contain" ? "contain" : "cover",
+  };
+}
+
+function yxcMomentsDefaultCard(tpl, doc, AV) {
+  const col = yxcPlainClamp(AV?.column || "课堂高光瞬间", 30);
+  const docTitle = yxcPlainClamp(doc?.title || "唤醒热爱 · 见证每一次成长蜕变", 80);
+  const contactLine = [
+    AV?.contactName ? "顾问：" + AV.contactName : "",
+    AV?.contactPhone ? "电话/微信：" + AV.contactPhone : "",
+    AV?.address ? "校区：" + AV.address : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  if (tpl === "photo_caption") {
+    return yxcCleanMomentsCard({
+      tpl: "photo_caption",
+      kicker: "课堂实景纪实",
+      title: "专注投入的课堂瞬间",
+      body: "在耐心示范与温暖鼓励中，保护孩子的好奇心与表达欲",
+      badge: "实拍记录",
+    });
   }
-  for (const b of blocks) {
+  if (tpl === "checklist") {
+    return yxcCleanMomentsCard({
+      tpl: "checklist",
+      kicker: "核心亮点速览",
+      title: "为什么家长放心选择我们",
+      body: "",
+      badge: "体系化美育",
+      items: ["一对一艺术潜能测评与学情规划", "全职导师精品小班精细化指导", "每次课后透明反馈与阶段沙龙展演"],
+    });
+  }
+  if (tpl === "quote") {
+    return yxcCleanMomentsCard({
+      tpl: "quote",
+      kicker: "家长口碑与初心",
+      title: "孩子现在每周主动盼着来上课，登台表现也越来越大方自信！",
+      body: "把扎实基本功融入审美启发，让每一次进步都被看见",
+      badge: "—— 学员家长真实反馈",
+    });
+  }
+  if (tpl === "metric") {
+    return yxcCleanMomentsCard({
+      tpl: "metric",
+      kicker: "本期席位与教学保障",
+      title: "精品小班与一对一体验预约开放",
+      body: "按年龄与基础分层匹配导师，保障每节课高频互动指导",
+      badge: "限 12 席",
+    });
+  }
+  if (tpl === "qr_end") {
+    return yxcCleanMomentsCard({
+      tpl: "qr_end",
+      kicker: "课程咨询与体验预约",
+      title: "扫码联系顾问 · 预留一对一体验名额",
+      body: contactLine || "私信留「年龄+意向方向」或长按识别二维码获取本季课表",
+      badge: "长按识别二维码预约",
+    });
+  }
+  return yxcCleanMomentsCard({
+    tpl: "cover",
+    kicker: col,
+    title: docTitle,
+    body: "以清晰可见的阶段成长体系，陪伴孩子从兴趣启蒙走向从容登台",
+    badge: yxcPlainClamp(AV?.eventTime || "体验预约开放中", 30),
+  });
+}
+
+function yxcMomentsGetCaption(doc) {
+  if (!doc?.blocks?.length) return "";
+  const b = doc.blocks.find((x) => x.type === "paragraph" || x.type === "quote");
+  return b ? yxcPlainClamp(yxInlinePlain(b.text || ""), 20000) : "";
+}
+
+function yxcMomentsSync(st, nextCaption) {
+  const doc = st.doc;
+  if (!doc) return;
+  const art = yxcArt(st);
+  const cards = (Array.isArray(art.moments_cards) ? art.moments_cards : []).slice(0, 9).map((c) => yxcCleanMomentsCard(c, c?.tpl || "cover"));
+  art.moments_cards = cards;
+  const curCap = nextCaption !== undefined ? String(nextCaption) : yxcMomentsGetCaption(doc);
+  const safeCap = yxcSafeInline(curCap, 20000);
+  const gridBlocks = cards.map((c) => {
+    if (c.image_id) {
+      const cap = [c.title, c.body].map((s) => String(s || "").trim()).filter(Boolean).join("｜");
+      return { type: "image", image_id: c.image_id, caption: yxcSafeInline(cap, 1000) };
+    }
+    if (c.tpl === "checklist") {
+      const summary = [c.title || "核心亮点", ...(c.items || []).filter(Boolean)].join("｜");
+      return { type: "list", ordered: false, items: [yxcSafeInline(summary || "核心亮点", 3000)] };
+    }
+    const summary = [c.badge || c.kicker || "亮点聚焦", c.title, c.body].map((s) => String(s || "").trim()).filter(Boolean).join("｜");
+    return { type: "list", ordered: false, items: [yxcSafeInline(summary || "亮点聚焦", 3000)] };
+  });
+  doc.blocks = [{ type: "paragraph", text: safeCap }, ...gridBlocks];
+}
+
+function yxcMomentsEnsureCards(st) {
+  const doc = st.doc;
+  if (!doc) return [];
+  const AV = yxcArticleView(st);
+  const art = yxcArt(st);
+  if (Array.isArray(art.moments_cards) && art.moments_cards.length) {
+    art.moments_cards = art.moments_cards.slice(0, 9).map((c) => yxcCleanMomentsCard(c, c?.tpl || "cover"));
+    if (!Number.isInteger(st.mCardIdx) || st.mCardIdx < 0 || st.mCardIdx >= art.moments_cards.length) {
+      st.mCardIdx = 0;
+    }
+    return art.moments_cards;
+  }
+
+  yxcMomentsNormalize(doc);
+  const lifted = [];
+  const rest = (doc.blocks || []).slice(1);
+  for (let i = 0; i < rest.length && lifted.length < 9; i++) {
+    const b = rest[i];
     if (b.type === "image" && b.image_id) {
-      cells.push({ kind: "photo", imageId: b.image_id, caption: yxInlinePlain(b.caption || "").trim(), block: b });
+      const parsed = b.caption ? yxcSplitCardText(b.caption) : { tag: "专注投入的课堂瞬间", body: "真实课堂高光记录，见证每一次成长进步" };
+      lifted.push(
+        yxcCleanMomentsCard({
+          tpl: "photo_caption",
+          kicker: "课堂实景纪实",
+          title: parsed.tag,
+          body: parsed.body,
+          badge: "实拍记录",
+          image_id: b.image_id,
+          pan_y: 50,
+          fit: "cover",
+        }),
+      );
     } else if (b.type === "list") {
-      for (const it of b.items || []) {
-        const parsed = yxcSplitCardText(it);
-        cells.push({ kind: "card", tag: parsed.tag, body: parsed.body, block: b });
+      const rawItems = (b.items || []).map((x) => yxInlinePlain(x).replace(/[<>]/g, "").trim()).filter(Boolean);
+      if (rawItems.length >= 2) {
+        lifted.push(
+          yxcCleanMomentsCard({
+            tpl: "checklist",
+            kicker: "核心亮点速览",
+            title: doc.title || "本期核心课程亮点",
+            badge: "精选干货",
+            items: rawItems.slice(0, 4),
+          }),
+        );
+      } else if (rawItems.length === 1) {
+        const raw = rawItems[0];
+        const parts = raw.split(/[｜|]/).map((s) => s.trim()).filter(Boolean);
+        const parsed = yxcSplitCardText(raw);
+        if (!lifted.some((c) => c.tpl === "cover")) {
+          lifted.push(
+            yxcCleanMomentsCard({
+              tpl: "cover",
+              kicker: AV.column || parsed.tag,
+              title: doc.title || parsed.tag,
+              body: parts.length >= 3 ? parts.slice(2).join(" ") : parsed.body,
+              badge: AV.eventTime || parsed.tag || "预约开放中",
+            }),
+          );
+        } else if (/[“"「]|家长|妈妈|爸爸|口碑|反馈/.test(raw)) {
+          lifted.push(
+            yxcCleanMomentsCard({
+              tpl: "quote",
+              kicker: parsed.tag || "家长口碑",
+              title: parsed.body,
+              body: "看得见的阶段成长，让每一次坚持都有回响",
+              badge: "—— 课堂真实反馈",
+            }),
+          );
+        } else {
+          const mNum = raw.match(/(\d+\s*[%％席名岁天期]|一等奖|金奖|特等奖|满分)/);
+          if (mNum && !lifted.some((c) => c.tpl === "metric")) {
+            lifted.push(
+              yxcCleanMomentsCard({
+                tpl: "metric",
+                kicker: parsed.tag || "本期重点",
+                title: parsed.body,
+                body: "科学分层指导，保障每节课高质量互动体验",
+                badge: mNum[1],
+              }),
+            );
+          } else {
+            const existCheck = lifted.find((c) => c.tpl === "checklist" && c.items.length < 4);
+            if (existCheck) {
+              existCheck.items.push(yxcPlainClamp(raw, 80));
+            } else {
+              lifted.push(
+                yxcCleanMomentsCard({
+                  tpl: "checklist",
+                  kicker: "核心亮点速览",
+                  title: parsed.tag || "课堂特色与陪伴细节",
+                  badge: "体系化教学",
+                  items: [yxcPlainClamp(parsed.body || raw, 80)],
+                }),
+              );
+            }
+          }
+        }
       }
     }
   }
-  const maxGrid = AV.footer.qr === false ? 9 : 8;
-  const out = cells.slice(0, maxGrid);
-  const firstCard = out.find((c) => c.kind === "card");
-  if (firstCard && !out.some((c) => c.kind === "photo")) firstCard.isHero = true;
-  if (AV.footer.qr !== false && out.length < 9) {
-    out.push({ kind: "qr" });
+
+  if (!lifted.length) {
+    for (const tpl of YXC_MOMENTS_SUITES[0].slots) {
+      lifted.push(yxcMomentsDefaultCard(tpl, doc, AV));
+    }
   }
-  return out;
+  if (AV.footer.qr !== false && !lifted.some((c) => c.tpl === "qr_end") && lifted.length < 9) {
+    lifted.push(yxcMomentsDefaultCard("qr_end", doc, AV));
+  }
+
+  art.moments_cards = lifted.slice(0, 9);
+  st.mCardIdx = Math.max(0, Math.min(art.moments_cards.length - 1, st.mCardIdx || 0));
+  yxcMomentsSync(st);
+  return art.moments_cards;
+}
+
+function yxcMomentsSwitchCardTpl(st, idx, nextTpl) {
+  const cards = yxcMomentsEnsureCards(st);
+  const cur = cards[idx];
+  if (!cur || !YXC_MOMENTS_TPL_IDS.has(nextTpl) || cur.tpl === nextTpl) return;
+  const AV = yxcArticleView(st);
+  const def = yxcMomentsDefaultCard(nextTpl, st.doc, AV);
+  if (nextTpl === "checklist" && (!cur.items || !cur.items.length)) {
+    const splitBody = String(cur.body || "")
+      .split(/[\n；;。！？!?]+/)
+      .map((s) => yxcPlainClamp(s.trim(), 80))
+      .filter((s) => s.length >= 2)
+      .slice(0, 4);
+    cur.items = splitBody.length >= 2 ? splitBody : def.items;
+  } else if (cur.tpl === "checklist" && nextTpl !== "checklist" && !String(cur.body || "").trim() && cur.items?.length) {
+    cur.body = yxcPlainClamp(cur.items.join("；"), 300);
+  }
+  cur.tpl = nextTpl;
+  if (!String(cur.kicker || "").trim()) cur.kicker = def.kicker;
+  if (!String(cur.title || "").trim()) cur.title = def.title;
+  if (nextTpl !== "checklist" && !String(cur.body || "").trim()) cur.body = def.body;
+  if (!String(cur.badge || "").trim() || (nextTpl === "metric" && cur.badge.length > 10)) cur.badge = def.badge;
+  yxcMomentsSync(st);
+}
+
+function yxcMomentsApplySuite(st, suite) {
+  const curCards = yxcMomentsEnsureCards(st);
+  const AV = yxcArticleView(st);
+  const photos = curCards.filter((c) => c.image_id).map((c) => ({ image_id: c.image_id, pan_y: c.pan_y, fit: c.fit, title: c.title, body: c.body }));
+  const usedByTpl = new Map();
+  let photoCursor = 0;
+  const nextCards = suite.slots.slice(0, 9).map((tpl) => {
+    const prevPool = curCards.filter((c) => c.tpl === tpl);
+    const usedCnt = usedByTpl.get(tpl) || 0;
+    usedByTpl.set(tpl, usedCnt + 1);
+    const matched = prevPool[usedCnt];
+    const baseCard = matched ? yxClone(matched) : yxcMomentsDefaultCard(tpl, st.doc, AV);
+    if (tpl === "photo_caption" && !baseCard.image_id && photoCursor < photos.length) {
+      const ph = photos[photoCursor++];
+      baseCard.image_id = ph.image_id;
+      baseCard.pan_y = ph.pan_y;
+      baseCard.fit = ph.fit;
+    } else if (tpl === "photo_caption" && baseCard.image_id) {
+      const pIdx = photos.findIndex((p) => p.image_id === baseCard.image_id);
+      if (pIdx >= photoCursor) photoCursor = pIdx + 1;
+    }
+    return yxcCleanMomentsCard(baseCard, tpl);
+  });
+  if (photoCursor < photos.length) {
+    const coverSlot = nextCards.find((c) => c.tpl === "cover" && !c.image_id);
+    if (coverSlot) {
+      coverSlot.image_id = photos[photoCursor].image_id;
+      coverSlot.pan_y = photos[photoCursor].pan_y;
+      coverSlot.fit = photos[photoCursor].fit;
+    }
+  }
+  yxcArt(st).moments_cards = nextCards;
+  st.mCardIdx = 0;
+  yxcMomentsSync(st);
+}
+
+function yxcSyncMomentsLeftInputs(card) {
+  const root = shellRef().querySelector(".yxc-mleft-inspector");
+  if (!root || !card) return;
+  for (const field of ["kicker", "title", "body", "badge"]) {
+    const inp = root.querySelector('[data-mfield="' + field + '"]');
+    if (inp && document.activeElement !== inp) inp.value = card[field] || "";
+  }
+  const itemsInp = root.querySelector('[data-mfield="items"]');
+  if (itemsInp && document.activeElement !== itemsInp) {
+    itemsInp.value = (card.items || []).join("\n");
+  }
+}
+
+async function yxcMomentsAiFill(st, opts = {}) {
+  const doc = st.doc;
+  const cards = yxcMomentsEnsureCards(st);
+  if (!doc.id || st.dirty) await yxcSave(st);
+  const extraInstr = String(opts.instruction || "").trim();
+  const baseBrief = String(doc.brief || "").trim();
+  const mergedInstr = [baseBrief, extraInstr].filter(Boolean).join("；").replace(/[<>]/g, "");
+  const reqBody = {
+    content_id: doc.id,
+    tier: st.aiDeep ? "deep" : "fast",
+    tone: st.tone || "balanced",
+    instruction: yxcSliceCp(mergedInstr, 2000),
+    references: st.refs?.trim() ? yxcSliceCp(st.refs.replace(/[<>]/g, "").trim(), 8000) : "",
+    sources: doc.sources,
+    slots: cards.map((c) => ({ tpl: c.tpl })),
+  };
+
+  let res;
+  let usedFallback = false;
+  try {
+    res = await yxAi("content/moments-cards", reqBody, opts.fresh !== false);
+  } catch (err) {
+    if (err?.status !== 404) throw err;
+    usedFallback = true;
+    const slotDesc = cards
+      .map((c, idx) => "第" + (idx + 1) + "张[" + (YXC_MOMENTS_TPLS.find((t) => t.id === c.tpl)?.label || c.tpl) + "]")
+      .join("、");
+    const fbInstruction = yxcSliceCp(
+      (mergedInstr ? mergedInstr + "。" : "") +
+        "请生成第1段不超过100字的朋友圈不折叠短配文，随后依次生成 " +
+        cards.length +
+        " 个分条块对应九宫格槽位（" +
+        slotDesc +
+        "），每格格式用“眉题｜主标题｜说明”。",
+      1800,
+    );
+    res = await yxAi(
+      "content/rewrite",
+      {
+        content_id: doc.id,
+        block_index: 0,
+        mode: "custom",
+        text: yxcMomentsGetCaption(doc) || doc.title || "朋友圈招生活动动态",
+        instruction: fbInstruction,
+        tone: st.tone || "balanced",
+        ...(st.aiDeep ? { tier: "deep" } : {}),
+        ...(st.refs?.trim() ? { references: yxcSliceCp(st.refs.trim(), 8000) } : {}),
+      },
+      true,
+    );
+  }
+
+  const sg = res?.suggestions?.[0];
+  if (!sg) {
+    notice("这次没有生成可用的宫格文案，请补充一句话重点后再试");
+    return;
+  }
+
+  yxcHistCommit(st);
+  let nextCap = yxcMomentsGetCaption(doc);
+  if (!usedFallback && sg.payload) {
+    const p = sg.payload;
+    if (typeof p.caption === "string" && p.caption.trim()) {
+      nextCap = yxcPlainClamp(p.caption.trim(), 20000);
+    }
+    const outCards = Array.isArray(p.cards) ? p.cards : [];
+    cards.forEach((c, idx) => {
+      const ac = outCards[idx];
+      if (!ac) return;
+      if (typeof ac.kicker === "string" && ac.kicker.trim()) c.kicker = yxcPlainClamp(ac.kicker.trim(), 30);
+      if (typeof ac.title === "string" && ac.title.trim()) c.title = yxcPlainClamp(ac.title.trim(), 80);
+      if (typeof ac.body === "string" && ac.body.trim()) c.body = yxcPlainClamp(ac.body.trim(), 300);
+      if (typeof ac.badge === "string" && ac.badge.trim()) c.badge = yxcPlainClamp(ac.badge.trim(), 30);
+      if (Array.isArray(ac.items) && ac.items.length) {
+        c.items = ac.items
+          .slice(0, 4)
+          .map((x) => yxcPlainClamp(String(x ?? "").trim(), 80))
+          .filter(Boolean);
+      }
+    });
+  } else if (usedFallback && Array.isArray(sg.payload?.blocks)) {
+    const blks = sg.payload.blocks;
+    const firstPara = blks.find((b) => b.type === "paragraph" || b.type === "quote");
+    if (firstPara?.text) nextCap = yxcPlainClamp(yxInlinePlain(firstPara.text).trim(), 20000);
+    const restLines = [];
+    for (const b of blks) {
+      if (b === firstPara) continue;
+      if (b.type === "list") {
+        for (const it of b.items || []) restLines.push(yxInlinePlain(it).trim());
+      } else if (b.text) {
+        restLines.push(yxInlinePlain(b.text).trim());
+      }
+    }
+    cards.forEach((c, idx) => {
+      const ln = restLines[idx];
+      if (!ln) return;
+      const segs = ln.split(/[｜|]/).map((s) => s.trim()).filter(Boolean);
+      if (c.tpl === "checklist") {
+        c.items = segs.length >= 2 ? segs.slice(0, 4).map((x) => yxcPlainClamp(x, 80)) : [yxcPlainClamp(ln, 80)];
+      } else if (segs.length >= 3) {
+        c.kicker = yxcPlainClamp(segs[0], 30);
+        c.title = yxcPlainClamp(segs[1], 80);
+        c.body = yxcPlainClamp(segs.slice(2).join(" "), 300);
+      } else if (segs.length === 2) {
+        c.title = yxcPlainClamp(segs[0], 80);
+        c.body = yxcPlainClamp(segs[1], 300);
+      } else {
+        c.title = yxcPlainClamp(ln, 80);
+      }
+    });
+  }
+
+  for (const b of sg.basis || []) if (b.type === "unsupported" && b.text && !st.unsupported.includes(b.text)) st.unsupported.push(b.text);
+  for (const f of sg.flags || []) if (f.kind !== "ad_law" && f.kind !== "placeholder" && !st.flags.some((x) => x.kind === f.kind && x.quote === f.quote)) st.flags.push(f);
+  if (sg.id) doc.applied_suggestion_ids = [...new Set([...(doc.applied_suggestion_ids || []), sg.id])];
+  st.results = [{ key: "moments-cards", action: "moments-cards", extra: {}, label: "按宫格模板填词", res }, ...st.results.filter((r) => r.key !== "moments-cards")];
+  yxcMomentsSync(st, nextCap);
+  opts.mark?.();
+  yxcHistCommit(st);
+  opts.rerender?.();
+  notice("已按当前 " + cards.length + " 张九宫格模板生成并填入文案", "success");
 }
 
 function yxcXhsParse(doc) {
@@ -2022,6 +2784,684 @@ function yxcXhsSlidesFromCaption(caption) {
 }
 
 
+function yxcRenderMomentsStudio(art, st, AV, ro, mark, rerender) {
+  const doc = st.doc;
+  const cards = yxcMomentsEnsureCards(st);
+  const idx = Math.max(0, Math.min(cards.length - 1, st.mCardIdx || 0));
+  st.mCardIdx = idx;
+  const card = cards[idx];
+  const curSuiteSig = cards.map((c) => c.tpl).join(",");
+
+  const insertMomentsCard = (tpl, imgId = null) => {
+    if (cards.length >= 9) return;
+    yxcHistCommit(st);
+    const nc = yxcMomentsDefaultCard(tpl, doc, AV);
+    if (imgId) nc.image_id = imgId;
+    const qrAt = tpl !== "qr_end" ? cards.findIndex((c) => c.tpl === "qr_end") : -1;
+    const at = qrAt >= 0 ? qrAt : cards.length;
+    cards.splice(at, 0, nc);
+    st.mCardIdx = at;
+    yxcMomentsSync(st);
+    mark();
+    yxcHistCommit(st);
+    rerender();
+  };
+
+  const pickQrForMoments = () => {
+    if (ro) return;
+    yxcPickImage(st, (imgId) => {
+      yxcHistCommit(st);
+      yxcArt(st).qr_image_id = imgId;
+      mark();
+      yxcHistCommit(st);
+      rerender();
+    });
+  };
+
+  const shellEl = el("div", null, { class: "yxc-moments-shell yxc-mstudio" });
+
+  // 1. Top Bar 1 — 套系预设 & AI 按当前宫格模板填词
+  const suitesBar = el("div", null, { class: "yxc-mstudio-suites" });
+  const suitePills = el("div", null, { class: "yxc-mstudio-suite-pills", role: "group", "aria-label": "九宫格套系预设" });
+  suitePills.append(el("span", "套系预设", { class: "yxc-mstudio-label" }));
+  for (const su of YXC_MOMENTS_SUITES) {
+    const isOn = curSuiteSig === su.slots.join(",");
+    const sb = el("button", su.label, {
+      type: "button",
+      class: "yxc-msuite-btn" + (isOn ? " is-on" : ""),
+      "aria-pressed": String(isOn),
+      title: su.fullLabel,
+    });
+    sb.disabled = ro;
+    sb.addEventListener("click", () => {
+      yxcHistCommit(st);
+      yxcMomentsApplySuite(st, su);
+      mark();
+      yxcHistCommit(st);
+      rerender();
+      notice("已套用「" + su.fullLabel + "」，保留已上传配图", "success");
+    });
+    suitePills.append(sb);
+  }
+  const suiteActs = el("div", null, { class: "yxc-mstudio-suite-acts" });
+  if (!ro && enabled("ai", "use")) {
+    const aiFillBtn = yxAiButton("✨ AI 按当前宫格模板填词", () => yxcMomentsAiFill(st, { mark, rerender, fresh: true }), "primary");
+    aiFillBtn.classList.add("yxc-mstudio-ai-btn");
+    suiteActs.append(aiFillBtn);
+  }
+  const expAllBtn = button("下载整套九宫格 (" + cards.length + "张)", () => yxcExportMomentsGrid(st).catch((e) => notice(e.message || "配图导出失败")));
+  expAllBtn.classList.add("yxc-mstudio-dlall");
+  suiteActs.append(expAllBtn);
+  suitesBar.append(suitePills, suiteActs);
+  shellEl.append(suitesBar);
+
+  // 2. Top Bar 2 — 朋友圈不折叠短配文卡
+  const curCap = yxcMomentsGetCaption(doc);
+  const copyCard = el("div", null, { class: "yxc-moments-copycard yxc-moments-copybox" });
+  const copyHead = el("div", null, { class: "yxc-moments-copyhead yxc-moments-head" });
+  const initStat = yxcMomentsFoldStat(curCap);
+  const statEl = el("span", initStat.text, { class: initStat.cls });
+  const copyQuickBtn = button("复制配文", () => yxcCopy(st, rerender));
+  copyQuickBtn.classList.add("yxc-moments-copybtn");
+  copyHead.append(el("strong", "朋友圈发圈短配文", { class: "yxc-moments-name" }), statEl, el("span", null, { class: "v-spacer" }), copyQuickBtn);
+  const copyTa = yxcArea(
+    curCap,
+    "朋友圈发圈短配文",
+    (v) => {
+      const clean = yxcPlainClamp(v, 20000);
+      yxcMomentsSync(st, clean);
+      const nextSt = yxcMomentsFoldStat(clean);
+      statEl.className = nextSt.cls;
+      statEl.textContent = nextSt.text;
+      mark();
+    },
+    ro,
+    3,
+    { maxLen: 20000, stripAngles: true },
+  );
+  copyTa.placeholder = "在此编写朋友圈发圈短配文（建议控制在 6 行、110 字以内，微信时间流完整展开不折叠）…";
+  copyTa.addEventListener("focus", () => {
+    st.sel = 0;
+  });
+  copyCard.append(copyHead, copyTa);
+  shellEl.append(copyCard);
+
+  // 缩略图实时摘要刷新钩子（主舞台打字时无抖动同步当前激活缩略图与左栏表单）
+  let activeThumbUpdater = null;
+  const onFieldChanged = () => {
+    yxcMomentsSync(st);
+    yxcSyncMomentsLeftInputs(card);
+    activeThumbUpdater?.();
+    mark();
+  };
+
+  // 3. Center Hero — 1:1 大尺寸单图精修主画布
+  const stageWrap = el("div", null, { class: "yxc-mstudio-stage-wrap" });
+  const stageHead = el("div", null, { class: "yxc-mstudio-stage-head" });
+  stageHead.append(el("strong", "当前精修：第 " + (idx + 1) + " / " + cards.length + " 张", { class: "yxc-mstudio-stage-title" }));
+  const tplPills = el("div", null, { class: "yxc-mtpl-pills", role: "tablist", "aria-label": "单图版式模板切换" });
+  for (const tp of YXC_MOMENTS_TPLS) {
+    const on = card.tpl === tp.id;
+    const pb = el("button", tp.label, {
+      type: "button",
+      role: "tab",
+      class: "yxc-mtpl-pill" + (on ? " is-on" : ""),
+      "aria-selected": String(on),
+      "aria-pressed": String(on),
+      title: tp.desc,
+    });
+    pb.disabled = ro;
+    pb.addEventListener("click", () => {
+      if (on) return;
+      yxcHistCommit(st);
+      yxcMomentsSwitchCardTpl(st, idx, tp.id);
+      mark();
+      yxcHistCommit(st);
+      rerender();
+    });
+    tplPills.append(pb);
+  }
+  stageHead.append(tplPills);
+  stageWrap.append(stageHead);
+
+  const viewport = el("div", null, { class: "yxc-mstudio-viewport" });
+  const master = el("div", null, { class: "yxc-mcard-stage is-tpl-" + card.tpl + (card.image_id ? " has-photo" : "") });
+  master.style.setProperty("--yxc-pan-y", card.pan_y + "%");
+
+  let panSliderRef = null;
+  let panValRef = null;
+  let masterPhotoRef = null;
+  let thumbPhotoRef = null;
+
+  const applyPanLive = (nextPan) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(nextPan)));
+    card.pan_y = clamped;
+    master.style.setProperty("--yxc-pan-y", clamped + "%");
+    if (masterPhotoRef) masterPhotoRef.style.setProperty("object-position", "50% " + clamped + "%");
+    if (thumbPhotoRef) thumbPhotoRef.style.setProperty("object-position", "50% " + clamped + "%");
+    if (panSliderRef && Number(panSliderRef.value) !== clamped) panSliderRef.value = String(clamped);
+    if (panValRef) panValRef.textContent = clamped + "%";
+  };
+
+  const bindPhotoDragPan = (surfaceEl) => {
+    if (ro || card.fit === "contain") return;
+    let dragging = false;
+    let startY = 0;
+    let startPan = card.pan_y;
+    let moved = false;
+    surfaceEl.addEventListener("pointerdown", (e) => {
+      if (e.button && e.button !== 0) return;
+      if (e.target.closest?.("[contenteditable], button, input")) return;
+      dragging = true;
+      moved = false;
+      startY = e.clientY;
+      startPan = card.pan_y;
+      yxcHistCommit(st);
+      surfaceEl.setPointerCapture?.(e.pointerId);
+    });
+    surfaceEl.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dy = e.clientY - startY;
+      if (Math.abs(dy) > 3) moved = true;
+      const rectH = Math.max(120, surfaceEl.getBoundingClientRect().height);
+      applyPanLive(startPan - (dy / rectH) * 100);
+    });
+    const finish = () => {
+      if (!dragging) return;
+      dragging = false;
+      if (moved) {
+        yxcMomentsSync(st);
+        mark();
+        yxcHistCommit(st);
+      }
+    };
+    surfaceEl.addEventListener("pointerup", finish);
+    surfaceEl.addEventListener("pointercancel", finish);
+  };
+
+  const pickCardPhoto = () => {
+    if (ro) return;
+    yxcPickImage(st, (imgId) => {
+      yxcHistCommit(st);
+      card.image_id = imgId;
+      yxcMomentsSync(st);
+      mark();
+      yxcHistCommit(st);
+      rerender();
+    });
+  };
+
+  const idxBadgeText = String(idx + 1).padStart(2, "0") + " / " + String(cards.length).padStart(2, "0");
+
+  // 渲染 6 套 1:1 单图版式模板
+  if (card.tpl === "cover") {
+    if (card.image_id) {
+      const bgWrap = el("div", null, { class: "yxc-mcard-bgphoto is-fit-" + card.fit });
+      const bgIm = el("img", null, { src: yxcMedia(card.image_id), alt: card.title || "主视觉底图" });
+      bgIm.style.setProperty("width", "100%");
+      bgIm.style.setProperty("height", "100%");
+      bgIm.style.setProperty("object-fit", card.fit === "contain" ? "contain" : "cover");
+      bgIm.style.setProperty("object-position", "50% " + card.pan_y + "%");
+      masterPhotoRef = bgIm;
+      bgWrap.append(bgIm, el("span", null, { class: "yxc-mcard-scrim" }));
+      bindPhotoDragPan(bgWrap);
+      master.append(bgWrap);
+    }
+    const top = el("div", null, { class: "yxc-mcard-top" });
+    const lockup = yxcBrandLockupDom(AV, { variant: "card", inverse: true });
+    if (lockup) top.append(lockup);
+    top.append(el("span", idxBadgeText, { class: "yxc-mcard-seq yx-num" }));
+    const body = el("div", null, { class: "yxc-mcard-body" });
+    body.append(
+      yxcPlainEditable("span", card.kicker, "输入栏目眉题", (v) => ((card.kicker = v), onFieldChanged()), ro, "yxc-mcard-kicker", 30),
+      yxcPlainEditable("h2", card.title, "点击输入吸睛大字主标题", (v) => ((card.title = v), onFieldChanged()), ro, "yxc-mcard-title", 80, true),
+      el("i", null, { class: "yxc-mcard-rule" }),
+      yxcPlainEditable("p", card.body, "点击补充一句副标题导语", (v) => ((card.body = v), onFieldChanged()), ro, "yxc-mcard-desc", 300, true),
+    );
+    const foot = el("div", null, { class: "yxc-mcard-foot" });
+    foot.append(
+      yxcPlainEditable("span", card.badge, "角标说明", (v) => ((card.badge = v), onFieldChanged()), ro, "yxc-mcard-badge", 30),
+      el("span", AV.date, { class: "yxc-mcard-date yx-num" }),
+    );
+    master.append(top, body, foot);
+  } else if (card.tpl === "photo_caption") {
+    const pFrame = el("div", null, { class: "yxc-mcard-photoframe is-fit-" + card.fit + (card.image_id ? "" : " is-empty") });
+    const floatTop = el("div", null, { class: "yxc-mcard-photo-top" });
+    const lockup = yxcBrandLockupDom(AV, { variant: "pill", inverse: true });
+    if (lockup) floatTop.append(lockup);
+    floatTop.append(yxcPlainEditable("span", card.badge, "实拍记录", (v) => ((card.badge = v), onFieldChanged()), ro, "yxc-mcard-photobadge", 30));
+    pFrame.append(floatTop);
+    if (card.image_id) {
+      const pIm = el("img", null, { src: yxcMedia(card.image_id), alt: card.title || "课堂实拍", class: "yxc-mcard-photo" });
+      pIm.style.setProperty("width", "100%");
+      pIm.style.setProperty("height", "100%");
+      pIm.style.setProperty("object-fit", card.fit === "contain" ? "contain" : "cover");
+      pIm.style.setProperty("object-position", "50% " + card.pan_y + "%");
+      masterPhotoRef = pIm;
+      pFrame.append(pIm);
+      if (!ro && card.fit !== "contain") {
+        pFrame.append(el("span", "↕ 上下拖拽调整人物焦点", { class: "yxc-mcard-panhint" }));
+        bindPhotoDragPan(pFrame);
+      }
+    } else {
+      const emptyBtn = el("button", null, { type: "button", class: "yxc-mcard-photo-empty" });
+      emptyBtn.disabled = ro;
+      emptyBtn.append(el("strong", ro ? "暂未上传实拍照片" : "＋ 点击上传课堂实拍 / 作品照片"), el("small", "支持上下拖拽人物焦点 · 铺满与完整全图一键切换"));
+      emptyBtn.addEventListener("click", pickCardPhoto);
+      pFrame.append(emptyBtn);
+    }
+    const capBox = el("div", null, { class: "yxc-mcard-captionbox" });
+    const capMeta = el("div", null, { class: "yxc-mcard-cap-meta" });
+    capMeta.append(
+      yxcPlainEditable("span", card.kicker, "课堂实景纪实", (v) => ((card.kicker = v), onFieldChanged()), ro, "yxc-mcard-kicker is-soft", 30),
+      el("span", idxBadgeText, { class: "yxc-mcard-seq yx-num" }),
+    );
+    capBox.append(
+      capMeta,
+      yxcPlainEditable("h3", card.title, "点击输入照片标题", (v) => ((card.title = v), onFieldChanged()), ro, "yxc-mcard-cap-title", 80),
+      yxcPlainEditable("p", card.body, "点击输入温情课堂图注说明", (v) => ((card.body = v), onFieldChanged()), ro, "yxc-mcard-cap-body", 300, true),
+    );
+    master.append(pFrame, capBox);
+  } else if (card.tpl === "checklist") {
+    if (!Array.isArray(card.items) || !card.items.length) {
+      card.items = ["一对一潜能测评与学情规划", "全职导师小班精细化指导", "阶段沙龙展演见证蜕变"];
+    }
+    const top = el("div", null, { class: "yxc-mcard-top" });
+    const lockup = yxcBrandLockupDom(AV, "card");
+    if (lockup) top.append(lockup);
+    top.append(yxcPlainEditable("span", card.kicker, "核心亮点速览", (v) => ((card.kicker = v), onFieldChanged()), ro, "yxc-mcard-kicker is-soft", 30));
+    const headTitle = yxcPlainEditable("h2", card.title, "点击输入清单标题", (v) => ((card.title = v), onFieldChanged()), ro, "yxc-mcard-title", 80);
+    const listEl = el("div", null, { class: "yxc-mcard-list" });
+    card.items.slice(0, 4).forEach((it, ik) => {
+      const rowEl = el("div", null, { class: "yxc-mcard-item" });
+      rowEl.append(el("b", String(ik + 1).padStart(2, "0"), { class: "yxc-mcard-item-num yx-num" }));
+      const txtEl = yxcPlainEditable(
+        "span",
+        it,
+        "点击输入要点内容",
+        (v) => {
+          card.items[ik] = v;
+          onFieldChanged();
+        },
+        ro,
+        "yxc-mcard-item-text",
+        80,
+        true,
+      );
+      rowEl.append(txtEl);
+      if (!ro && card.items.length > 1) {
+        const delIt = el("button", "×", { type: "button", class: "yxc-mcard-item-del", title: "删除此条要点", "aria-label": "删除此条要点" });
+        delIt.addEventListener("click", (e) => {
+          e.stopPropagation();
+          yxcHistCommit(st);
+          card.items.splice(ik, 1);
+          yxcMomentsSync(st);
+          mark();
+          yxcHistCommit(st);
+          rerender();
+        });
+        rowEl.append(delIt);
+      }
+      listEl.append(rowEl);
+    });
+    if (!ro && card.items.length < 4) {
+      const addIt = el("button", "＋ 要点", { type: "button", class: "yxc-mcard-additem" });
+      addIt.addEventListener("click", () => {
+        yxcHistCommit(st);
+        card.items.push("新增核心亮点：点击直接修改");
+        yxcMomentsSync(st);
+        mark();
+        yxcHistCommit(st);
+        rerender();
+      });
+      listEl.append(addIt);
+    }
+    const foot = el("div", null, { class: "yxc-mcard-foot" });
+    foot.append(
+      yxcPlainEditable("span", card.badge, "体系化美育", (v) => ((card.badge = v), onFieldChanged()), ro, "yxc-mcard-badge is-soft", 30),
+      el("span", idxBadgeText, { class: "yxc-mcard-seq yx-num" }),
+    );
+    master.append(top, headTitle, listEl, foot);
+  } else if (card.tpl === "quote") {
+    const top = el("div", null, { class: "yxc-mcard-top" });
+    const lockup = yxcBrandLockupDom(AV, "card");
+    if (lockup) top.append(lockup);
+    top.append(yxcPlainEditable("span", card.kicker, "家长口碑与初心", (v) => ((card.kicker = v), onFieldChanged()), ro, "yxc-mcard-kicker is-soft", 30));
+    const body = el("div", null, { class: "yxc-mcard-body is-quote" });
+    body.append(
+      el("span", "“", { class: "yxc-mcard-quotemark", "aria-hidden": "true" }),
+      yxcPlainEditable("h2", card.title, "点击输入家长评价或教学金句", (v) => ((card.title = v), onFieldChanged()), ro, "yxc-mcard-quote-title", 80, true),
+      yxcPlainEditable("p", card.body, "点击输入补充感悟说明", (v) => ((card.body = v), onFieldChanged()), ro, "yxc-mcard-desc", 300, true),
+    );
+    const foot = el("div", null, { class: "yxc-mcard-foot" });
+    foot.append(
+      el("span", idxBadgeText, { class: "yxc-mcard-seq yx-num" }),
+      yxcPlainEditable("span", card.badge, "—— 学员家长真实反馈", (v) => ((card.badge = v), onFieldChanged()), ro, "yxc-mcard-quote-by", 30),
+    );
+    master.append(top, body, foot);
+  } else if (card.tpl === "metric") {
+    const top = el("div", null, { class: "yxc-mcard-top" });
+    const lockup = yxcBrandLockupDom(AV, { variant: "card", inverse: true });
+    if (lockup) top.append(lockup);
+    top.append(yxcPlainEditable("span", card.kicker, "阶段成果与席位", (v) => ((card.kicker = v), onFieldChanged()), ro, "yxc-mcard-kicker", 30));
+    const body = el("div", null, { class: "yxc-mcard-body is-metric" });
+    body.append(
+      yxcPlainEditable("div", card.badge || "98%", "98%", (v) => ((card.badge = v), onFieldChanged()), ro, "yxc-mcard-metric-big yx-num", 30),
+      yxcPlainEditable("h2", card.title, "点击输入喜报或核心标题", (v) => ((card.title = v), onFieldChanged()), ro, "yxc-mcard-title", 80, true),
+      yxcPlainEditable("p", card.body, "点击补充具体成绩或席位说明", (v) => ((card.body = v), onFieldChanged()), ro, "yxc-mcard-desc", 300, true),
+    );
+    const foot = el("div", null, { class: "yxc-mcard-foot" });
+    foot.append(el("span", AV.orgName, { class: "yxc-mcard-date" }), el("span", idxBadgeText, { class: "yxc-mcard-seq yx-num" }));
+    master.append(top, body, foot);
+  } else {
+    // qr_end：扫码预约尾卡
+    const top = el("div", null, { class: "yxc-mcard-qr-head" });
+    const lockup = yxcBrandLockupDom(AV, { variant: "emblem" });
+    if (lockup) top.append(lockup);
+    top.append(yxcPlainEditable("span", card.kicker, "课程咨询与体验预约", (v) => ((card.kicker = v), onFieldChanged()), ro, "yxc-mcard-kicker is-soft", 30));
+
+    const qrBox = el("div", null, { class: "yxc-mcard-qrbox" + (ro ? "" : " is-clickable") + (AV.hasQr ? "" : " is-empty") });
+    if (AV.hasQr) {
+      const qIm = el("img", null, { src: AV.qrSrc, alt: "机构咨询二维码" });
+      qIm.style.setProperty("width", "100%");
+      qIm.style.setProperty("height", "100%");
+      qIm.style.setProperty("object-fit", "contain");
+      qrBox.append(qIm);
+    } else {
+      qrBox.append(el("strong", ro ? "私信或电话预约" : "＋ 点击上传二维码"));
+    }
+    if (!ro) qrBox.addEventListener("click", pickQrForMoments);
+
+    const fallbackContact = [AV.contactPhone ? "电话/微信：" + AV.contactPhone : "", AV.address ? "校区：" + AV.address : ""].filter(Boolean).join(" · ");
+    const qrInfo = el("div", null, { class: "yxc-mcard-qr-info" });
+    qrInfo.append(
+      yxcPlainEditable("h3", card.title, "扫码添加顾问 · 预留体验名额", (v) => ((card.title = v), onFieldChanged()), ro, "yxc-mcard-qr-title", 80),
+      yxcPlainEditable("p", card.body || fallbackContact, "点击填写电话、微信号或校区地址", (v) => ((card.body = v), onFieldChanged()), ro, "yxc-mcard-qr-body", 300, true),
+      yxcPlainEditable("span", card.badge, "长按识别二维码预约", (v) => ((card.badge = v), onFieldChanged()), ro, "yxc-mcard-qr-pill", 30),
+    );
+    master.append(top, qrBox, qrInfo);
+  }
+
+  viewport.append(master);
+  stageWrap.append(viewport);
+
+  // 当前单图精细操作栏（配图上传 / 焦点上下滑杆 / 铺满或完整全图 / 换码 / 调序 / 单图下载）
+  const cardOps = el("div", null, { class: "yxc-mstudio-cardops" });
+  if (!ro && (card.tpl === "photo_caption" || card.tpl === "cover")) {
+    const mediaRow = el("div", null, { class: "yxc-mstudio-mediaops" });
+    mediaRow.append(button(card.image_id ? "更换配图" : "上传配图", pickCardPhoto));
+    if (card.image_id) {
+      const panWrap = el("label", null, { class: "yxc-mstudio-pan" });
+      panWrap.append(el("small", "焦点上下"));
+      const slider = el("input", null, { type: "range", min: "0", max: "100", value: String(card.pan_y), "aria-label": "照片上下焦点" });
+      const panVal = el("small", card.pan_y + "%", { class: "yx-num" });
+      slider.disabled = card.fit === "contain";
+      panSliderRef = slider;
+      panValRef = panVal;
+      slider.addEventListener("input", () => {
+        applyPanLive(Number(slider.value));
+        yxcMomentsSync(st);
+        mark();
+      });
+      slider.addEventListener("change", () => yxcHistCommit(st));
+      panWrap.append(slider, panVal);
+
+      const fitSeg = el("div", null, { class: "yxv-seg yxc-mstudio-fit", role: "group", "aria-label": "照片裁剪模式" });
+      for (const [fk, fl] of [
+        ["cover", "智能铺满"],
+        ["contain", "完整全图"],
+      ]) {
+        const fb = el("button", fl, { type: "button", "aria-pressed": String(card.fit === fk) });
+        fb.addEventListener("click", () => {
+          if (card.fit === fk) return;
+          yxcHistCommit(st);
+          card.fit = fk;
+          yxcMomentsSync(st);
+          mark();
+          yxcHistCommit(st);
+          rerender();
+        });
+        fitSeg.append(fb);
+      }
+
+      const rmPic = button("移除配图", () => {
+        yxcHistCommit(st);
+        card.image_id = null;
+        yxcMomentsSync(st);
+        mark();
+        yxcHistCommit(st);
+        rerender();
+      });
+      mediaRow.append(panWrap, fitSeg, rmPic);
+    }
+    cardOps.append(mediaRow);
+  } else if (!ro && card.tpl === "qr_end") {
+    const qrOpsRow = el("div", null, { class: "yxc-mstudio-mediaops" });
+    const qrTone = AV.isCustomQr ? "is-custom" : AV.hasQr ? "is-auto" : "is-missing";
+    qrOpsRow.append(
+      el("span", AV.isCustomQr ? "当前：本单专属码" : AV.hasQr ? "当前：机构默认码" : "尚未上传二维码", { class: "yxc-qr-status-badge " + qrTone }),
+      button("更换二维码", pickQrForMoments),
+    );
+    if (AV.isCustomQr) {
+      qrOpsRow.append(
+        button("恢复机构默认码", () => {
+          yxcHistCommit(st);
+          yxcArt(st).qr_image_id = null;
+          mark();
+          yxcHistCommit(st);
+          rerender();
+        }),
+      );
+    }
+    cardOps.append(qrOpsRow);
+  }
+
+  const actRow = el("div", null, { class: "yxc-mstudio-actops" });
+  if (!ro) {
+    const moveBtn = (label, delta, disabled) => {
+      const b = button(label, () => {
+        const to = idx + delta;
+        if (to < 0 || to >= cards.length) return;
+        yxcHistCommit(st);
+        [cards[idx], cards[to]] = [cards[to], cards[idx]];
+        st.mCardIdx = to;
+        yxcMomentsSync(st);
+        mark();
+        yxcHistCommit(st);
+        rerender();
+      });
+      b.disabled = disabled;
+      return b;
+    };
+    const dupBtn = button("复制此张", () => {
+      if (cards.length >= 9) return;
+      yxcHistCommit(st);
+      cards.splice(idx + 1, 0, yxClone(card));
+      st.mCardIdx = idx + 1;
+      yxcMomentsSync(st);
+      mark();
+      yxcHistCommit(st);
+      rerender();
+    });
+    dupBtn.disabled = cards.length >= 9;
+
+    const delBtn = button("删除此张", () => {
+      if (cards.length <= 1) return;
+      yxcHistCommit(st);
+      cards.splice(idx, 1);
+      st.mCardIdx = Math.max(0, Math.min(cards.length - 1, idx));
+      yxcMomentsSync(st);
+      mark();
+      yxcHistCommit(st);
+      rerender();
+    });
+    delBtn.disabled = cards.length <= 1;
+    delBtn.classList.add("yxv-danger");
+
+    actRow.append(moveBtn("← 前移", -1, idx === 0), moveBtn("后移 →", 1, idx >= cards.length - 1), dupBtn, delBtn);
+  }
+  actRow.append(el("span", null, { class: "v-spacer" }));
+  actRow.append(button("下载此张单图 (1080×1080)", () => yxcExportMomentsSingle(st, idx).catch((e) => notice(e.message || "导出失败"))));
+  cardOps.append(actRow);
+  stageWrap.append(cardOps);
+  shellEl.append(stageWrap);
+
+  // 4. Bottom — 九宫格总览缩略图导航条（点选切入主编辑器 + HTML5 拖拽调序）
+  const stripWrap = el("div", null, { class: "yxc-mstudio-strip-wrap" });
+  const stripHead = el("div", null, { class: "yxc-mstudio-strip-head yxc-moments-tools" });
+  stripHead.append(el("strong", "九宫格总览（点选缩略图切入上方主编辑器，可拖拽调序）", { class: "yxc-mstudio-strip-title" }));
+  if (!ro) {
+    const addBtns = el("div", null, { class: "yxv-btnrow" });
+    const bAddPic = button("＋ 加实拍图", () =>
+      yxcPickImage(st, (imgId) => {
+        insertMomentsCard("photo_caption", imgId);
+      }),
+    );
+    bAddPic.disabled = cards.length >= 9;
+    const bAddCard = button("＋ 加亮点字卡", () => {
+      const rot = ["checklist", "quote", "metric", "cover"];
+      const nextTpl = rot[cards.length % rot.length];
+      insertMomentsCard(nextTpl);
+    });
+    bAddCard.disabled = cards.length >= 9;
+    const bAddAny = button(
+      "＋ 新增单图 (" + cards.length + "/9)",
+      () => {
+        const nextTpl = !cards.some((c) => c.tpl === "checklist") ? "checklist" : !cards.some((c) => c.tpl === "metric") ? "metric" : "quote";
+        insertMomentsCard(nextTpl);
+      },
+      "primary",
+    );
+    bAddAny.disabled = cards.length >= 9;
+    addBtns.append(bAddPic, bAddCard, bAddAny);
+    stripHead.append(addBtns);
+  }
+  stripWrap.append(stripHead);
+
+  const stripGrid = el("div", null, { class: "yxc-mstudio-strip yxc-moments-grid" });
+  let dragFrom = -1;
+
+  cards.forEach((c, ci) => {
+    const isAct = ci === idx;
+    const tplMeta = YXC_MOMENTS_TPLS.find((t) => t.id === c.tpl) || YXC_MOMENTS_TPLS[0];
+    const thumb = el("div", null, {
+      class: "yxc-mthumb yxc-moments-cell is-tpl-" + c.tpl + (isAct ? " is-active" : ""),
+      role: "button",
+      tabindex: "0",
+      draggable: ro ? "false" : "true",
+      "aria-current": String(isAct),
+      "aria-label": "第 " + (ci + 1) + " 张 · " + tplMeta.label,
+    });
+
+    const tTop = el("div", null, { class: "yxc-mthumb-top" });
+    tTop.append(el("span", String(ci + 1), { class: "yxc-mthumb-idx yx-num" }), el("span", tplMeta.short, { class: "yxc-mthumb-tpl" }));
+    if (!ro) tTop.append(el("span", "⠿", { class: "yxc-mthumb-grip", "aria-hidden": "true" }));
+
+    const tBody = el("div", null, { class: "yxc-mthumb-body" });
+    const renderThumbBody = () => {
+      tBody.replaceChildren();
+      if (c.image_id && (c.tpl === "photo_caption" || c.tpl === "cover")) {
+        const tIm = el("img", null, { src: yxcMedia(c.image_id), alt: c.title || "缩略图", loading: "lazy", class: "yxc-mthumb-img" });
+        tIm.style.setProperty("width", "100%");
+        tIm.style.setProperty("height", "100%");
+        tIm.style.setProperty("object-fit", c.fit === "contain" ? "contain" : "cover");
+        tIm.style.setProperty("object-position", "50% " + c.pan_y + "%");
+        if (isAct) thumbPhotoRef = tIm;
+        tBody.append(tIm);
+        if (c.title) tBody.append(el("small", yxcSliceCp(c.title, 14), { class: "yxc-mthumb-cap" }));
+      } else if (c.tpl === "qr_end") {
+        if (AV.hasQr) {
+          const qIm = el("img", null, { src: AV.qrSrc, alt: "二维码", class: "yxc-mthumb-qr" });
+          qIm.style.setProperty("width", "48%");
+          qIm.style.setProperty("height", "48%");
+          qIm.style.setProperty("object-fit", "contain");
+          tBody.append(qIm);
+        }
+        tBody.append(el("strong", yxcSliceCp(c.title || "扫码预约", 14), { class: "yxc-mthumb-title" }));
+      } else if (c.tpl === "metric") {
+        tBody.append(el("strong", yxcSliceCp(c.badge || "98%", 10), { class: "yxc-mthumb-metric yx-num" }), el("small", yxcSliceCp(c.title || "喜报数据", 16), { class: "yxc-mthumb-sub" }));
+      } else if (c.tpl === "checklist") {
+        tBody.append(
+          el("strong", yxcSliceCp(c.title || "要点清单", 14), { class: "yxc-mthumb-title" }),
+          el("small", yxcSliceCp((c.items || [])[0] || "01 核心亮点", 18), { class: "yxc-mthumb-sub" }),
+        );
+      } else {
+        tBody.append(
+          el("small", yxcSliceCp(c.kicker || AV.orgName, 12), { class: "yxc-mthumb-kicker" }),
+          el("strong", yxcSliceCp(c.title || doc.title || "点击编辑标题", 18), { class: "yxc-mthumb-title" }),
+        );
+      }
+    };
+    renderThumbBody();
+    if (isAct) activeThumbUpdater = renderThumbBody;
+
+    thumb.append(tTop, tBody);
+    thumb.addEventListener("click", () => {
+      if (st.mCardIdx === ci) return;
+      st.mCardIdx = ci;
+      rerender();
+    });
+    thumb.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (st.mCardIdx !== ci) {
+          st.mCardIdx = ci;
+          rerender();
+        }
+      }
+    });
+    if (!ro) {
+      thumb.addEventListener("dragstart", (e) => {
+        dragFrom = ci;
+        thumb.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          try {
+            e.dataTransfer.setData("text/plain", String(ci));
+          } catch {}
+        }
+      });
+      thumb.addEventListener("dragover", (e) => {
+        if (dragFrom < 0 || dragFrom === ci) return;
+        e.preventDefault();
+        thumb.classList.add("is-drop-over");
+      });
+      thumb.addEventListener("dragleave", () => thumb.classList.remove("is-drop-over"));
+      thumb.addEventListener("drop", (e) => {
+        e.preventDefault();
+        thumb.classList.remove("is-drop-over");
+        if (dragFrom < 0 || dragFrom === ci || dragFrom >= cards.length) return;
+        yxcHistCommit(st);
+        const [movedCard] = cards.splice(dragFrom, 1);
+        cards.splice(ci, 0, movedCard);
+        st.mCardIdx = ci;
+        dragFrom = -1;
+        yxcMomentsSync(st);
+        mark();
+        yxcHistCommit(st);
+        rerender();
+      });
+      thumb.addEventListener("dragend", () => {
+        dragFrom = -1;
+        thumb.classList.remove("is-dragging");
+        for (const n of stripGrid.querySelectorAll(".is-drop-over")) n.classList.remove("is-drop-over");
+      });
+    }
+    stripGrid.append(thumb);
+  });
+
+  stripWrap.append(stripGrid);
+  shellEl.append(stripWrap);
+
+  const mFoot = el("div", null, { class: "yxc-moments-foot" });
+  mFoot.append(
+    el("span", [AV.orgName, AV.address, AV.eventTime || "刚刚"].filter(Boolean).join(" · "), { class: "v-muted" }),
+    el("span", "♡ 赞 · 评论", { class: "v-muted" }),
+  );
+  shellEl.append(mFoot);
+  art.append(shellEl);
+}
+
 // ---------- 中间：四大场景真实视觉画布（公众号 / 朋友圈九宫格 / 小红书多页图卡 / 海报与邀请函） ----------
 function yxcCanvas(mid, st, ro, mark, rerender) {
   const doc = st.doc;
@@ -2070,25 +3510,44 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
       }
     } else if (normType === "moments") {
       const quick = grp("九宫格");
-      const curCells = yxcMomentsCellList(st).length;
+      const mCards = yxcMomentsEnsureCards(st);
       const bPic = el("button", "＋ 实拍图", { type: "button" });
-      bPic.disabled = curCells >= 9;
+      bPic.disabled = mCards.length >= 9 && !mCards.some((c) => c.tpl === "photo_caption" && !c.image_id);
       bPic.addEventListener("click", () =>
         yxcPickImage(st, (imgId) => {
           yxcHistCommit(st);
-          yxcMomentsNormalize(doc);
-          doc.blocks.push({ type: "image", image_id: imgId, caption: "" });
+          const curCards = yxcMomentsEnsureCards(st);
+          const emptyIdx = curCards.findIndex((c) => c.tpl === "photo_caption" && !c.image_id);
+          if (emptyIdx >= 0 && curCards.length >= 9) {
+            curCards[emptyIdx].image_id = imgId;
+            st.mCardIdx = emptyIdx;
+          } else if (curCards.length < 9) {
+            const nc = yxcMomentsDefaultCard("photo_caption", doc, AV);
+            nc.image_id = imgId;
+            const qrAt = curCards.findIndex((c) => c.tpl === "qr_end");
+            const at = qrAt >= 0 ? qrAt : curCards.length;
+            curCards.splice(at, 0, nc);
+            st.mCardIdx = at;
+          }
+          yxcMomentsSync(st);
           mark();
           yxcHistCommit(st);
           rerender();
         }),
       );
       const bCard = el("button", "＋ 亮点字卡", { type: "button" });
-      bCard.disabled = curCells >= 9;
+      bCard.disabled = mCards.length >= 9;
       bCard.addEventListener("click", () => {
+        const curCards = yxcMomentsEnsureCards(st);
+        if (curCards.length >= 9) return;
         yxcHistCommit(st);
-        yxcMomentsNormalize(doc);
-        doc.blocks.push({ type: "list", ordered: false, items: ["核心亮点｜点击直接修改这张方图上的大字文案"] });
+        const rot = ["checklist", "quote", "metric", "cover"];
+        const nc = yxcMomentsDefaultCard(rot[curCards.length % rot.length], doc, AV);
+        const qrAt = curCards.findIndex((c) => c.tpl === "qr_end");
+        const at = qrAt >= 0 ? qrAt : curCards.length;
+        curCards.splice(at, 0, nc);
+        st.mCardIdx = at;
+        yxcMomentsSync(st);
         mark();
         yxcHistCommit(st);
         rerender();
@@ -2158,7 +3617,7 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
   const stage = el("div", null, { class: "yxv-stage" });
   const guideMap = {
     article: "公众号用法：支持章节编号、配图与行内高亮排版 → 点右上角「复制到公众号」直接粘贴进微信公众号后台（或「导出专栏长图」发群）",
-    moments: "发圈两步走：① 点「复制发圈文案」粘贴到朋友圈文字框 → ② 点「下载宫格配图」保存 1:1 配图发圈（不再导出窄长条图）",
+    moments: "朋友圈精修用法：① 选套系或点选下方缩略图切入主画布精修（可一键换版式或点 AI 按模板填词）→ ② 复制短配文 + 下载 1080×1080 标准方图发圈",
     xhs: "小红书用法：① 在上方自由增删 P1–P9 图卡并直接在卡面改字/换图 → 点「导出全部图卡」保存 3:4 高清图 → ② 点「复制种草配文」粘贴正文与话题",
     poster: "海报用法：一键切换「主视觉海报（招生/喜报）」与「礼仪邀请函（演出/开放日）」，点击画布文字即可直接修改并导出高清竖图",
   };
@@ -2218,11 +3677,13 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
 
   const makeCtaCard = (variant) => {
     const ft = AV.footer;
-    if (ft.address === false && ft.qr === false) return null;
+    if (ft.address === false && ft.qr === false && ft.logo === false) return null;
     const card = el("div", null, { class: "yxc-cta-card" + (variant ? " is-" + variant : "") });
     const info = el("div", null, { class: "yxc-cta-info" });
     info.append(el("span", variant === "invite" ? "席位预留与观演咨询" : "课程预约与校区咨询", { class: "yxc-cta-eyebrow" }));
-    info.append(el("strong", AV.author, { class: "yxc-cta-brand" }));
+    const lockup = yxcBrandLockupDom(AV, "cta");
+    if (lockup) info.append(lockup);
+    else info.append(el("strong", AV.author, { class: "yxc-cta-brand" }));
     if (ft.address !== false) {
       const contactStr = [AV.contactName ? "顾问：" + AV.contactName : "", AV.contactPhone ? "电话/微信：" + AV.contactPhone : ""].filter(Boolean).join(" · ");
       if (contactStr) info.append(el("p", contactStr, { class: "yxc-cta-line" }));
@@ -2245,9 +3706,9 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
           rerender();
         });
       };
-      if (AV.qrId) {
+      if (AV.hasQr) {
         const q = el("figure", null, { class: "yxc-cta-qr" + (ro ? "" : " is-clickable") });
-        const qIm = el("img", null, { src: yxcMedia(AV.qrId), alt: "咨询二维码" });
+        const qIm = el("img", null, { src: AV.qrSrc, alt: "咨询二维码" });
         qIm.style.setProperty("width", "100%");
         qIm.style.setProperty("height", "100%");
         qIm.style.setProperty("object-fit", "contain");
@@ -2289,7 +3750,11 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
           x.setAttribute("contenteditable", "true");
           x.setAttribute("spellcheck", "false");
           x.addEventListener("drop", (e) => e.preventDefault());
-          x.addEventListener("input", () => (on(plain ? x.textContent.replace(/\n/g, " ") : single ? yxInlineSerialize(x).replace(/\n/g, " ") : yxInlineSerialize(x)), mark()));
+          x.addEventListener("input", () => {
+            const rawVal = plain ? x.textContent.replace(/\n/g, " ") : single ? yxInlineSerialize(x).replace(/\n/g, " ") : yxInlineSerialize(x);
+            on(rawVal.replace(/[<>]/g, ""));
+            mark();
+          });
           x.addEventListener("keydown", (e) => {
             if (e.key !== "Enter" || e.isComposing) return;
             e.preventDefault();
@@ -2297,7 +3762,7 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
           });
           x.addEventListener("paste", (e) => {
             e.preventDefault();
-            const t = e.clipboardData?.getData("text/plain") || "";
+            const t = (e.clipboardData?.getData("text/plain") || "").replace(/[<>]/g, "");
             document.execCommand("insertText", false, single ? t.replace(/\s*\n\s*/g, " ") : t);
           });
         }
@@ -2323,7 +3788,7 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
             b.items.join("\n"),
             "分条列表，每行一条",
             (v) => {
-              b.items = v.split("\n");
+              b.items = v.split("\n").map((item) => yxcSafeInline(item, 3000));
               ul.replaceChildren();
               for (const item of b.items) ul.append(yxInlineFill(el("li"), item));
               mark();
@@ -2365,7 +3830,7 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
                 "aria-label": (ri === 0 ? "表头" : "第" + ri + "行") + "第" + (ci + 1) + "列",
               });
               inp.addEventListener("input", () => {
-                b.rows[ri][ci] = inp.value;
+                b.rows[ri][ci] = yxcSafeInline(inp.value, 3000);
                 fillTable();
                 mark();
               });
@@ -2529,8 +3994,12 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
     // 场景 1：公众号富文本长图文专栏
     const mast = el("div", null, { class: "yxc-masthead" });
     const mastBar = el("div", null, { class: "yxc-mast-bar" });
+    const mastLeft = el("div", null, { class: "yxc-mast-left" });
+    const mastLockup = yxcBrandLockupDom(AV, { variant: "bar", inverse: true });
+    if (mastLockup) mastLeft.append(mastLockup, el("span", "·", { class: "yxc-mast-sep", "aria-hidden": "true" }));
     const colNode = yxcPlainEditable("span", AV.column, AV.columnDefault, (v) => ((yxcArt(st).column = yxcSliceCp(v, 20)), mark()), ro, "yxc-mast-col yx-eyebrow", 20);
-    mastBar.append(colNode, el("span", String(AV.date).slice(0, 4) + " · 专刊", { class: "yxc-mast-year yx-num" }));
+    mastLeft.append(colNode);
+    mastBar.append(mastLeft, el("span", String(AV.date).slice(0, 4) + " · 专刊", { class: "yxc-mast-year yx-num" }));
     mast.append(mastBar);
     const hero = makeHeroImg("260px");
     if (hero) mast.append(hero);
@@ -2542,269 +4011,8 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
     const cta = makeCtaCard("article");
     if (cta) art.append(cta);
   } else if (normType === "moments") {
-    // 场景 2：朋友圈不折叠短文案 + 1–9 宫格 1:1 方图编排器
-    if (!ro) yxcMomentsNormalize(doc);
-    const copyBlk = doc.blocks.find((b) => b.type === "paragraph" || b.type === "quote") || { type: "paragraph", text: "" };
-    if (!ro && !doc.blocks.includes(copyBlk)) doc.blocks.unshift(copyBlk);
-
-    const shellEl = el("div", null, { class: "yxc-moments-shell" });
-    const headRow = el("div", null, { class: "yxc-moments-head" });
-    const whoName = AV.contactName ? (brand?.display_name ? brand.display_name + " · " + AV.contactName : AV.contactName) : AV.author;
-    const whoBox = el("div", null, { class: "yxc-moments-who" });
-    whoBox.append(el("strong", whoName, { class: "yxc-moments-name" }));
-    const initStat = yxcMomentsFoldStat(copyBlk.text);
-    const statEl = el("span", initStat.text, { class: initStat.cls });
-    headRow.append(el("span", yxcSliceCp(AV.contactName || AV.author || "艺", 1), { class: "yxc-moments-avatar" }), whoBox, statEl);
-    shellEl.append(headRow);
-
-    const copyBox = el("div", null, { class: "yxc-moments-copybox" });
-    const copyTa = yxcArea(
-      copyBlk.text || "",
-      "朋友圈不折叠文案",
-      (v) => {
-        copyBlk.text = v;
-        const nextSt = yxcMomentsFoldStat(v);
-        statEl.className = nextSt.cls;
-        statEl.textContent = nextSt.text;
-        mark();
-      },
-      ro,
-      4,
-    );
-    copyTa.placeholder = "在此编写朋友圈文案（建议控制在 6 行、110 字以内，微信时间流直接完整展开不折叠）…";
-    copyTa.addEventListener("focus", () => {
-      const idx = doc.blocks.indexOf(copyBlk);
-      if (idx >= 0) st.sel = idx;
-    });
-    copyBox.append(copyTa);
-    shellEl.append(copyBox);
-
-    const studio = el("div", null, { class: "yxc-moments-studio" });
-    const gridIdxs = [];
-    doc.blocks.forEach((b, bi) => {
-      if (bi === doc.blocks.indexOf(copyBlk)) return;
-      if (b.type === "image" || b.type === "list") gridIdxs.push(bi);
-    });
-    const showQrCell = AV.footer.qr !== false && gridIdxs.length < 9;
-    const totalCells = gridIdxs.length + (showQrCell ? 1 : 0);
-
-    const tools = el("div", null, { class: "yxc-moments-tools" });
-    tools.append(el("strong", "朋友圈配图九宫格（" + totalCells + " / 9 张 · 1080×1080 标准方图）"));
-    if (!ro) {
-      const toolBtns = el("div", null, { class: "yxv-btnrow" });
-      const addPicBtn = button("＋ 加实拍图", () =>
-        yxcPickImage(st, (imgId) => {
-          yxcHistCommit(st);
-          yxcMomentsNormalize(doc);
-          doc.blocks.push({ type: "image", image_id: imgId, caption: "" });
-          mark();
-          yxcHistCommit(st);
-          rerender();
-        }),
-      );
-      addPicBtn.disabled = totalCells >= 9;
-      const addCardBtn = button("＋ 加亮点字卡", () => {
-        yxcHistCommit(st);
-        yxcMomentsNormalize(doc);
-        doc.blocks.push({ type: "list", ordered: false, items: ["核心亮点｜点击直接修改这张方图上的大字文案"] });
-        mark();
-        yxcHistCommit(st);
-        rerender();
-      });
-      addCardBtn.disabled = totalCells >= 9;
-      toolBtns.append(addPicBtn, addCardBtn);
-      tools.append(toolBtns);
-    }
-    studio.append(tools);
-
-    const grid = el("div", null, { class: "yxc-moments-grid" });
-    const makeCellOps = (btns) => {
-      const bar = el("div", null, { class: "yxc-cell-ops", role: "group", "aria-label": "宫格操作" });
-      for (const b of btns) if (b) bar.append(b);
-      return bar;
-    };
-    const mkOpBtn = (txt, label, fn, disabled, cls) => {
-      const b = el("button", txt, { type: "button", title: label, "aria-label": label, class: cls || "" });
-      b.disabled = !!disabled;
-      b.addEventListener("click", (e) => {
-        e.stopPropagation();
-        fn();
-      });
-      return b;
-    };
-
-    const hasAnyPhoto = gridIdxs.some((bi) => doc.blocks[bi]?.type === "image");
-    let firstCardMarked = false;
-
-    gridIdxs.forEach((bi, ci) => {
-      const blk = doc.blocks[bi];
-      const moveCell = (dir) => {
-        const targetCi = ci + dir;
-        if (targetCi < 0 || targetCi >= gridIdxs.length) return;
-        const bj = gridIdxs[targetCi];
-        yxcHistCommit(st);
-        [doc.blocks[bi], doc.blocks[bj]] = [doc.blocks[bj], doc.blocks[bi]];
-        mark();
-        yxcHistCommit(st);
-        rerender();
-      };
-      const delCell = () => {
-        yxcHistCommit(st);
-        doc.blocks.splice(bi, 1);
-        st.sel = null;
-        mark();
-        yxcHistCommit(st);
-        rerender();
-      };
-      const dlSingle = () => yxcExportMomentsSingle(st, ci).catch((e) => notice(e.message || "导出失败"));
-
-      if (blk.type === "image") {
-        const cell = el("div", null, { class: "yxc-moments-cell is-photo" });
-        cell.style.setProperty("overflow", "hidden");
-        const im = el("img", null, { src: yxcMedia(blk.image_id), alt: blk.caption || "朋友圈方图", loading: "lazy" });
-        im.style.setProperty("width", "100%");
-        im.style.setProperty("height", "100%");
-        im.style.setProperty("object-fit", "cover");
-        im.style.setProperty("display", "block");
-        cell.append(im);
-        const capNode = yxcPlainEditable(
-          "small",
-          yxInlinePlain(blk.caption || ""),
-          ro ? "" : "＋ 角标文字",
-          (v) => {
-            blk.caption = v;
-            mark();
-          },
-          ro,
-          "yxc-moments-cap",
-          24,
-        );
-        if (!ro || blk.caption) {
-          capNode.style.setProperty("position", "absolute");
-          capNode.style.setProperty("left", "6px");
-          capNode.style.setProperty("right", "6px");
-          capNode.style.setProperty("bottom", "6px");
-          capNode.style.setProperty("padding", "3px 8px");
-          capNode.style.setProperty("border-radius", "6px");
-          capNode.style.setProperty("background", "rgba(18, 16, 26, 0.62)");
-          capNode.style.setProperty("color", "#ffffff");
-          capNode.style.setProperty("font-size", "11px");
-          capNode.style.setProperty("z-index", "2");
-          cell.append(capNode);
-        }
-        const ops = ro
-          ? [mkOpBtn("⬇", "下载这张 1080×1080 方图", dlSingle)]
-          : [
-              mkOpBtn("←", "左移", () => moveCell(-1), ci === 0),
-              mkOpBtn("→", "右移", () => moveCell(1), ci === gridIdxs.length - 1),
-              mkOpBtn("换图", "更换图片", () =>
-                yxcPickImage(st, (imgId) => {
-                  yxcHistCommit(st);
-                  blk.image_id = imgId;
-                  mark();
-                  yxcHistCommit(st);
-                  rerender();
-                }),
-              ),
-              mkOpBtn("⬇", "单独下载这张方图", dlSingle),
-              mkOpBtn("✕", "删除这一格", delCell, false, "is-del"),
-            ];
-        cell.append(makeCellOps(ops));
-        grid.append(cell);
-      } else {
-        const isHero = !hasAnyPhoto && !firstCardMarked;
-        if (isHero) firstCardMarked = true;
-        const cell = el("div", null, { class: "yxc-moments-cell is-card" + (isHero ? " is-hero" : "") });
-        cell.style.setProperty("overflow", "hidden");
-        const parsed = yxcSplitCardText(blk.items?.[0] || "");
-        const syncCard = () => {
-          blk.items = [(parsed.tag || "亮点") + "｜" + (parsed.body || "")];
-          mark();
-        };
-        const tagNode = yxcPlainEditable("small", parsed.tag, "亮点标签", (v) => ((parsed.tag = v), syncCard()), ro, "", 14);
-        const bodyNode = yxcPlainEditable("strong", parsed.body, "点击输入方图亮点文案", (v) => ((parsed.body = v), syncCard()), ro, "", 64, true);
-        cell.append(tagNode, bodyNode);
-        const ops = ro
-          ? [mkOpBtn("⬇", "下载这张 1080×1080 方图", dlSingle)]
-          : [
-              mkOpBtn("←", "左移", () => moveCell(-1), ci === 0),
-              mkOpBtn("→", "右移", () => moveCell(1), ci === gridIdxs.length - 1),
-              mkOpBtn("⬇", "单独下载这张方图", dlSingle),
-              mkOpBtn("✕", "删除这一格", delCell, false, "is-del"),
-            ];
-        cell.append(makeCellOps(ops));
-        grid.append(cell);
-      }
-    });
-
-    if (showQrCell) {
-      const qrIdx = gridIdxs.length;
-      const qrCell = el("div", null, { class: "yxc-moments-cell is-card is-qr" });
-      qrCell.style.setProperty("overflow", "hidden");
-      const pickQr = () => {
-        if (ro) return;
-        yxcPickImage(st, (imgId) => {
-          yxcHistCommit(st);
-          yxcArt(st).qr_image_id = imgId;
-          mark();
-          yxcHistCommit(st);
-          rerender();
-        });
-      };
-      if (AV.qrId) {
-        const qIm = el("img", null, { src: yxcMedia(AV.qrId), alt: "咨询二维码" });
-        qIm.style.setProperty("width", "62%");
-        qIm.style.setProperty("height", "62%");
-        qIm.style.setProperty("object-fit", "contain");
-        qrCell.append(qIm, el("small", "长按扫码预约"));
-      } else {
-        qrCell.append(el("small", "扫码预约方图"), el("strong", ro ? AV.contactPhone || "私信顾问预约" : "＋ 点击上传二维码"));
-        if (!ro) qrCell.addEventListener("click", pickQr);
-      }
-      const qrOps = ro
-        ? [mkOpBtn("⬇", "下载二维码方图", () => yxcExportMomentsSingle(st, qrIdx).catch((e) => notice(e.message || "导出失败")))]
-        : [
-            mkOpBtn("换码", "上传/更换二维码", pickQr),
-            mkOpBtn("⬇", "单独下载二维码方图", () => yxcExportMomentsSingle(st, qrIdx).catch((e) => notice(e.message || "导出失败"))),
-            mkOpBtn(
-              "✕",
-              "隐藏二维码方图格",
-              () => {
-                yxcHistCommit(st);
-                const a = yxcArt(st);
-                a.footer = { ...(a.footer || { qr: true, address: true }), qr: false };
-                mark();
-                yxcHistCommit(st);
-                rerender();
-              },
-              false,
-              "is-del",
-            ),
-          ];
-      qrCell.append(makeCellOps(qrOps));
-      grid.append(qrCell);
-    }
-
-    if (totalCells === 0) {
-      const heroCell = el("div", null, { class: "yxc-moments-cell is-card is-hero" });
-      heroCell.append(
-        el("small", AV.column),
-        el("strong", (doc.title || "点击上方按钮添加实拍图或亮点字卡").slice(0, 24)),
-        makeCellOps([mkOpBtn("⬇", "下载默认主图方卡", () => yxcExportMomentsGrid(st).catch((e) => notice(e.message || "导出失败")))]),
-      );
-      grid.append(heroCell);
-    }
-
-    studio.append(grid);
-    shellEl.append(studio);
-
-    const mFoot = el("div", null, { class: "yxc-moments-foot" });
-    mFoot.append(
-      el("span", [AV.address, AV.eventTime || "刚刚"].filter(Boolean).join(" · ") || "刚刚 · 校区实景", { class: "v-muted" }),
-      el("span", "♡ 赞 · 评论", { class: "v-muted" }),
-    );
-    shellEl.append(mFoot);
-    art.append(shellEl);
+    // 场景 2：朋友圈单图精修主画布 + 底部九宫格导航 + 6 套版式模板
+    yxcRenderMomentsStudio(art, st, AV, ro, mark, rerender);
   } else if (normType === "xhs") {
     // 场景 3：小红书 1–9 页 3:4 多图卡自由编排（零重叠）+ 独立种草配文与话题
     const model = yxcXhsParse(doc);
@@ -2929,8 +4137,12 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
     coverMain.style.setProperty("gap", "8px");
     coverMain.style.setProperty("overflow-y", "auto");
 
+    const eyebrowRow = el("div", null, { class: "yxc-xhs-eyebrow-row" });
+    const xhsCoverLockup = yxcBrandLockupDom(AV, { variant: "xhs-cover", inverse: true });
+    if (xhsCoverLockup) eyebrowRow.append(xhsCoverLockup);
     const sticker = yxcPlainEditable("span", AV.column, "选班避坑指南", (v) => ((yxcArt(st).column = yxcSliceCp(v, 20)), mark()), ro, "yxc-xhs-sticker", 20);
-    coverMain.append(sticker);
+    eyebrowRow.append(sticker);
+    coverMain.append(eyebrowRow);
 
     if (AV.headerId) {
       const cMedia = el("div", null, { class: "yxc-xhs-cover-media" + (ro ? "" : " is-clickable") });
@@ -3209,20 +4421,38 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
       innerMain.append(slideBody);
       card.append(innerMain);
 
-      const slideFoot = el("div", null, { class: "yxc-xhs-slide-foot" });
+      const slideFoot = el("div", null, { class: "yxc-xhs-slide-foot" + (isLastSlide ? " is-cta" : "") });
+      const footLockup = yxcBrandLockupDom(AV, "xhs-foot");
       if (isLastSlide) {
+        const ctaLeft = el("div", null, { class: "yxc-xhs-cta-left" });
+        if (footLockup) ctaLeft.append(footLockup);
         const contactTxt = [AV.contactName, AV.contactPhone, AV.address].filter(Boolean).join(" · ") || AV.author + " · 评论或私信预约体验课";
-        slideFoot.append(el("small", contactTxt));
-        if (AV.footer.qr !== false && AV.qrId) {
-          const miniQr = el("img", null, { src: yxcMedia(AV.qrId), alt: "二维码", class: "yxc-xhs-miniqr" });
-          miniQr.style.setProperty("width", "44px");
-          miniQr.style.setProperty("height", "44px");
+        ctaLeft.append(el("small", contactTxt));
+        slideFoot.append(ctaLeft);
+        if (AV.footer.qr !== false && AV.hasQr) {
+          const miniQr = el("img", null, { src: AV.qrSrc, alt: "二维码", class: "yxc-xhs-miniqr" });
+          miniQr.style.setProperty("width", "46px");
+          miniQr.style.setProperty("height", "46px");
           miniQr.style.setProperty("object-fit", "contain");
           miniQr.style.setProperty("flex-shrink", "0");
+          if (!ro) {
+            miniQr.style.setProperty("cursor", "pointer");
+            miniQr.addEventListener("click", () =>
+              yxcPickImage(st, (imgId) => {
+                yxcHistCommit(st);
+                yxcArt(st).qr_image_id = imgId;
+                mark();
+                yxcHistCommit(st);
+                rerender();
+              }),
+            );
+          }
           slideFoot.append(miniQr);
         }
       } else {
-        slideFoot.append(el("small", AV.author + " · 左滑看 P" + (pageNum + 1) + " ›"));
+        if (footLockup) slideFoot.append(footLockup);
+        else slideFoot.append(el("small", AV.author));
+        slideFoot.append(el("small", String(pageNum).padStart(2, "0") + " / " + String(totalCards).padStart(2, "0") + " · 左滑 ›", { class: "yx-num" }));
       }
       card.append(slideFoot);
       deck.append(card);
@@ -3247,6 +4477,7 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
       },
       ro,
       5,
+      { maxLen: 1000, stripAngles: true },
     );
     capTa.placeholder = "在此编写小红书笔记正文、互动引导与 #话题标签（复制种草配文时将复制此处内容）…";
     capTa.addEventListener("focus", () => {
@@ -3280,7 +4511,8 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
     const frame = el("div", null, { class: "yxc-poster-frame" });
     const inner = el("div", null, { class: "yxc-poster-inner" });
     const topRow = el("div", null, { class: "yxc-poster-top" });
-    const brandNode = yxcPlainEditable("span", AV.author, "机构名称", (v) => ((yxcArt(st).author = yxcSliceCp(v, 20)), mark()), ro, "yxc-poster-brand", 20);
+    const posterLockup = yxcBrandLockupDom(AV, { variant: "poster", inverse: true, editableAuthor: { st, ro, mark } });
+    const brandNode = posterLockup || yxcPlainEditable("span", AV.author, "机构名称", (v) => ((yxcArt(st).author = yxcSliceCp(v, 20)), mark()), ro, "yxc-poster-brand", 20);
     const pillNode = yxcPlainEditable("span", AV.column, AV.columnDefault, (v) => ((yxcArt(st).column = yxcSliceCp(v, 20)), mark()), ro, "yxc-poster-pill", 20);
     topRow.append(brandNode, pillNode);
     inner.append(topRow);
@@ -3314,7 +4546,9 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
     const frame = el("div", null, { class: "yxc-invite-frame" });
     const inner = el("div", null, { class: "yxc-invite-inner" });
     const headBox = el("div", null, { class: "yxc-invite-head" });
-    headBox.append(el("p", "✦ 诚挚邀约 · INVITATION ✦", { class: "yxc-invite-kicker" }));
+    const inviteEmblem = yxcBrandLockupDom(AV, { variant: "emblem", subText: "诚挚邀约 · INVITATION" });
+    if (inviteEmblem) headBox.append(inviteEmblem);
+    else headBox.append(el("p", "✦ 诚挚邀约 · INVITATION ✦", { class: "yxc-invite-kicker" }));
     const hero = makeHeroImg("220px");
     if (hero) headBox.append(hero);
     headBox.append(
@@ -3420,25 +4654,47 @@ function yxcPanel(right, st, mark, rerender) {
 
   const foot = el("div", null, { class: "yxv-ai-foot" });
   const selB = st.sel != null ? doc.blocks[st.sel] : null,
-    selText = selB && ["paragraph", "heading", "quote", "list", "table"].includes(selB.type);
+    selText = selB && normType !== "moments" && ["paragraph", "heading", "quote", "list", "table"].includes(selB.type);
   const ask = el("input", null, {
     type: "text",
-    placeholder: selText ? "只改选中的这段，比如：更口语一点，加一句报名方式" : normType === "article" ? "一句话调整，比如：加一节老师介绍" : "一句话调整，比如：语气更有感染力，突出小班体验",
-    "aria-label": "一句话调整",
+    placeholder: "对当前结果不满意？输入修改要求后按回车微调",
+    "aria-label": "按要求微调",
     maxlength: "300",
   });
-  const adj = el("div", null, { class: "yxv-row" });
-  adj.append(
-    ask,
-    yxAiButton("发送", async () => {
-      const v = ask.value.trim();
-      if (!v) return notice("先写一句要怎么调整");
-      if (selText) st.aiTab = "rewrite";
-      if (selText) return yxcRun(st, "rewrite", { block_index: st.sel, mode: "custom", text: yxcText([selB], true), instruction: v }, "按要求改 · 第 " + (st.sel + 1) + " 段", rerender, true);
+  const sendBtn = yxAiButton("按要求微调", async () => {
+    const v = ask.value.trim();
+    if (!v) return;
+    try {
+      if (selText) {
+        st.aiTab = "rewrite";
+        await yxcRun(st, "rewrite", { block_index: st.sel, mode: "custom", text: yxcText([selB], true), instruction: v }, "按要求改 · 第 " + (st.sel + 1) + " 段", rerender, true);
+        return;
+      }
+      if (normType === "moments" && (!st.results[0] || st.results[0].action === "moments-cards")) {
+        await yxcMomentsAiFill(st, { instruction: v, mark, rerender, fresh: true });
+        return;
+      }
       const last = st.results[0] && !["fact-check", "images"].includes(st.results[0].action) ? st.results[0] : { action: normType === "article" ? "outline" : "versions", extra: {}, label: normType === "article" ? "大纲" : "3 个版本" };
       await yxcRun(st, last.action, { ...last.extra, instruction: v }, last.label + " · 按要求调整", rerender, true);
-    }),
-  );
+    } finally {
+      setTimeout(() => {
+        if (sendBtn.isConnected) sendBtn.disabled = !ask.value.trim();
+      }, 0);
+    }
+  });
+  sendBtn.classList.add("yxc-ai-tweak-btn");
+  sendBtn.disabled = !ask.value.trim();
+  ask.addEventListener("input", () => {
+    sendBtn.disabled = !ask.value.trim();
+  });
+  ask.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (ask.value.trim() && !sendBtn.disabled) sendBtn.click();
+    }
+  });
+  const adj = el("div", null, { class: "yxv-row yxc-ai-tweak-row" });
+  adj.append(ask, sendBtn);
   foot.append(adj);
   const row = el("div", null, { class: "yxv-row" });
   const rest = normType === "article" ? (st.outline || []).filter((s) => !yxcSectionDone(doc, s.title)) : [];
@@ -3475,11 +4731,11 @@ function yxcToneBox(body, st, rerender) {
 }
 
 function yxcHoles(doc) {
-  return [...new Set((doc.title + "\n" + yxcText(doc.blocks)).match(/【待填[：:][^】\n]{1,200}】/gu) || [])];
+  return [...new Set((doc.title + "\n" + yxcText(doc.blocks) + "\n" + yxcMomentsCardsText(doc)).match(/【待填[：:][^】\n]{1,200}】/gu) || [])];
 }
 
 function yxcLiveFlags(st) {
-  const text = st.doc.title + "\n" + yxcText(st.doc.blocks);
+  const text = st.doc.title + "\n" + yxcText(st.doc.blocks) + "\n" + yxcMomentsCardsText(st.doc);
   return st.flags.filter((f) => f.quote && text.includes(f.quote));
 }
 
@@ -3517,7 +4773,7 @@ function yxcDraftTab(body, st, mark, rerender) {
       if (normType === k) return;
       yxcHistCommit(st);
       doc.type = k;
-      yxcNormalizeForChannel(doc);
+      yxcNormalizeForChannel(doc, st);
       st.sel = null;
       st.results = [];
       mark();
@@ -3543,6 +4799,7 @@ function yxcDraftTab(body, st, mark, rerender) {
         if (nextScene && !doc.blocks.length) {
           const starter = yxcSceneStarter(x, normType);
           doc.blocks = starter.blocks;
+          if (starter.article?.moments_cards) yxcArt(st).moments_cards = starter.article.moments_cards;
           if (!doc.title.trim()) doc.title = starter.title;
         }
         mark();
@@ -3566,14 +4823,39 @@ function yxcDraftTab(body, st, mark, rerender) {
   body.append(row);
   yxcToneBox(body, st, rerender);
   yxcSourceBox(body, st, mark);
+
   const lenNote = () => (st.len ? { instruction: "全文约 " + st.len + " 字" } : {});
-  if (normType === "article") {
+  const ctaBox = el("div", null, { class: "yxc-ai-cta-box" });
+  if (normType === "moments") {
+    const fillBtn = yxAiButton("✨ AI 按当前九宫格模板填词", () => yxcMomentsAiFill(st, { mark, rerender, fresh: true }), "primary");
+    fillBtn.classList.add("yxc-ai-primary-cta");
+    const verBtn = yxAiButton("一键起草三版文案", () => yxcRun(st, "versions", lenNote(), "3 个版本", rerender, true));
+    verBtn.classList.add("yxc-ai-secondary-cta");
+    ctaBox.append(fillBtn, verBtn);
+    body.append(ctaBox);
+  } else if (normType === "article") {
+    const fullBtn = yxAiButton(
+      "✨ AI 一键起草全篇",
+      async () => {
+        await yxcRun(st, "outline", lenNote(), "大纲", rerender, true);
+        for (const s of st.outline || []) {
+          if (!yxcSectionDone(doc, s.title)) {
+            await yxcRun(st, "section", { section_key: s.key }, "「" + s.title + "」", rerender);
+          }
+        }
+      },
+      "primary",
+    );
+    fullBtn.classList.add("yxc-ai-primary-cta");
+    ctaBox.append(fullBtn);
+    body.append(ctaBox);
+
     const card = el("div", null, { class: "yxv-outline" });
     const oh = el("div", null, { class: "yxv-sec-h" });
     const req = (st.outline || []).filter((s) => s.required).length;
     oh.append(
       el("strong", st.outline ? "大纲 · " + st.outline.length + " 节" : "章节大纲"),
-      el("small", st.outline ? "核心章节 " + req + " · 扩展章节 " + (st.outline.length - req) : "先生成大纲，再逐节扩写", { class: "v-muted" }),
+      el("small", st.outline ? "核心章节 " + req + " · 扩展章节 " + (st.outline.length - req) : "也可先定大纲再逐节扩写", { class: "v-muted" }),
       el("span", null, { class: "v-spacer" }),
       yxAiButton(st.outline ? "重新生成大纲" : "生成大纲", () => yxcRun(st, "outline", lenNote(), "大纲", rerender, !!st.outline)),
     );
@@ -3589,7 +4871,10 @@ function yxcDraftTab(body, st, mark, rerender) {
     });
     body.append(card);
   } else {
-    body.append(yxAiButton("生成 3 个版本", () => yxcRun(st, "versions", lenNote(), "3 个版本", rerender), "primary"));
+    const fullBtn = yxAiButton("✨ AI 一键起草全篇", () => yxcRun(st, "versions", lenNote(), "3 个版本", rerender, true), "primary");
+    fullBtn.classList.add("yxc-ai-primary-cta");
+    ctaBox.append(fullBtn);
+    body.append(ctaBox);
   }
   yxcResults(body, st, mark, rerender, ["outline", "section", "versions"]);
 }
@@ -3679,8 +4964,8 @@ function yxcResults(body, st, mark, rerender, actions) {
                   () => {
                     const nType = yxcNormType(doc.type);
                     if (nType === "moments") {
-                      yxcMomentsNormalize(doc);
-                      doc.blocks[0] = { type: "paragraph", text: String(v || "").trim() };
+                      yxcMomentsEnsureCards(st);
+                      yxcMomentsSync(st, yxcPlainClamp(String(v || "").trim(), 20000));
                     } else if (nType === "xhs") {
                       doc.blocks = yxcParas(v);
                       const xm = yxcXhsParse(doc);
@@ -3759,10 +5044,25 @@ function yxcResults(body, st, mark, rerender, actions) {
                   () => {
                     const nType = yxcNormType(doc.type);
                     if (nType === "moments") {
-                      yxcMomentsNormalize(doc);
+                      const mCards = yxcMomentsEnsureCards(st);
+                      const AV0 = yxcArticleView(st);
                       for (const id of it.image_ids) {
-                        if (yxcMomentsCellList(st).length < 9) doc.blocks.push({ type: "image", image_id: id, caption: "" });
+                        const emptyIdx = mCards.findIndex((c) => c.tpl === "photo_caption" && !c.image_id);
+                        if (emptyIdx >= 0) {
+                          mCards[emptyIdx].image_id = id;
+                          if (it.reason && !mCards[emptyIdx].body) mCards[emptyIdx].body = yxcPlainClamp(it.reason, 300);
+                          st.mCardIdx = emptyIdx;
+                        } else if (mCards.length < 9) {
+                          const nc = yxcMomentsDefaultCard("photo_caption", doc, AV0);
+                          nc.image_id = id;
+                          if (it.reason) nc.body = yxcPlainClamp(it.reason, 300);
+                          const qrAt = mCards.findIndex((c) => c.tpl === "qr_end");
+                          const at = qrAt >= 0 ? qrAt : mCards.length;
+                          mCards.splice(at, 0, nc);
+                          st.mCardIdx = at;
+                        }
                       }
+                      yxcMomentsSync(st);
                     } else if (nType === "xhs") {
                       const xm = yxcXhsParse(doc);
                       for (const id of it.image_ids) {
@@ -3819,10 +5119,39 @@ function yxcCount(blocks) {
 }
 
 function yxcClean(blocks) {
-  const keep = { heading: ["text", "level"], paragraph: ["text"], list: ["items", "ordered"], table: ["rows"], quote: ["text"], image: ["image_id", "caption"], divider: [] };
   return (blocks || [])
     .slice(0, 100)
-    .map((b) => Object.fromEntries([["type", b.type], ...(keep[b.type] || []).map((k) => [k, b[k]])]));
+    .map((b) => {
+      if (!b || typeof b !== "object") return null;
+      if (b.type === "heading") {
+        return { type: "heading", text: yxcSafeInline(b.text ?? "", 20000), level: b.level === 3 ? 3 : 2 };
+      }
+      if (b.type === "paragraph" || b.type === "quote") {
+        return { type: b.type, text: yxcSafeInline(b.text ?? "", 20000) };
+      }
+      if (b.type === "list") {
+        const items = (Array.isArray(b.items) ? b.items : []).slice(0, 100).map((it) => yxcSafeInline(it ?? "", 3000));
+        return { type: "list", items, ordered: Boolean(b.ordered) };
+      }
+      if (b.type === "table") {
+        const rows = (Array.isArray(b.rows) ? b.rows : [])
+          .slice(0, 100)
+          .map((r) => (Array.isArray(r) ? r : []).slice(0, 20).map((c) => yxcSafeInline(c ?? "", 3000)));
+        return { type: "table", rows };
+      }
+      if (b.type === "image") {
+        const imgId = yxcSliceCp(String(b.image_id || "").replace(/[<>]/g, "").trim(), 100);
+        if (!imgId) return null;
+        return {
+          type: "image",
+          image_id: imgId,
+          caption: yxcSafeInline(b.caption ?? "", 1000),
+        };
+      }
+      if (b.type === "divider") return { type: "divider" };
+      return null;
+    })
+    .filter(Boolean);
 }
 
 function yxcParas(text) {
@@ -3830,32 +5159,60 @@ function yxcParas(text) {
     .split(/\n\s*\n/)
     .map((t) => t.trim())
     .filter(Boolean)
-    .map((t) => ({ type: "paragraph", text: t }));
+    .map((t) => ({ type: "paragraph", text: yxcSafeInline(t, 20000) }));
+}
+
+async function yxcLoadBrandBundle() {
+  const canPromo = typeof enabled === "function" && enabled("promo");
+  const [profile, brandInfo, promoData] = await Promise.all([
+    api("settings/profile").catch(() => null),
+    api("settings/brand").catch(() => null),
+    canPromo ? api("promo?offset=0").catch(() => null) : Promise.resolve(null),
+  ]);
+  const promoQrKey = promoData?.assets?.qr_key;
+  const promoLogoKey = promoData?.assets?.logo_key;
+  const extraBrand = {
+    name: promoData?.brand?.display_name || "",
+    logoUrl: promoLogoKey ? base + "api/promo/images/" + encodeURIComponent(promoLogoKey) : promoData?.brand?.logo || "",
+    qrUrl: promoQrKey ? base + "api/promo/images/" + encodeURIComponent(promoQrKey) : promoData?.brand?.consultant_qr || "",
+  };
+  return { profile, brandInfo, extraBrand };
 }
 
 async function yxcLoadRefs(st) {
   const sub = st.doc.subject;
-  const [scenes, courses, gallery] = await Promise.all([
+  const [scenes, courses, gallery, bundle] = await Promise.all([
     api("content/scenes" + (sub ? "?subject=" + sub : "")).catch(() => ({ items: [] })),
     api("settings/courses?limit=200" + (sub ? "&subject=" + sub : "")).catch(() => ({ items: [] })),
     api("gallery?limit=200").catch(() => ({ items: [] })),
-    api("settings/profile").catch(() => null),
-    api("settings/brand").catch(() => null),
-  ]).then((r) => ((st.profile = r[3]), (st.brandInfo = r[4]), r));
+    yxcLoadBrandBundle(),
+  ]);
+  st.profile = bundle.profile;
+  st.brandInfo = bundle.brandInfo;
+  st.extraBrand = bundle.extraBrand;
   st.scenes = scenes.items || [];
   st.courses = (courses.items || []).filter((x) => x.active);
   st.gallery = gallery.items || [];
+  if (!st.extraBrand?.qrUrl) {
+    const galQr = st.gallery.find((g) => Array.isArray(g.tags) && g.tags.includes("顾问二维码"));
+    if (galQr?.id) st.extraBrand = { ...(st.extraBrand || {}), qrUrl: yxcGalleryUrl(galQr.id) };
+  }
   st.tags = [...new Set(st.gallery.flatMap((g) => g.tags || []))];
 }
 
 function yxcCleanArticleMeta(art) {
   if (art == null) return art;
   const s = (v, max) => yxcSliceCp(String(v ?? "").replace(/[<>]/g, ""), max);
+  const idOrNull = (v) => {
+    if (v == null) return null;
+    const c = yxcSliceCp(String(v).replace(/[<>]/g, "").trim(), 100);
+    return c || null;
+  };
   const out = {};
   if (art.column !== undefined) out.column = s(art.column, 20);
   if (art.author !== undefined) out.author = s(art.author, 20);
-  if (art.header_image_id !== undefined) out.header_image_id = art.header_image_id || null;
-  if (art.qr_image_id !== undefined) out.qr_image_id = art.qr_image_id || null;
+  if (art.header_image_id !== undefined) out.header_image_id = idOrNull(art.header_image_id);
+  if (art.qr_image_id !== undefined) out.qr_image_id = idOrNull(art.qr_image_id);
   if (art.publish_date !== undefined) out.publish_date = art.publish_date || null;
   if (art.contact_name !== undefined) out.contact_name = s(art.contact_name, 60);
   if (art.contact_phone !== undefined) out.contact_phone = s(art.contact_phone, 60);
@@ -3863,7 +5220,18 @@ function yxcCleanArticleMeta(art) {
   if (art.event_time !== undefined) out.event_time = s(art.event_time, 100);
   if (art.theme !== undefined) out.theme = s(art.theme, 40);
   if (art.footer && typeof art.footer === "object") {
-    out.footer = { qr: art.footer.qr !== false, address: art.footer.address !== false };
+    out.footer = {
+      qr: art.footer.qr !== false,
+      address: art.footer.address !== false,
+      logo: art.footer.logo !== false,
+    };
+  }
+  if (art.moments_cards !== undefined) {
+    if (Array.isArray(art.moments_cards) && art.moments_cards.length) {
+      out.moments_cards = art.moments_cards.slice(0, 9).map((c) => yxcCleanMomentsCard(c, c?.tpl || "cover", true));
+    } else {
+      out.moments_cards = null;
+    }
   }
   return out;
 }
@@ -4014,7 +5382,7 @@ async function yxcCopy(st, rerender) {
   const text = yxcComposeCopyText(st);
   if (!text) return notice("正文还是空的");
   await yxcCopyText(text, norm === "article" ? yxcWxHtml(st, AV.footer) : null);
-  if (norm === "article" && AV.footer.qr !== false && AV.qrId) {
+  if (norm === "article" && AV.footer.qr !== false && AV.hasQr) {
     notice("已复制富文本排版与联系信息；公众号内二维码可插入图片或使用“导出专栏长图”。", "success");
   }
   if (st.doc.id && !st.dirty && (st.doc.status === "draft" || st.doc.status === "ready") && enabled("content", "write")) {
@@ -4023,15 +5391,26 @@ async function yxcCopy(st, rerender) {
   }
 }
 
-function yxcArea(value, label, on, ro, rows = 3) {
-  const t = el("textarea", null, { rows: String(rows), "aria-label": label });
-  t.value = value;
+function yxcArea(value, label, on, ro, rows = 3, opts) {
+  const maxLen = opts?.maxLen ? Number(opts.maxLen) : 0;
+  const stripAngles = opts?.stripAngles !== false;
+  const attrs = { rows: String(rows), "aria-label": label };
+  if (maxLen > 0) attrs.maxlength = String(maxLen);
+  const t = el("textarea", null, attrs);
+  t.value = stripAngles || maxLen ? yxcPlainClamp(value ?? "", maxLen) : String(value ?? "");
   t.disabled = ro;
   const fit = () => {
     t.style.setProperty("height", "auto");
     t.style.setProperty("height", t.scrollHeight + 2 + "px");
   };
-  t.addEventListener("input", () => (on(t.value), fit()));
+  t.addEventListener("input", () => {
+    let next = t.value;
+    if (stripAngles && /[<>]/.test(next)) next = next.replace(/[<>]/g, "");
+    if (maxLen > 0) next = yxcPlainClamp(next, maxLen);
+    if (next !== t.value) t.value = next;
+    on(next);
+    fit();
+  });
   requestAnimationFrame(fit);
   return t;
 }
@@ -4158,17 +5537,34 @@ function yxcDrawStrokeBox(ops, x, y, w, h, lw, color) {
   );
 }
 
+function yxcLoadUrlImg(src) {
+  const url = yxcResolveAssetUrl(src);
+  if (!url) return Promise.resolve(null);
+  return new Promise((ok) => {
+    const im = new Image();
+    if (/^https?:\/\//i.test(url)) {
+      try {
+        if (new URL(url, location.href).origin !== location.origin) im.crossOrigin = "anonymous";
+      } catch {}
+    }
+    im.onload = () => ok(im);
+    im.onerror = () => ok(null);
+    im.src = url;
+  });
+}
+
+async function yxcLoadBrandMedia(AV) {
+  const [logoImg, qrImg] = await Promise.all([
+    AV.footer?.logo !== false && AV.logoSrc ? yxcLoadUrlImg(AV.logoSrc) : Promise.resolve(null),
+    AV.footer?.qr !== false && AV.qrSrc ? yxcLoadUrlImg(AV.qrSrc) : Promise.resolve(null),
+  ]);
+  return { logoImg, qrImg };
+}
+
 function yxcLoadImages(ids) {
   const uniq = [...new Set((ids || []).filter(Boolean))];
   const map = {};
-  const loadOne = (src) =>
-    new Promise((ok) => {
-      const im = new Image();
-      im.onload = () => ok(im);
-      im.onerror = () => ok(null);
-      im.src = src;
-    });
-  return Promise.all(uniq.map(async (id) => (map[id] = await loadOne(yxcMedia(id))))).then(() => map);
+  return Promise.all(uniq.map(async (id) => (map[id] = await yxcLoadUrlImg(yxcMedia(id))))).then(() => map);
 }
 
 function yxcWrapLines(g, rawText, font, width, maxLines) {
@@ -4243,8 +5639,8 @@ function yxcPaintOps(cv, g, W, totalH, bgMode, pack, ops) {
       fillBox(o.x, o.y, o.w, o.h, o.radius);
     } else if (o.k === "i") {
       try {
-        const saved = o.radius && g.save && g.beginPath && g.arcTo && g.clip;
-        if (saved) {
+        const hasClip = o.radius && g.save && g.beginPath && g.arcTo && g.clip;
+        if (hasClip) {
           g.save();
           const r = Math.min(o.radius, o.w / 2, o.h / 2);
           g.beginPath();
@@ -4256,15 +5652,23 @@ function yxcPaintOps(cv, g, W, totalH, bgMode, pack, ops) {
           g.closePath();
           g.clip();
         }
-        if (o.cover) {
+        if (o.contain) {
+          const fitScale = Math.min(o.w / Math.max(1, o.im.width), o.h / Math.max(1, o.im.height));
+          const dw = o.im.width * fitScale,
+            dh = o.im.height * fitScale;
+          g.drawImage(o.im, o.x + (o.w - dw) / 2, o.y + (o.h - dh) / 2, dw, dh);
+        } else if (o.cover) {
+          const panRatio = Number.isFinite(o.panY) ? Math.max(0, Math.min(100, o.panY)) / 100 : 0.5;
           const r = Math.min(o.im.width / o.w, o.im.height / o.h),
-            sw = o.w * r,
-            sh = o.h * r;
-          g.drawImage(o.im, (o.im.width - sw) / 2, (o.im.height - sh) / 2, sw, sh, o.x, o.y, o.w, o.h);
+            sw = Math.min(o.im.width, o.w * r),
+            sh = Math.min(o.im.height, o.h * r),
+            sx = Math.max(0, (o.im.width - sw) / 2),
+            sy = Math.max(0, (o.im.height - sh) * panRatio);
+          g.drawImage(o.im, sx, sy, sw, sh, o.x, o.y, o.w, o.h);
         } else {
           g.drawImage(o.im, o.x, o.y, o.w, o.h);
         }
-        if (saved) g.restore();
+        if (hasClip) g.restore();
       } catch {}
     } else {
       g.font = o.font;
@@ -4272,6 +5676,99 @@ function yxcPaintOps(cv, g, W, totalH, bgMode, pack, ops) {
       g.fillText(o.t, o.x, o.y);
     }
   }
+}
+
+function yxcDrawBrandLockup(g, ops, pack, logoImg, AV, x, y, opts = {}) {
+  if (AV.footer?.logo === false && !opts.force) return { width: 0, height: 0, bottomY: y };
+  const inverse = !!opts.inverse;
+  const orgName = AV.orgName || AV.author || "艺术教育中心";
+  const mark = AV.logoMark || "艺星";
+  const boxSize = opts.boxSize || (opts.centered ? 74 : 50);
+  const rad = opts.radius || Math.round(boxSize * 0.26);
+  const nameSize = opts.nameSize || (opts.centered ? 34 : 26);
+  const nameColor = opts.nameColor || (inverse ? pack.heroInk || "#FFFFFF" : pack.ink || "#1E242B");
+  const subText = String(opts.subText || "").trim();
+  const subSize = opts.subSize || 22;
+  const subColor = opts.subColor || (inverse ? "rgba(255,255,255,.78)" : pack.accent || pack.muted);
+
+  const drawBadgeAt = (bx, by) => {
+    if (logoImg) {
+      ops.push({ k: "r", x: bx, y: by, w: boxSize, h: boxSize, c: "#FFFFFF", radius: rad });
+      const pad = Math.max(4, Math.round(boxSize * 0.11));
+      ops.push({
+        k: "i",
+        im: logoImg,
+        x: bx + pad,
+        y: by + pad,
+        w: boxSize - pad * 2,
+        h: boxSize - pad * 2,
+        contain: true,
+        radius: Math.max(4, rad - 3),
+      });
+    } else {
+      const badgeBg = inverse ? pack.accent || "#D9B070" : pack.primary || "#23425E";
+      const badgeFg = inverse ? "#1D1B22" : "#FFFFFF";
+      ops.push({ k: "r", x: bx, y: by, w: boxSize, h: boxSize, c: badgeBg, radius: rad });
+      const mFont = "700 " + Math.round(boxSize * 0.4) + "px " + YXC_CANVAS_SANS;
+      g.font = mFont;
+      const mw = g.measureText(mark).width;
+      ops.push({ k: "t", t: mark, font: mFont, color: badgeFg, x: bx + (boxSize - mw) / 2, y: by + Math.round(boxSize * 0.65) });
+    }
+  };
+
+  if (opts.centered) {
+    const bx = Math.round(x - boxSize / 2);
+    ops.push({ k: "r", x: bx - 4, y: y - 4, w: boxSize + 8, h: boxSize + 8, c: pack.accent || "#C9A55C", radius: rad + 4 });
+    drawBadgeAt(bx, y);
+    let cy = y + boxSize + 18 + nameSize;
+    const nFont = "700 " + nameSize + "px " + (opts.serif ? YXC_CANVAS_SERIF : YXC_CANVAS_SANS);
+    g.font = nFont;
+    const nw = g.measureText(orgName).width;
+    ops.push({ k: "t", t: orgName, font: nFont, color: nameColor, x: x - nw / 2, y: cy });
+    if (subText) {
+      cy += subSize + 14;
+      const sFont = "600 " + subSize + "px " + YXC_CANVAS_SANS;
+      g.font = sFont;
+      const sw = g.measureText(subText).width;
+      ops.push({ k: "t", t: subText, font: sFont, color: subColor, x: x - sw / 2, y: cy });
+    }
+    return { width: Math.max(boxSize, nw), height: cy - y, bottomY: cy };
+  }
+
+  const maxNameW = opts.maxNameW || 420;
+  const nFont = "700 " + nameSize + "px " + YXC_CANVAS_SANS;
+  const nameLine = yxcWrapLines(g, orgName, nFont, maxNameW, 1)[0] || orgName;
+  g.font = nFont;
+  const nw = g.measureText(nameLine).width;
+  let sw = 0;
+  let sFont = "";
+  if (subText) {
+    sFont = "600 " + subSize + "px " + YXC_CANVAS_SANS;
+    g.font = sFont;
+    sw = g.measureText(subText).width;
+  }
+  const gap = Math.round(boxSize * 0.28);
+  const contentW = boxSize + gap + Math.max(nw, sw);
+  const pillPadX = opts.pillBg ? 14 : 0;
+  const pillPadY = opts.pillBg ? 8 : 0;
+  const totalW = contentW + pillPadX * 2;
+  const totalH = boxSize + pillPadY * 2;
+
+  if (opts.pillBg) {
+    ops.push({ k: "r", x, y, w: totalW, h: totalH, c: opts.pillBg, radius: Math.round(totalH / 2) });
+  }
+  const bx = x + pillPadX;
+  const by = y + pillPadY;
+  drawBadgeAt(bx, by);
+
+  const tx = bx + boxSize + gap;
+  if (subText) {
+    ops.push({ k: "t", t: nameLine, font: nFont, color: nameColor, x: tx, y: by + Math.round(boxSize * 0.44) + 4 });
+    ops.push({ k: "t", t: subText, font: sFont, color: subColor, x: tx, y: by + Math.round(boxSize * 0.86) + 2 });
+  } else {
+    ops.push({ k: "t", t: nameLine, font: nFont, color: nameColor, x: tx, y: by + Math.round(boxSize * 0.5) + Math.round(nameSize * 0.36) });
+  }
+  return { width: totalW, height: totalH, bottomY: y + totalH };
 }
 
 async function yxcDownloadCanvas(cv, filename) {
@@ -4286,8 +5783,8 @@ async function yxcDownloadCanvas(cv, filename) {
   return true;
 }
 
-// 朋友圈 1080×1080 标准 1:1 方图渲染器
-function yxcRenderMomentsSquareCanvas(st, cell, idx, total, imgs) {
+// 朋友圈 1080×1080 标准 1:1 六套单图模板渲染器（同步主舞台 6 套版式、机构 Logo 徽章、自动二维码与照片焦点）
+function yxcRenderMomentsCardPng(st, card, idx, total, imgs, brandMedia) {
   const doc = st.doc;
   const pack = yxcActivePack(st);
   const AV = yxcArticleView(st);
@@ -4297,126 +5794,342 @@ function yxcRenderMomentsSquareCanvas(st, cell, idx, total, imgs) {
     g = cv.getContext("2d");
   const ops = [];
   let bgMode = { type: "solid", color: pack.paper };
+  const logoImg = brandMedia?.logoImg || null;
+  const qrImg = brandMedia?.qrImg || null;
+  const cardImg = card.image_id ? imgs[card.image_id] : null;
+  const seqStr = String(idx + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0");
+  const tpl = card.tpl || "cover";
 
-  if (cell.kind === "photo") {
-    const im = cell.imageId ? imgs[cell.imageId] : null;
-    if (im) {
-      ops.push({ k: "i", im, x: 0, y: 0, w: W, h: H, cover: true });
-    } else {
-      bgMode = { type: "grad", c1: pack.primary, c2: pack.heroEnd || pack.primary };
+  if (tpl === "cover") {
+    bgMode = { type: "grad", c1: pack.primary, c2: pack.heroEnd || pack.primary };
+    if (cardImg) {
+      if (card.fit === "contain") {
+        ops.push({ k: "r", x: 0, y: 0, w: W, h: H, c: "#161620" });
+        ops.push({ k: "i", im: cardImg, x: 0, y: 0, w: W, h: H, contain: true });
+      } else {
+        ops.push({ k: "i", im: cardImg, x: 0, y: 0, w: W, h: H, cover: true, panY: card.pan_y });
+      }
+      ops.push({ k: "r", x: 0, y: 0, w: W, h: H, c: "rgba(16,15,24,.54)" });
     }
-    yxcDrawStrokeBox(ops, 28, 28, W - 56, H - 56, 2, "rgba(255,255,255,.32)");
-    if (cell.caption) {
-      ops.push({ k: "r", x: 48, y: H - 156, w: W - 96, h: 108, c: "rgba(18,16,26,.64)", radius: 24 });
-      const capLine = yxcWrapLines(g, cell.caption, "600 32px " + YXC_CANVAS_SANS, W - 340, 1)[0] || "";
-      ops.push({ k: "t", t: capLine, font: "600 32px " + YXC_CANVAS_SANS, color: "#FFFFFF", x: 84, y: H - 90 });
-      g.font = "600 24px " + YXC_CANVAS_SANS;
-      const bw = g.measureText(AV.author).width;
-      ops.push({ k: "t", t: AV.author, font: "600 24px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.82)", x: W - 84 - bw, y: H - 92 });
-    } else {
-      g.font = "600 24px " + YXC_CANVAS_SANS;
-      const bw = g.measureText(AV.author).width + 44;
-      ops.push({ k: "r", x: W - 48 - bw, y: H - 96, w: bw, h: 48, c: "rgba(18,16,26,.46)", radius: 24 });
-      ops.push({ k: "t", t: AV.author, font: "600 24px " + YXC_CANVAS_SANS, color: "#FFFFFF", x: W - 48 - bw + 22, y: H - 63 });
+    yxcDrawStrokeBox(ops, 34, 34, W - 68, H - 68, 2, pack.accent);
+    yxcDrawStrokeBox(ops, 50, 50, W - 100, H - 100, 1, "rgba(255,255,255,.24)");
+
+    const P = 92,
+      IW = W - P * 2;
+    if (AV.footer.logo !== false) {
+      yxcDrawBrandLockup(g, ops, pack, logoImg, AV, P, 88, { inverse: true, boxSize: 52, nameSize: 28, maxNameW: 520 });
     }
-  } else if (cell.kind === "qr") {
-    const qrImg = AV.qrId ? imgs[AV.qrId] : null;
+    g.font = "700 26px " + YXC_CANVAS_SANS;
+    ops.push({ k: "t", t: seqStr, font: "700 26px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.72)", x: W - P - g.measureText(seqStr).width, y: 124 });
+
+    let curY = 236;
+    const kickerTxt = card.kicker || AV.column || "课堂高光瞬间";
+    g.font = "700 26px " + YXC_CANVAS_SANS;
+    const kw = Math.min(540, g.measureText(kickerTxt).width + 48);
+    ops.push({ k: "r", x: P, y: curY, w: kw, h: 50, c: pack.accent, radius: 25 });
+    ops.push({ k: "t", t: kickerTxt, font: "700 26px " + YXC_CANVAS_SANS, color: "#1D1B22", x: P + 24, y: curY + 34 });
+    curY += 86;
+
+    const titleRaw = card.title || doc.title || "专注少儿与青少年艺术成长";
+    const tLen = [...titleRaw].length;
+    const tSize = tLen <= 14 ? 72 : tLen <= 28 ? 58 : 48;
+    const tLh = Math.round(tSize * 1.35);
+    const tLines = yxcWrapLines(g, titleRaw, "700 " + tSize + "px " + YXC_CANVAS_SERIF, IW, 4);
+    for (const ln of tLines) {
+      ops.push({ k: "t", t: ln, font: "700 " + tSize + "px " + YXC_CANVAS_SERIF, color: "#FFFFFF", x: P, y: curY + tSize });
+      curY += tLh;
+    }
+    curY += 24;
+    ops.push({ k: "r", x: P, y: curY, w: 96, h: 7, c: pack.accent, radius: 4 });
+    curY += 42;
+
+    if (card.body) {
+      const bLines = yxcWrapLines(g, card.body, "500 31px " + YXC_CANVAS_SANS, IW, 4);
+      for (const ln of bLines) {
+        if (curY + 46 > 880) break;
+        ops.push({ k: "t", t: ln, font: "500 31px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.88)", x: P, y: curY + 31 });
+        curY += 48;
+      }
+    }
+
+    ops.push({ k: "r", x: P, y: 904, w: IW, h: 2, c: "rgba(255,255,255,.22)" });
+    const badgeFoot = card.badge || AV.eventTime || "体验预约开放中";
+    ops.push({ k: "t", t: badgeFoot, font: "600 26px " + YXC_CANVAS_SANS, color: pack.accent, x: P, y: 962 });
+    g.font = "600 25px " + YXC_CANVAS_SANS;
+    ops.push({ k: "t", t: AV.date, font: "600 25px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.78)", x: W - P - g.measureText(AV.date).width, y: 962 });
+  } else if (tpl === "photo_caption") {
+    ops.push({ k: "r", x: 36, y: 36, w: W - 72, h: H - 72, c: pack.surface, radius: 40 });
+    const PX = 56,
+      PY = 56,
+      PW = W - 112,
+      PH = 652;
+    if (cardImg) {
+      ops.push({ k: "r", x: PX, y: PY, w: PW, h: PH, c: "#181922", radius: 28 });
+      if (card.fit === "contain") {
+        ops.push({ k: "i", im: cardImg, x: PX, y: PY, w: PW, h: PH, contain: true, radius: 28 });
+      } else {
+        ops.push({ k: "i", im: cardImg, x: PX, y: PY, w: PW, h: PH, cover: true, panY: card.pan_y, radius: 28 });
+      }
+    } else {
+      ops.push({ k: "grad", x: PX, y: PY, w: PW, h: PH, c1: pack.primary, c2: pack.heroEnd || pack.primary, radius: 28 });
+      const phTitle = "课堂实景高光纪实";
+      g.font = "700 38px " + YXC_CANVAS_SERIF;
+      ops.push({ k: "t", t: phTitle, font: "700 38px " + YXC_CANVAS_SERIF, color: "rgba(255,255,255,.88)", x: (W - g.measureText(phTitle).width) / 2, y: PY + PH / 2 + 12 });
+    }
+
+    if (AV.footer.logo !== false) {
+      yxcDrawBrandLockup(g, ops, pack, logoImg, AV, PX + 24, PY + 24, {
+        inverse: true,
+        boxSize: 40,
+        nameSize: 22,
+        pillBg: "rgba(18,16,26,.58)",
+        maxNameW: 360,
+      });
+    }
+    if (card.badge) {
+      g.font = "600 22px " + YXC_CANVAS_SANS;
+      const bw = Math.min(280, g.measureText(card.badge).width + 36);
+      ops.push({ k: "r", x: PX + PW - bw - 24, y: PY + 28, w: bw, h: 46, c: "rgba(18,16,26,.58)", radius: 23 });
+      ops.push({ k: "t", t: card.badge, font: "600 22px " + YXC_CANVAS_SANS, color: "#FFFFFF", x: PX + PW - bw - 6, y: PY + 59 });
+    }
+
+    const CX = 76,
+      CW = W - CX * 2;
+    const kick = card.kicker || "课堂实景纪实";
+    ops.push({ k: "t", t: kick, font: "700 24px " + YXC_CANVAS_SANS, color: pack.accent, x: CX, y: 764 });
+    g.font = "700 24px " + YXC_CANVAS_SANS;
+    ops.push({ k: "t", t: seqStr, font: "700 24px " + YXC_CANVAS_SANS, color: pack.muted, x: W - CX - g.measureText(seqStr).width, y: 764 });
+
+    let ty = 788;
+    const capTitleLines = yxcWrapLines(g, card.title || "专注投入的课堂瞬间", "700 42px " + YXC_CANVAS_SERIF, CW, 2);
+    for (const ln of capTitleLines) {
+      ops.push({ k: "t", t: ln, font: "700 42px " + YXC_CANVAS_SERIF, color: pack.ink, x: CX, y: ty + 42 });
+      ty += 56;
+    }
+    ty += 8;
+    if (card.body) {
+      const capBodyLines = yxcWrapLines(g, card.body, "28px " + YXC_CANVAS_SANS, CW, capTitleLines.length > 1 ? 2 : 3);
+      for (const ln of capBodyLines) {
+        if (ty + 36 > 1014) break;
+        ops.push({ k: "t", t: ln, font: "28px " + YXC_CANVAS_SANS, color: pack.muted, x: CX, y: ty + 28 });
+        ty += 40;
+      }
+    }
+  } else if (tpl === "checklist") {
     ops.push(
-      { k: "r", x: 48, y: 48, w: W - 96, h: H - 96, c: pack.surface, radius: 44 },
-      { k: "r", x: 48, y: 48, w: W - 96, h: 14, c: pack.primary, radius: 7 },
+      { k: "r", x: 44, y: 44, w: W - 88, h: H - 88, c: pack.surface, radius: 42 },
+      { k: "r", x: 44, y: 44, w: W - 88, h: 14, c: pack.primary, radius: 7 },
     );
-    yxcDrawStrokeBox(ops, 72, 72, W - 144, H - 144, 2, pack.border);
-    const kicker = "✦  课程咨询与体验预约  ✦";
-    g.font = "700 28px " + YXC_CANVAS_SANS;
-    ops.push({ k: "t", t: kicker, font: "700 28px " + YXC_CANVAS_SANS, color: pack.accent, x: (W - g.measureText(kicker).width) / 2, y: 152 });
-    g.font = "700 44px " + YXC_CANVAS_SERIF;
-    ops.push({ k: "t", t: AV.author, font: "700 44px " + YXC_CANVAS_SERIF, color: pack.ink, x: (W - g.measureText(AV.author).width) / 2, y: 222 });
+    const X = 88,
+      IW = W - X * 2;
+    if (AV.footer.logo !== false) {
+      yxcDrawBrandLockup(g, ops, pack, logoImg, AV, X, 88, { boxSize: 48, nameSize: 26, maxNameW: 440 });
+    }
+    const kick = card.kicker || "核心亮点速览";
+    g.font = "700 24px " + YXC_CANVAS_SANS;
+    const kw = Math.min(360, g.measureText(kick).width + 40);
+    ops.push({ k: "r", x: W - X - kw, y: 90, w: kw, h: 46, c: pack.paper, radius: 23 });
+    ops.push({ k: "t", t: kick, font: "700 24px " + YXC_CANVAS_SANS, color: pack.primary, x: W - X - kw + 20, y: 121 });
+
+    let curY = 172;
+    const tLines = yxcWrapLines(g, card.title || "为什么家长放心选择我们", "700 44px " + YXC_CANVAS_SERIF, IW, 2);
+    for (const ln of tLines) {
+      ops.push({ k: "t", t: ln, font: "700 44px " + YXC_CANVAS_SERIF, color: pack.ink, x: X, y: curY + 44 });
+      curY += 58;
+    }
+    curY += 10;
+    ops.push({ k: "r", x: X, y: curY, w: 80, h: 6, c: pack.accent, radius: 3 });
+    curY += 32;
+
+    const rawItems = (card.items || []).map((s) => String(s || "").trim()).filter(Boolean);
+    const items = rawItems.length ? rawItems.slice(0, 4) : ["专业导师团队全程陪伴指导", "阶段成长目标清晰可见"];
+    const availH = Math.max(240, 892 - curY);
+    const dense = items.length >= 4;
+    const fSize = dense ? 28 : 31;
+    const lh = Math.round(fSize * 1.48);
+    const gap = dense ? 16 : 22;
+    const padY = dense ? 22 : 28;
+    const maxLinesPer = dense ? 2 : 3;
+
+    items.forEach((it, ik) => {
+      const ls = yxcWrapLines(g, it, "500 " + fSize + "px " + YXC_CANVAS_SANS, IW - 128, maxLinesPer);
+      const rowH = Math.max(dense ? 92 : 112, ls.length * lh + padY * 2);
+      if (curY + rowH > 904) return;
+      ops.push(
+        { k: "r", x: X, y: curY, w: IW, h: rowH, c: pack.paper, radius: 22 },
+        { k: "r", x: X, y: curY, w: 7, h: rowH, c: pack.accent },
+        { k: "r", x: X + 26, y: curY + Math.round((rowH - 44) / 2), w: 58, h: 44, c: pack.primary, radius: 12 },
+        { k: "t", t: String(ik + 1).padStart(2, "0"), font: "700 23px " + YXC_CANVAS_SANS, color: "#FFFFFF", x: X + 41, y: curY + Math.round((rowH - 44) / 2) + 30 },
+      );
+      const textTop = curY + Math.round((rowH - ls.length * lh) / 2);
+      ls.forEach((ln, li) => {
+        ops.push({ k: "t", t: ln, font: "500 " + fSize + "px " + YXC_CANVAS_SANS, color: pack.ink, x: X + 106, y: textTop + fSize + li * lh - 4 });
+      });
+      curY += rowH + gap;
+    });
+
+    ops.push({ k: "r", x: X, y: 912, w: IW, h: 2, c: pack.border });
+    ops.push({ k: "t", t: card.badge || "体系化美育", font: "600 25px " + YXC_CANVAS_SANS, color: pack.primary, x: X, y: 966 });
+    g.font = "700 25px " + YXC_CANVAS_SANS;
+    ops.push({ k: "t", t: seqStr, font: "700 25px " + YXC_CANVAS_SANS, color: pack.muted, x: W - X - g.measureText(seqStr).width, y: 966 });
+  } else if (tpl === "quote") {
+    ops.push({ k: "r", x: 44, y: 44, w: W - 88, h: H - 88, c: pack.surface, radius: 42 });
+    yxcDrawStrokeBox(ops, 68, 68, W - 136, H - 136, 2, pack.border);
+    const X = 104,
+      IW = W - X * 2;
+    if (AV.footer.logo !== false) {
+      yxcDrawBrandLockup(g, ops, pack, logoImg, AV, X, 102, { boxSize: 48, nameSize: 26, maxNameW: 440 });
+    }
+    const kick = card.kicker || "家长口碑与初心";
+    g.font = "700 25px " + YXC_CANVAS_SANS;
+    ops.push({ k: "t", t: kick, font: "700 25px " + YXC_CANVAS_SANS, color: pack.accent, x: W - X - g.measureText(kick).width, y: 136 });
+
+    ops.push({ k: "t", t: "“", font: "700 144px " + YXC_CANVAS_SERIF, color: pack.accent, x: X - 10, y: 296 });
+
+    let curY = 312;
+    const qRaw = card.title || "孩子现在每周主动盼着来上课，登台表现也越来越大方自信！";
+    const qSize = [...qRaw].length <= 28 ? 50 : 42;
+    const qLh = Math.round(qSize * 1.48);
+    const qLines = yxcWrapLines(g, qRaw, "700 " + qSize + "px " + YXC_CANVAS_SERIF, IW, 5);
+    for (const ln of qLines) {
+      ops.push({ k: "t", t: ln, font: "700 " + qSize + "px " + YXC_CANVAS_SERIF, color: pack.ink, x: X, y: curY + qSize });
+      curY += qLh;
+    }
+    curY += 28;
+    ops.push({ k: "r", x: X, y: curY, w: 84, h: 5, c: pack.accent, radius: 3 });
+    curY += 36;
+
+    if (card.body) {
+      const bLines = yxcWrapLines(g, card.body, "30px " + YXC_CANVAS_SANS, IW, 3);
+      for (const ln of bLines) {
+        if (curY + 42 > 888) break;
+        ops.push({ k: "t", t: ln, font: "30px " + YXC_CANVAS_SANS, color: pack.muted, x: X, y: curY + 30 });
+        curY += 44;
+      }
+    }
+
+    ops.push({ k: "r", x: X, y: 904, w: IW, h: 2, c: pack.border });
+    ops.push({ k: "t", t: seqStr, font: "700 25px " + YXC_CANVAS_SANS, color: pack.muted, x: X, y: 960 });
+    const byTxt = card.badge || "—— 学员家长真实反馈";
+    g.font = "700 27px " + YXC_CANVAS_SANS;
+    ops.push({ k: "t", t: byTxt, font: "700 27px " + YXC_CANVAS_SANS, color: pack.primary, x: W - X - g.measureText(byTxt).width, y: 960 });
+  } else if (tpl === "metric") {
+    bgMode = { type: "grad", c1: pack.primary, c2: pack.heroEnd || pack.primary };
+    yxcDrawStrokeBox(ops, 36, 36, W - 72, H - 72, 2.5, pack.accent);
+    yxcDrawStrokeBox(ops, 54, 54, W - 108, H - 108, 1, "rgba(255,255,255,.22)");
+    const X = 96,
+      IW = W - X * 2;
+    if (AV.footer.logo !== false) {
+      yxcDrawBrandLockup(g, ops, pack, logoImg, AV, X, 92, { inverse: true, boxSize: 50, nameSize: 27, maxNameW: 440 });
+    }
+    const kick = card.kicker || "阶段成果与席位";
+    g.font = "700 24px " + YXC_CANVAS_SANS;
+    const kw = Math.min(380, g.measureText(kick).width + 44);
+    ops.push({ k: "r", x: W - X - kw, y: 94, w: kw, h: 48, c: "rgba(255,255,255,.16)", radius: 24 });
+    ops.push({ k: "t", t: kick, font: "700 24px " + YXC_CANVAS_SANS, color: pack.accent, x: W - X - kw + 22, y: 126 });
+
+    const bigTxt = card.badge || "98%";
+    const bigLen = [...bigTxt].length;
+    const bigSize = bigLen <= 5 ? 136 : bigLen <= 9 ? 102 : 74;
+    ops.push({ k: "r", x: X, y: 214, w: IW, h: 250, c: "rgba(255,255,255,.10)", radius: 32 });
+    const bigFont = "700 " + bigSize + "px " + YXC_CANVAS_SERIF;
+    g.font = bigFont;
+    const bigLine = yxcWrapLines(g, bigTxt, bigFont, IW - 64, 1)[0] || bigTxt;
+    g.font = bigFont;
+    const bw = g.measureText(bigLine).width;
+    ops.push({ k: "t", t: bigLine, font: bigFont, color: pack.accent, x: (W - bw) / 2, y: 214 + Math.round(125 + bigSize * 0.34) });
+
+    let curY = 524;
+    const tLines = yxcWrapLines(g, card.title || "精品小班与一对一体验预约开放", "700 48px " + YXC_CANVAS_SERIF, IW, 3);
+    for (const ln of tLines) {
+      ops.push({ k: "t", t: ln, font: "700 48px " + YXC_CANVAS_SERIF, color: "#FFFFFF", x: X, y: curY + 48 });
+      curY += 66;
+    }
+    curY += 20;
+    if (card.body) {
+      const bLines = yxcWrapLines(g, card.body, "30px " + YXC_CANVAS_SANS, IW, 3);
+      for (const ln of bLines) {
+        if (curY + 42 > 888) break;
+        ops.push({ k: "t", t: ln, font: "30px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.85)", x: X, y: curY + 30 });
+        curY += 44;
+      }
+    }
+
+    ops.push({ k: "r", x: X, y: 908, w: IW, h: 2, c: "rgba(255,255,255,.22)" });
+    ops.push({ k: "t", t: AV.orgName, font: "600 26px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.86)", x: X, y: 964 });
+    g.font = "700 25px " + YXC_CANVAS_SANS;
+    ops.push({ k: "t", t: seqStr, font: "700 25px " + YXC_CANVAS_SANS, color: pack.accent, x: W - X - g.measureText(seqStr).width, y: 964 });
+  } else {
+    // qr_end：扫码预约尾卡
+    ops.push(
+      { k: "r", x: 44, y: 44, w: W - 88, h: H - 88, c: pack.surface, radius: 44 },
+      { k: "r", x: 44, y: 44, w: W - 88, h: 14, c: pack.primary, radius: 7 },
+    );
+    yxcDrawStrokeBox(ops, 68, 68, W - 136, H - 136, 2, pack.border);
+
+    let curY = 98;
+    const kick = "✦  " + (card.kicker || "课程咨询与体验预约") + "  ✦";
+    if (AV.footer.logo !== false) {
+      const lockRes = yxcDrawBrandLockup(g, ops, pack, logoImg, AV, W / 2, curY, {
+        centered: true,
+        serif: true,
+        boxSize: 72,
+        nameSize: 36,
+        subText: kick,
+        subSize: 23,
+      });
+      curY = lockRes.bottomY + 28;
+    } else {
+      g.font = "700 26px " + YXC_CANVAS_SANS;
+      ops.push({ k: "t", t: kick, font: "700 26px " + YXC_CANVAS_SANS, color: pack.accent, x: (W - g.measureText(kick).width) / 2, y: curY + 28 });
+      g.font = "700 40px " + YXC_CANVAS_SERIF;
+      ops.push({ k: "t", t: AV.orgName, font: "700 40px " + YXC_CANVAS_SERIF, color: pack.ink, x: (W - g.measureText(AV.orgName).width) / 2, y: curY + 86 });
+      curY += 116;
+    }
 
     if (qrImg) {
-      ops.push({ k: "r", x: 300, y: 274, w: 480, h: 480, c: pack.paper, radius: 32 });
-      ops.push({ k: "i", im: qrImg, x: 330, y: 304, w: 420, h: 420 });
-      const tip = "长按识别二维码 · 预约一对一体验";
-      g.font = "600 28px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: tip, font: "600 28px " + YXC_CANVAS_SANS, color: pack.primary, x: (W - g.measureText(tip).width) / 2, y: 810 });
+      const boxW = 368;
+      const qx = Math.round((W - boxW) / 2);
+      ops.push({ k: "r", x: qx, y: curY, w: boxW, h: boxW, c: "#FFFFFF", radius: 28 });
+      yxcDrawStrokeBox(ops, qx, curY, boxW, boxW, 2, pack.border);
+      ops.push({ k: "i", im: qrImg, x: qx + 24, y: curY + 24, w: boxW - 48, h: boxW - 48, contain: true });
+      curY += boxW + 34;
     } else {
-      ops.push({ k: "r", x: 120, y: 340, w: W - 240, h: 320, c: pack.paper, radius: 32 });
+      ops.push({ k: "r", x: 140, y: curY + 18, w: W - 280, h: 256, c: pack.paper, radius: 28 });
       const call1 = "私信或致电顾问老师预留体验名额";
-      g.font = "600 32px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: call1, font: "600 32px " + YXC_CANVAS_SANS, color: pack.muted, x: (W - g.measureText(call1).width) / 2, y: 468 });
+      g.font = "600 30px " + YXC_CANVAS_SANS;
+      ops.push({ k: "t", t: call1, font: "600 30px " + YXC_CANVAS_SANS, color: pack.muted, x: (W - g.measureText(call1).width) / 2, y: curY + 118 });
       const call2 = AV.contactPhone || AV.contactName || "欢迎直接私信咨询";
-      g.font = "700 48px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: call2, font: "700 48px " + YXC_CANVAS_SANS, color: pack.primary, x: (W - g.measureText(call2).width) / 2, y: 556 });
+      g.font = "700 44px " + YXC_CANVAS_SANS;
+      ops.push({ k: "t", t: call2, font: "700 44px " + YXC_CANVAS_SANS, color: pack.primary, x: (W - g.measureText(call2).width) / 2, y: curY + 196 });
+      curY += 312;
     }
 
-    const footParts = [];
-    const cLine = [AV.contactName ? "顾问：" + AV.contactName : "", AV.contactPhone ? "电话：" + AV.contactPhone : ""].filter(Boolean).join("  ·  ");
-    if (cLine) footParts.push(cLine);
-    if (AV.address) footParts.push("地址：" + AV.address);
-    let fy = 880;
-    for (const fl of footParts) {
-      for (const ln of yxcWrapLines(g, fl, "25px " + YXC_CANVAS_SANS, W - 220, 2)) {
-        g.font = "25px " + YXC_CANVAS_SANS;
-        ops.push({ k: "t", t: ln, font: "25px " + YXC_CANVAS_SANS, color: pack.muted, x: (W - g.measureText(ln).width) / 2, y: fy });
-        fy += 38;
+    const qrTitle = card.title || "扫码联系顾问 · 预留一对一体验名额";
+    const qtLine = yxcWrapLines(g, qrTitle, "700 34px " + YXC_CANVAS_SERIF, W - 200, 1)[0] || qrTitle;
+    g.font = "700 34px " + YXC_CANVAS_SERIF;
+    ops.push({ k: "t", t: qtLine, font: "700 34px " + YXC_CANVAS_SERIF, color: pack.ink, x: (W - g.measureText(qtLine).width) / 2, y: curY + 34 });
+    curY += 54;
+
+    const fallbackInfo = [AV.contactName ? "顾问：" + AV.contactName : "", AV.contactPhone ? "电话：" + AV.contactPhone : "", AV.address ? "校区：" + AV.address : ""]
+      .filter(Boolean)
+      .join("  ·  ");
+    const infoTxt = card.body || fallbackInfo;
+    if (infoTxt) {
+      const infoLines = yxcWrapLines(g, infoTxt, "24px " + YXC_CANVAS_SANS, W - 220, 2);
+      for (const ln of infoLines) {
+        if (curY + 32 > 914) break;
+        g.font = "24px " + YXC_CANVAS_SANS;
+        ops.push({ k: "t", t: ln, font: "24px " + YXC_CANVAS_SANS, color: pack.muted, x: (W - g.measureText(ln).width) / 2, y: curY + 24 });
+        curY += 34;
       }
     }
-  } else {
-    const tagTxt = cell.tag || AV.column || "核心亮点";
-    const bodyTxt = cell.body || doc.title || "专注少儿与青少年艺术成长";
-    const isHero = !!cell.isHero;
-    const len = yxInlinePlain(bodyTxt).length;
-    const fSize = len <= 20 ? 60 : len <= 42 ? 48 : 40;
-    const lh = Math.round(fSize * 1.48);
 
-    if (isHero) {
-      bgMode = { type: "grad", c1: pack.primary, c2: pack.heroEnd || pack.primary };
-      yxcDrawStrokeBox(ops, 36, 36, W - 72, H - 72, 2, pack.accent);
-      yxcDrawStrokeBox(ops, 52, 52, W - 104, H - 104, 1, "rgba(255,255,255,.24)");
-      g.font = "700 28px " + YXC_CANVAS_SANS;
-      const tw = Math.min(540, g.measureText(tagTxt).width + 52);
-      ops.push({ k: "r", x: 96, y: 96, w: tw, h: 54, c: pack.accent, radius: 27 });
-      ops.push({ k: "t", t: tagTxt, font: "700 28px " + YXC_CANVAS_SANS, color: "#1D1B22", x: 122, y: 133 });
-      const numStr = String(idx + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0");
-      g.font = "700 26px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: numStr, font: "700 26px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.6)", x: W - 96 - g.measureText(numStr).width, y: 133 });
-
-      const lines = yxcWrapLines(g, bodyTxt, "700 " + fSize + "px " + YXC_CANVAS_SERIF, W - 192, 7);
-      const blockH = lines.length * lh;
-      let ty = Math.max(248, Math.round(520 - blockH / 2)) + fSize;
-      for (const ln of lines) {
-        ops.push({ k: "t", t: ln, font: "700 " + fSize + "px " + YXC_CANVAS_SERIF, color: pack.heroInk, x: 96, y: ty });
-        ty += lh;
-      }
-      ops.push({ k: "r", x: 96, y: 908, w: 88, h: 6, c: pack.accent });
-      ops.push({ k: "t", t: AV.author, font: "600 28px " + YXC_CANVAS_SANS, color: pack.heroInk, x: 96, y: 968 });
-      const rFoot = AV.eventTime || AV.date;
-      g.font = "600 25px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: rFoot, font: "600 25px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.78)", x: W - 96 - g.measureText(rFoot).width, y: 968 });
-    } else {
-      ops.push(
-        { k: "r", x: 48, y: 48, w: W - 96, h: H - 96, c: pack.surface, radius: 44 },
-        { k: "r", x: 48, y: 48, w: W - 96, h: 14, c: pack.primary, radius: 7 },
-      );
-      g.font = "700 28px " + YXC_CANVAS_SANS;
-      const tw = Math.min(540, g.measureText(tagTxt).width + 52);
-      ops.push({ k: "r", x: 100, y: 108, w: tw, h: 54, c: pack.paper, radius: 27 });
-      ops.push({ k: "t", t: tagTxt, font: "700 28px " + YXC_CANVAS_SANS, color: pack.primary, x: 126, y: 145 });
-      const numStr = String(idx + 1).padStart(2, "0");
-      g.font = "700 38px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: numStr, font: "700 38px " + YXC_CANVAS_SANS, color: pack.accent, x: W - 100 - g.measureText(numStr).width, y: 148 });
-
-      const lines = yxcWrapLines(g, bodyTxt, "700 " + fSize + "px " + YXC_CANVAS_SERIF, W - 200, 7);
-      const blockH = lines.length * lh;
-      let ty = Math.max(252, Math.round(525 - blockH / 2)) + fSize;
-      for (const ln of lines) {
-        ops.push({ k: "t", t: ln, font: "700 " + fSize + "px " + YXC_CANVAS_SERIF, color: pack.ink, x: 100, y: ty });
-        ty += lh;
-      }
-      ops.push({ k: "r", x: 100, y: 904, w: W - 200, h: 2, c: pack.border });
-      ops.push({ k: "t", t: AV.author, font: "600 26px " + YXC_CANVAS_SANS, color: pack.muted, x: 100, y: 960 });
-      g.font = "600 24px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: AV.column, font: "600 24px " + YXC_CANVAS_SANS, color: pack.accent, x: W - 100 - g.measureText(AV.column).width, y: 960 });
-    }
+    const ctaPill = card.badge || (qrImg ? "长按识别二维码预约" : "欢迎私信预约体验");
+    g.font = "700 25px " + YXC_CANVAS_SANS;
+    const pw = Math.min(520, g.measureText(ctaPill).width + 56);
+    ops.push({ k: "r", x: (W - pw) / 2, y: 928, w: pw, h: 52, c: pack.primary, radius: 26 });
+    ops.push({ k: "t", t: ctaPill, font: "700 25px " + YXC_CANVAS_SANS, color: "#FFFFFF", x: (W - pw) / 2 + 28, y: 963 });
   }
 
   yxcPaintOps(cv, g, W, H, bgMode, pack, ops);
@@ -4426,39 +6139,37 @@ function yxcRenderMomentsSquareCanvas(st, cell, idx, total, imgs) {
 async function yxcExportMomentsSingle(st, onlyIdx) {
   const doc = st.doc;
   const AV = yxcArticleView(st);
-  let cells = yxcMomentsCellList(st);
-  if (!cells.length) cells = [{ kind: "card", tag: AV.column, body: doc.title || "课堂高光瞬间", isHero: true }];
-  const target = cells[onlyIdx] || cells[0];
-  const ids = [target.imageId, AV.qrId].filter(Boolean);
-  const imgs = await yxcLoadImages(ids);
-  const cv = yxcRenderMomentsSquareCanvas(st, target, onlyIdx, cells.length, imgs);
+  const cards = yxcMomentsEnsureCards(st);
+  const safeIdx = Math.max(0, Math.min(cards.length - 1, onlyIdx || 0));
+  const target = cards[safeIdx] || yxcMomentsDefaultCard("cover", doc, AV);
+  const [imgs, brandMedia] = await Promise.all([yxcLoadImages([target.image_id]), yxcLoadBrandMedia(AV)]);
+  const cv = yxcRenderMomentsCardPng(st, target, safeIdx, cards.length || 1, imgs, brandMedia);
   const baseName = yxExportName("朋友圈配图", doc.title);
-  const ok = await yxcDownloadCanvas(cv, baseName + "-" + String(onlyIdx + 1).padStart(2, "0") + ".png");
+  const ok = await yxcDownloadCanvas(cv, baseName + "-" + String(safeIdx + 1).padStart(2, "0") + ".png");
   if (!ok) return notice("方图导出失败，请稍后再试");
-  notice("已下载第 " + (onlyIdx + 1) + " 张 1080×1080 朋友圈方图", "success");
+  notice("已下载第 " + (safeIdx + 1) + " 张 1080×1080 朋友圈方图", "success");
 }
 
 async function yxcExportMomentsGrid(st) {
   const doc = st.doc;
   const AV = yxcArticleView(st);
-  let cells = yxcMomentsCellList(st);
-  if (!cells.length) cells = [{ kind: "card", tag: AV.column, body: doc.title || "课堂高光瞬间", isHero: true }];
-  const ids = [...cells.map((c) => c.imageId), AV.qrId].filter(Boolean);
-  const imgs = await yxcLoadImages(ids);
+  const cards = yxcMomentsEnsureCards(st);
+  const list = cards.length ? cards : [yxcMomentsDefaultCard("cover", doc, AV)];
+  const [imgs, brandMedia] = await Promise.all([yxcLoadImages(list.map((c) => c.image_id)), yxcLoadBrandMedia(AV)]);
   const baseName = yxExportName("朋友圈配图", doc.title);
   let count = 0;
-  for (let i = 0; i < cells.length; i++) {
-    const cv = yxcRenderMomentsSquareCanvas(st, cells[i], i, cells.length, imgs);
-    const suffix = cells.length > 1 ? "-" + String(i + 1).padStart(2, "0") : "";
+  for (let i = 0; i < list.length; i++) {
+    const cv = yxcRenderMomentsCardPng(st, list[i], i, list.length, imgs, brandMedia);
+    const suffix = list.length > 1 ? "-" + String(i + 1).padStart(2, "0") : "";
     if (await yxcDownloadCanvas(cv, baseName + suffix + ".png")) count++;
-    if (i + 1 < cells.length) await new Promise((r) => setTimeout(r, 180));
+    if (i + 1 < list.length) await new Promise((r) => setTimeout(r, 180));
   }
   if (!count) return notice("配图导出失败，请稍后再试");
   notice("已导出 " + count + " 张 1080×1080 朋友圈标准方图", "success");
 }
 
-// 小红书 1080×1440 标准 3:4 图卡渲染器（自适应字号与动态留白，确保零重叠）
-function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
+// 小红书 1080×1440 标准 3:4 图卡渲染器（自适应字号与动态留白，同步机构品牌 Logo 与自动二维码）
+function yxcRenderXhsCardPng(st, model, slideIdx, imgs, brandMedia) {
   const doc = st.doc;
   const pack = yxcActivePack(st);
   const AV = yxcArticleView(st);
@@ -4469,6 +6180,8 @@ function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
     g = cv.getContext("2d");
   const ops = [];
   let bgMode = { type: "solid", color: pack.paper };
+  const logoImg = brandMedia?.logoImg || null;
+  const qrImg = brandMedia?.qrImg || null;
 
   if (slideIdx === 0) {
     // P1 封面卡
@@ -4478,16 +6191,32 @@ function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
       IW = W - P * 2;
     const headImg = AV.headerId ? imgs[AV.headerId] : null;
 
-    g.font = "700 26px " + YXC_CANVAS_SANS;
-    const stW = Math.min(480, g.measureText(AV.column).width + 48);
-    ops.push({ k: "r", x: P, y: 78, w: stW, h: 52, c: pack.accent, radius: 26 });
-    ops.push({ k: "t", t: AV.column, font: "700 26px " + YXC_CANVAS_SANS, color: "#1D1B22", x: P + 24, y: 114 });
-
     const badgeTxt = "1 / " + totalCards;
     g.font = "700 24px " + YXC_CANVAS_SANS;
     const bW = g.measureText(badgeTxt).width + 40;
-    ops.push({ k: "r", x: W - P - bW, y: 80, w: bW, h: 48, c: "rgba(255,255,255,.18)", radius: 24 });
-    ops.push({ k: "t", t: badgeTxt, font: "700 24px " + YXC_CANVAS_SANS, color: pack.heroInk, x: W - P - bW + 20, y: 113 });
+    const rightBadgeX = W - P - bW;
+    ops.push({ k: "r", x: rightBadgeX, y: 80, w: bW, h: 48, c: "rgba(255,255,255,.18)", radius: 24 });
+    ops.push({ k: "t", t: badgeTxt, font: "700 24px " + YXC_CANVAS_SANS, color: pack.heroInk, x: rightBadgeX + 20, y: 113 });
+
+    let pillX = P;
+    if (AV.footer.logo !== false) {
+      const lockRes = yxcDrawBrandLockup(g, ops, pack, logoImg, AV, P, 74, {
+        inverse: true,
+        boxSize: 44,
+        nameSize: 23,
+        pillBg: "rgba(255,255,255,.16)",
+        maxNameW: 300,
+      });
+      pillX = P + lockRes.width + 14;
+    }
+    const maxColPillW = rightBadgeX - pillX - 16;
+    if (maxColPillW >= 120) {
+      const colLine = yxcWrapLines(g, AV.column, "700 24px " + YXC_CANVAS_SANS, maxColPillW - 44, 1)[0] || AV.column;
+      g.font = "700 24px " + YXC_CANVAS_SANS;
+      const stW = Math.min(maxColPillW, g.measureText(colLine).width + 44);
+      ops.push({ k: "r", x: pillX, y: 80, w: stW, h: 48, c: pack.accent, radius: 24 });
+      ops.push({ k: "t", t: colLine, font: "700 24px " + YXC_CANVAS_SANS, color: "#1D1B22", x: pillX + 22, y: 113 });
+    }
 
     let curY = 166;
     if (headImg) {
@@ -4528,7 +6257,7 @@ function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
     }
 
     ops.push({ k: "r", x: P, y: 1268, w: IW, h: 2, c: "rgba(255,255,255,.24)" });
-    ops.push({ k: "t", t: AV.author, font: "700 28px " + YXC_CANVAS_SANS, color: pack.heroInk, x: P, y: 1324 });
+    ops.push({ k: "t", t: AV.orgName, font: "700 28px " + YXC_CANVAS_SANS, color: pack.heroInk, x: P, y: 1324 });
     const rightMeta = (AV.eventTime || AV.date) + (totalCards > 1 ? "  ·  左滑看干货 ›" : "");
     g.font = "600 25px " + YXC_CANVAS_SANS;
     ops.push({ k: "t", t: rightMeta, font: "600 25px " + YXC_CANVAS_SANS, color: "rgba(255,255,255,.86)", x: W - P - g.measureText(rightMeta).width, y: 1324 });
@@ -4536,7 +6265,6 @@ function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
     // P2 .. PN 干货内页卡
     const slide = model.slides[slideIdx - 1] || { title: "核心干货", items: [] };
     const isLast = slideIdx === model.slides.length;
-    const qrImg = AV.footer.qr !== false && AV.qrId ? imgs[AV.qrId] : null;
     const slideImg = slide.imageId ? imgs[slide.imageId] : null;
 
     ops.push(
@@ -4574,7 +6302,7 @@ function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
       curY += compactImg ? 224 : 340;
     }
 
-    const bottomLimit = hasBottomCta ? 1104 : 1268;
+    const bottomLimit = hasBottomCta ? 1098 : 1264;
     const availH = Math.max(220, bottomLimit - curY);
     const denseMode = items.length >= 4 || (!!slideImg && compactImg);
 
@@ -4626,15 +6354,25 @@ function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
     });
 
     if (hasBottomCta) {
-      const ctaY = 1122,
-        ctaH = 224;
+      const ctaY = 1114,
+        ctaH = 234;
       ops.push(
         { k: "r", x: X, y: ctaY, w: IW, h: ctaH, c: pack.paper, radius: 24 },
         { k: "r", x: X, y: ctaY, w: 8, h: ctaH, c: pack.accent },
       );
-      ops.push({ k: "t", t: "课程咨询与体验预约", font: "600 22px " + YXC_CANVAS_SANS, color: pack.accent, x: X + 34, y: ctaY + 46 });
-      ops.push({ k: "t", t: AV.author, font: "700 30px " + YXC_CANVAS_SANS, color: pack.ink, x: X + 34, y: ctaY + 90 });
       const infoW = qrImg ? IW - 244 : IW - 64;
+      if (AV.footer.logo !== false) {
+        yxcDrawBrandLockup(g, ops, pack, logoImg, AV, X + 32, ctaY + 24, {
+          boxSize: 52,
+          nameSize: 28,
+          subText: "课程咨询与体验预约",
+          subSize: 21,
+          maxNameW: Math.max(240, infoW - 76),
+        });
+      } else {
+        ops.push({ k: "t", t: "课程咨询与体验预约", font: "600 22px " + YXC_CANVAS_SANS, color: pack.accent, x: X + 34, y: ctaY + 46 });
+        ops.push({ k: "t", t: AV.orgName, font: "700 30px " + YXC_CANVAS_SANS, color: pack.ink, x: X + 34, y: ctaY + 90 });
+      }
       const lines = [];
       const cStr = [AV.contactName ? "顾问：" + AV.contactName : "", AV.contactPhone ? "电话/微信：" + AV.contactPhone : ""].filter(Boolean).join(" · ");
       if (cStr) lines.push(...yxcWrapLines(g, cStr, "23px " + YXC_CANVAS_SANS, infoW, 1));
@@ -4642,18 +6380,27 @@ function yxcRenderXhsCardPng(st, model, slideIdx, imgs) {
       else if (AV.eventTime) lines.push(...yxcWrapLines(g, "时段：" + AV.eventTime, "23px " + YXC_CANVAS_SANS, infoW, 1));
       if (!lines.length) lines.push("欢迎评论区留言或私信预约体验课");
       lines.slice(0, 3).forEach((ln, li) => {
-        ops.push({ k: "t", t: ln, font: "23px " + YXC_CANVAS_SANS, color: pack.muted, x: X + 34, y: ctaY + 132 + li * 32 });
+        ops.push({ k: "t", t: ln, font: "23px " + YXC_CANVAS_SANS, color: pack.muted, x: X + 34, y: ctaY + 124 + li * 32 });
       });
       if (qrImg) {
-        ops.push({ k: "r", x: X + IW - 190, y: ctaY + 28, w: 164, h: 164, c: "#FFFFFF", radius: 14 });
-        ops.push({ k: "i", im: qrImg, x: X + IW - 182, y: ctaY + 36, w: 148, h: 148 });
+        ops.push({ k: "r", x: X + IW - 194, y: ctaY + 32, w: 168, h: 168, c: "#FFFFFF", radius: 14 });
+        ops.push({ k: "i", im: qrImg, x: X + IW - 184, y: ctaY + 42, w: 148, h: 148, contain: true });
       }
     } else {
-      ops.push({ k: "r", x: X, y: 1288, w: IW, h: 2, c: pack.border });
-      ops.push({ k: "t", t: AV.author, font: "600 24px " + YXC_CANVAS_SANS, color: pack.muted, x: X, y: 1334 });
+      ops.push({ k: "r", x: X, y: 1284, w: IW, h: 2, c: pack.border });
+      if (AV.footer.logo !== false) {
+        yxcDrawBrandLockup(g, ops, pack, logoImg, AV, X, 1300, {
+          boxSize: 38,
+          nameSize: 23,
+          nameColor: pack.muted,
+          maxNameW: 420,
+        });
+      } else {
+        ops.push({ k: "t", t: AV.orgName, font: "600 24px " + YXC_CANVAS_SANS, color: pack.muted, x: X, y: 1334 });
+      }
       const nextHint = isLast ? AV.eventTime || AV.date : "继续左滑 · P" + (slideIdx + 2) + " ›";
       g.font = "700 24px " + YXC_CANVAS_SANS;
-      ops.push({ k: "t", t: nextHint, font: "700 24px " + YXC_CANVAS_SANS, color: pack.primary, x: W - X - g.measureText(nextHint).width, y: 1334 });
+      ops.push({ k: "t", t: nextHint, font: "700 24px " + YXC_CANVAS_SANS, color: pack.primary, x: W - X - g.measureText(nextHint).width, y: 1330 });
     }
   }
 
@@ -4666,8 +6413,8 @@ async function yxcExportXhsSlide(st, slideIdx) {
   const AV = yxcArticleView(st);
   const model = yxcXhsParse(doc);
   const sImg = slideIdx >= 1 ? model.slides[slideIdx - 1]?.imageId : AV.headerId;
-  const imgs = await yxcLoadImages([sImg, AV.qrId]);
-  const cv = yxcRenderXhsCardPng(st, model, slideIdx, imgs);
+  const [imgs, brandMedia] = await Promise.all([yxcLoadImages([sImg]), yxcLoadBrandMedia(AV)]);
+  const cv = yxcRenderXhsCardPng(st, model, slideIdx, imgs, brandMedia);
   const baseName = yxExportName("小红书图卡", doc.title);
   const ok = await yxcDownloadCanvas(cv, baseName + "-P" + (slideIdx + 1) + ".png");
   if (!ok) return notice("图卡导出失败，请稍后再试");
@@ -4679,12 +6426,12 @@ async function yxcExportXhsDeck(st) {
   const AV = yxcArticleView(st);
   const model = yxcXhsParse(doc);
   const total = 1 + model.slides.length;
-  const ids = [AV.headerId, AV.qrId, ...model.slides.map((s) => s.imageId)].filter(Boolean);
-  const imgs = await yxcLoadImages(ids);
+  const ids = [AV.headerId, ...model.slides.map((s) => s.imageId)].filter(Boolean);
+  const [imgs, brandMedia] = await Promise.all([yxcLoadImages(ids), yxcLoadBrandMedia(AV)]);
   const baseName = yxExportName("小红书图卡", doc.title);
   let count = 0;
   for (let i = 0; i < total; i++) {
-    const cv = yxcRenderXhsCardPng(st, model, i, imgs);
+    const cv = yxcRenderXhsCardPng(st, model, i, imgs, brandMedia);
     if (await yxcDownloadCanvas(cv, baseName + "-P" + (i + 1) + ".png")) count++;
     if (i + 1 < total) await new Promise((r) => setTimeout(r, 180));
   }
@@ -4712,11 +6459,10 @@ async function yxcLongImage(st) {
   const want = [];
   if (AV.headerId) want.push(AV.headerId);
   for (const b of doc.blocks) if (b.type === "image" && b.image_id) want.push(b.image_id);
-  const qrId = AV.footer.qr !== false ? AV.qrId : null;
-  if (qrId) want.push(qrId);
-  const imgs = await yxcLoadImages(want);
+  const [imgs, brandMedia] = await Promise.all([yxcLoadImages(want), yxcLoadBrandMedia(AV)]);
   const headImg = AV.headerId ? imgs[AV.headerId] : null;
-  const qrImg = qrId ? imgs[qrId] : null;
+  const logoImg = brandMedia.logoImg;
+  const qrImg = brandMedia.qrImg;
 
   const ops = [];
   let y = 0;
@@ -4859,24 +6605,35 @@ async function yxcLongImage(st) {
     if (AV.address) infoLines.push((isInvite ? "举办场馆：" : "校区地址：") + AV.address);
     else if (norm === "article" && AV.classHours) infoLines.push("上课时间：" + AV.classHours);
 
-    const textW = hasQr ? width - 290 : width - 80;
+    const textW = hasQr ? width - 294 : width - 80;
     const wrapped = [];
     for (const ln of infoLines) wrapped.push(...wrapPlain(ln, "25px " + SANS, textW));
-    const cardH = Math.max(hasQr ? 268 : 180, 126 + wrapped.length * 38);
+    const cardH = Math.max(hasQr ? 276 : 188, 134 + wrapped.length * 38);
     ops.push(
       { k: "r", x, y: cardY, w: width, h: cardH, c: pack.surface, radius: 22 },
       { k: "r", x, y: cardY, w: 10, h: cardH, c: pack.accent },
     );
-    ops.push({ k: "t", t: isInvite ? "席位预留与观演咨询" : "课程预约与校区咨询", font: "600 22px " + SANS, color: pack.accent, x: x + 42, y: cardY + 48 });
-    ops.push({ k: "t", t: AV.author, font: "700 32px " + SANS, color: pack.ink, x: x + 42, y: cardY + 94 });
+    if (AV.footer.logo !== false) {
+      yxcDrawBrandLockup(g, ops, pack, logoImg, AV, x + 38, cardY + 28, {
+        boxSize: 56,
+        nameSize: 30,
+        subText: isInvite ? "席位预留与观演咨询" : "课程预约与校区咨询",
+        subSize: 21,
+        maxNameW: Math.max(260, textW - 84),
+      });
+    } else {
+      ops.push({ k: "t", t: isInvite ? "席位预留与观演咨询" : "课程预约与校区咨询", font: "600 22px " + SANS, color: pack.accent, x: x + 42, y: cardY + 48 });
+      ops.push({ k: "t", t: AV.orgName, font: "700 32px " + SANS, color: pack.ink, x: x + 42, y: cardY + 94 });
+    }
     wrapped.forEach((ln, idx) => {
-      ops.push({ k: "t", t: ln, font: "25px " + SANS, color: pack.muted, x: x + 42, y: cardY + 140 + idx * 38 });
+      ops.push({ k: "t", t: ln, font: "25px " + SANS, color: pack.muted, x: x + 42, y: cardY + 138 + idx * 38 });
     });
     if (hasQr) {
-      const qx = x + width - 224,
-        qy = cardY + Math.round((cardH - 216) / 2);
-      ops.push({ k: "i", im: qrImg, x: qx, y: qy, w: 184, h: 184 });
-      ops.push({ k: "t", t: isInvite ? "扫码预留席位" : "扫码预约咨询", font: "600 22px " + SANS, color: pack.muted, x: qx + 26, y: qy + 212 });
+      const qx = x + width - 230,
+        qy = cardY + Math.round((cardH - 222) / 2);
+      ops.push({ k: "r", x: qx, y: qy, w: 190, h: 190, c: "#FFFFFF", radius: 16 });
+      ops.push({ k: "i", im: qrImg, x: qx + 11, y: qy + 11, w: 168, h: 168, contain: true });
+      ops.push({ k: "t", t: isInvite ? "扫码预留席位" : "扫码预约咨询", font: "600 22px " + SANS, color: pack.muted, x: qx + 28, y: qy + 216 });
     }
     return cardH;
   };
@@ -4888,22 +6645,34 @@ async function yxcLongImage(st) {
     // 典雅双框礼仪活动邀请函（须在 norm === "poster" 之前判断！）
     const P = 88,
       IW = W - P * 2;
-    y = 96;
-    ops.push({ k: "t", t: "✦   诚 挚 邀 约 · INVITATION   ✦", font: "600 26px " + SANS, color: pack.accent, x: W / 2 - 210, y: y + 26 });
-    y += 62;
+    y = 92;
+    if (AV.footer.logo !== false) {
+      const emb = yxcDrawBrandLockup(g, ops, pack, logoImg, AV, W / 2, y, {
+        centered: true,
+        serif: true,
+        boxSize: 80,
+        nameSize: 34,
+        subText: "✦   诚 挚 邀 约 · INVITATION   ✦",
+        subSize: 23,
+      });
+      y = emb.bottomY + 36;
+    } else {
+      ops.push({ k: "t", t: "✦   诚 挚 邀 约 · INVITATION   ✦", font: "600 26px " + SANS, color: pack.accent, x: W / 2 - 210, y: y + 26 });
+      y += 62;
+    }
     if (headImg) {
       ops.push({ k: "i", im: headImg, x: P, y, w: IW, h: 380, cover: true, radius: 16 });
       y += 416;
     }
     drawRich(yxInlineEsc(doc.title || "艺术沙龙诚挚邀约"), "700 54px " + SERIF, pack.ink, pack.primary, 54, 1.38, P, IW);
     y += 10;
-    drawRich(yxInlineEsc(AV.author + (AV.column && AV.column !== "诚挚邀约" ? " · " + AV.column : "")), "26px " + SANS, pack.muted, pack.primary, 26, 1.6, P, IW);
+    drawRich(yxInlineEsc(AV.orgName + (AV.column && AV.column !== "诚挚邀约" ? " · " + AV.column : "")), "26px " + SANS, pack.muted, pack.primary, 26, 1.6, P, IW);
     y += 28;
 
     const metaRows = [
       ["活动时间", AV.eventTime || AV.date],
       ["举办场馆", AV.address || "详见校区通知"],
-      ["席位咨询", [AV.contactName, AV.contactPhone].filter(Boolean).join(" · ") || AV.author],
+      ["席位咨询", [AV.contactName, AV.contactPhone].filter(Boolean).join(" · ") || AV.orgName],
     ];
     const metaTop = y;
     const metaH = 36 + metaRows.length * 56;
@@ -4926,17 +6695,26 @@ async function yxcLongImage(st) {
     yxcDrawStrokeBox(ops, 32, 32, W - 64, totalH - 64, 3, pack.primary);
     yxcDrawStrokeBox(ops, 48, 48, W - 96, totalH - 96, 1.5, pack.accent);
   } else if (norm === "poster") {
-    // 9:16 视觉招生海报（1080×1920 最小高度，深色渐变全出血 + 双框 + 底栏白色转化卡）
+    // 9:16 视觉招生海报（1080×1920 最小高度，深色渐变全出血 + 双框 + 顶栏机构铭牌 + 底栏白色转化卡）
     bgMode = { type: "grad", c1: pack.primary, c2: pack.heroEnd || pack.primary };
     const P = 84,
       IW = W - P * 2;
-    y = 92;
-    ops.push({ k: "t", t: AV.author, font: "600 26px " + SANS, color: pack.heroInk, x: P, y: y + 28 });
+    y = 84;
+    if (AV.footer.logo !== false) {
+      yxcDrawBrandLockup(g, ops, pack, logoImg, AV, P, y, {
+        inverse: true,
+        boxSize: 52,
+        nameSize: 27,
+        maxNameW: 480,
+      });
+    } else {
+      ops.push({ k: "t", t: AV.orgName, font: "600 26px " + SANS, color: pack.heroInk, x: P, y: y + 34 });
+    }
     g.font = "600 24px " + SANS;
     const colW = Math.min(360, g.measureText(AV.column).width + 44);
-    ops.push({ k: "r", x: W - P - colW, y: y - 4, w: colW, h: 46, c: pack.accent, radius: 23 });
-    ops.push({ k: "t", t: AV.column, font: "600 24px " + SANS, color: "#1D1B22", x: W - P - colW + 22, y: y + 28 });
-    y += 74;
+    ops.push({ k: "r", x: W - P - colW, y: y + 3, w: colW, h: 46, c: pack.accent, radius: 23 });
+    ops.push({ k: "t", t: AV.column, font: "600 24px " + SANS, color: "#1D1B22", x: W - P - colW + 22, y: y + 35 });
+    y += 84;
 
     if (headImg) {
       ops.push({ k: "i", im: headImg, x: P, y, w: IW, h: 440, cover: true, radius: 20 });
@@ -4958,7 +6736,7 @@ async function yxcLongImage(st) {
 
     drawBlocks(P, IW, pack.heroInk, "rgba(255,255,255,.78)", pack.accent, "rgba(255,255,255,.10)", "rgba(255,255,255,.22)", true);
 
-    const estCtaH = (AV.footer.qr !== false && qrImg) || AV.footer.address !== false ? 286 : 0;
+    const estCtaH = (AV.footer.qr !== false && qrImg) || AV.footer.address !== false ? 292 : 0;
     totalH = Math.max(1920, y + estCtaH + 110);
     if (estCtaH) drawBottomCtaCard(P, totalH - estCtaH - 72, IW);
     yxcDrawStrokeBox(ops, 28, 28, W - 56, totalH - 56, 2, "rgba(201,165,92,.55)");
@@ -4970,16 +6748,28 @@ async function yxcLongImage(st) {
     if (headImg) {
       const hh = Math.min(640, Math.round((W * headImg.height) / Math.max(1, headImg.width)));
       ops.push({ k: "i", im: headImg, x: 0, y: 0, w: W, h: hh, cover: true });
-      y = hh + 54;
+      y = hh + 52;
     } else {
       ops.push({ k: "grad", x: 0, y: 0, w: W, h: 18, c1: pack.primary, c2: pack.accent });
-      y = 76;
+      y = 72;
     }
-    drawRich(yxInlineEsc(AV.column), "italic 26px " + SERIF, pack.primary, pack.primary, 26, 1.6, P, IW);
-    y += 8;
+    if (AV.footer.logo !== false) {
+      const lockRes = yxcDrawBrandLockup(g, ops, pack, logoImg, AV, P, y, {
+        boxSize: 50,
+        nameSize: 27,
+        subText: AV.column,
+        subSize: 22,
+        subColor: pack.primary,
+        maxNameW: IW - 100,
+      });
+      y = lockRes.bottomY + 24;
+    } else {
+      drawRich(yxInlineEsc(AV.column), "italic 26px " + SERIF, pack.primary, pack.primary, 26, 1.6, P, IW);
+      y += 8;
+    }
     drawRich(yxInlineEsc(doc.title || "未命名标题"), "700 52px " + SERIF, pack.ink, pack.primary, 52, 1.38, P, IW);
     y += 8;
-    drawRich(yxInlineEsc(AV.author + " · " + AV.date + (AV.eventTime ? " · " + AV.eventTime : "")), "24px " + SANS, pack.muted, pack.primary, 24, 1.6, P, IW);
+    drawRich(yxInlineEsc(AV.orgName + " · " + AV.date + (AV.eventTime ? " · " + AV.eventTime : "")), "24px " + SANS, pack.muted, pack.primary, 24, 1.6, P, IW);
     y += 16;
     ops.push({ k: "r", x: P, y, w: 72, h: 6, c: pack.accent });
     y += 46;
@@ -5200,6 +6990,8 @@ function yxcHistGo(st, back, mark, rerender) {
   if ("article" in s) st.doc.article = s.article;
   if ("style" in s) st.doc.style = s.style;
   if (st.sel != null && st.sel >= st.doc.blocks.length) st.sel = null;
+  const mLen = Array.isArray(st.doc.article?.moments_cards) ? st.doc.article.moments_cards.length : 0;
+  if (mLen && st.mCardIdx >= mLen) st.mCardIdx = mLen - 1;
   mark(true);
   rerender();
 }
@@ -5242,15 +7034,21 @@ function yxcWxHtml(st, ft) {
   const PS = "margin:0 0 1.25em;font-size:16px;line-height:1.9;color:" + INK + ";letter-spacing:.5px";
   const NOTE = "margin:0 0 1.25em;padding:10px 14px;background:" + PAPER + ";border-radius:8px;text-align:center;font-size:13px;color:" + MUTED;
   const parts = [];
+  const showLogo = ft?.logo !== false;
+  const brandBadgeHtml = showLogo
+    ? tag("span", "display:inline-block;margin-right:8px;padding:2px 8px;background:" + P + ";color:#ffffff;font-size:12px;font-weight:700;border-radius:6px;vertical-align:middle", esc(AV.logoMark)) +
+      tag("strong", "font-size:13px;color:" + INK + ";vertical-align:middle;margin-right:8px", esc(AV.orgName)) +
+      tag("span", "color:" + BORDER + ";margin-right:8px;vertical-align:middle", "｜")
+    : "";
 
   // 刊头眉题横幅
   parts.push(
     tag(
       "div",
       "margin:0 0 1.6em;padding:16px 20px;background:" + PAPER + ";border-top:3px solid " + P + ";border-bottom:1px solid " + BORDER,
-      tag("p", "margin:0 0 6px;font-size:12px;letter-spacing:1.5px;color:" + A + ";font-weight:600", esc(AV.column)) +
+      tag("p", "margin:0 0 8px;font-size:12px;letter-spacing:1px;color:" + A + ";font-weight:600", brandBadgeHtml + tag("span", "vertical-align:middle", esc(AV.column))) +
         (st.doc.title ? tag("h1", "margin:0 0 8px;font-size:21px;line-height:1.45;color:" + INK + ";font-weight:700", esc(st.doc.title)) : "") +
-        tag("p", "margin:0;font-size:13px;color:" + MUTED, esc(AV.author + " · " + AV.date + (AV.eventTime ? " · " + AV.eventTime : ""))),
+        tag("p", "margin:0;font-size:13px;color:" + MUTED, esc(AV.orgName + " · " + AV.date + (AV.eventTime ? " · " + AV.eventTime : ""))),
     ),
   );
 
@@ -5303,9 +7101,12 @@ function yxcWxHtml(st, ft) {
 
   // 文末顾问与地址名片卡
   const showAddr = ft?.address !== false && (AV.contactName || AV.contactPhone || AV.address || AV.eventTime || AV.classHours);
-  const showQr = ft?.qr !== false && !!AV.qrId;
+  const showQr = ft?.qr !== false && AV.hasQr;
   if (showAddr || showQr) {
-    const lines = [tag("p", "margin:0 0 6px;font-size:15px;font-weight:700;color:" + P, esc(AV.author))];
+    const headPrefix = showLogo
+      ? tag("span", "display:inline-block;margin-right:8px;padding:2px 7px;background:" + P + ";color:#ffffff;font-size:12px;font-weight:700;border-radius:5px;vertical-align:middle", esc(AV.logoMark))
+      : "";
+    const lines = [tag("p", "margin:0 0 6px;font-size:15px;font-weight:700;color:" + P, headPrefix + tag("span", "vertical-align:middle", esc(AV.orgName)))];
     const contact = [AV.contactName ? "顾问：" + AV.contactName : "", AV.contactPhone ? "电话/微信：" + AV.contactPhone : ""].filter(Boolean).join(" · ");
     if (showAddr && contact) lines.push(tag("p", "margin:0 0 4px;font-size:14px;color:" + INK, esc(contact)));
     if (showAddr && AV.eventTime) lines.push(tag("p", "margin:0 0 4px;font-size:14px;color:" + MUTED, "活动时段：" + esc(AV.eventTime)));

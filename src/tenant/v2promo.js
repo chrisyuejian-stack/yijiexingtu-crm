@@ -418,6 +418,119 @@
     g.restore();
   }
 
+  function drawAdjustablePhoto(g, img, x, y, w, h, r, opts = {}) {
+    if (!img) return;
+    const iw = img.naturalWidth || img.width || 1,
+      ih = img.naturalHeight || img.height || 1,
+      fit = opts.fit === "contain" ? "contain" : "cover",
+      px = Math.max(0, Math.min(100, Number.isFinite(opts.panX) ? opts.panX : 50)) / 100,
+      py = Math.max(0, Math.min(100, Number.isFinite(opts.panY) ? opts.panY : 50)) / 100,
+      zm = Math.max(1, Math.min(2.2, Number(opts.zoom) || 1));
+
+    g.save();
+    rrect(g, x, y, w, h, r);
+    g.clip();
+
+    if (fit === "contain") {
+      g.fillStyle = opts.cardBg || "rgba(255, 255, 255, 0.12)";
+      g.fillRect(x, y, w, h);
+      const amb = g.createRadialGradient(x + w * 0.5, y + h * 0.45, 24, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.72);
+      amb.addColorStop(0, opts.bgGlow || "rgba(255, 255, 255, 0.14)");
+      amb.addColorStop(1, "rgba(0, 0, 0, 0.12)");
+      g.fillStyle = amb;
+      g.fillRect(x, y, w, h);
+
+      if (Math.abs(iw / ih - w / h) > 0.03) {
+        g.save();
+        g.globalAlpha = 0.22;
+        if ("filter" in g) g.filter = "blur(20px)";
+        const bgSc = Math.max(w / iw, h / ih) * 1.14,
+          bw = iw * bgSc,
+          bh = ih * bgSc;
+        g.drawImage(img, x + (w - bw) / 2, y + (h - bh) / 2, bw, bh);
+        if ("filter" in g) g.filter = "none";
+        g.restore();
+
+        g.fillStyle = "rgba(18, 14, 28, 0.18)";
+        g.fillRect(x, y, w, h);
+      }
+
+      const sc = Math.min(w / iw, h / ih) * zm,
+        dw = iw * sc,
+        dh = ih * sc,
+        dx = dw <= w ? x + (w - dw) / 2 : x - (dw - w) * px,
+        dy = dh <= h ? y + (h - dh) / 2 : y - (dh - h) * py;
+
+      g.save();
+      g.shadowColor = "rgba(12, 9, 20, 0.26)";
+      g.shadowBlur = 24;
+      g.shadowOffsetY = 6;
+      g.drawImage(img, dx, dy, dw, dh);
+      g.restore();
+
+      const vx = Math.max(x, dx),
+        vy = Math.max(y, dy),
+        vw = Math.min(x + w, dx + dw) - vx,
+        vh = Math.min(y + h, dy + dh) - vy;
+      if (vw > 0 && vh > 0 && (dw < w - 2 || dh < h - 2)) {
+        g.strokeStyle = "rgba(255, 255, 255, 0.42)";
+        g.lineWidth = 2;
+        g.strokeRect(vx + 1, vy + 1, Math.max(0, vw - 2), Math.max(0, vh - 2));
+      }
+    } else {
+      const baseScale = Math.max(w / iw, h / ih) * zm,
+        dw = iw * baseScale,
+        dh = ih * baseScale,
+        rawSw = Math.min(iw, iw * (w / dw)),
+        rawSh = Math.min(ih, ih * (h / dh)),
+        sx = Math.max(0, Math.min(iw - rawSw, (iw - rawSw) * px)),
+        sy = Math.max(0, Math.min(ih - rawSh, (ih - rawSh) * py)),
+        sw = Math.max(0.01, Math.min(rawSw, iw - sx)),
+        sh = Math.max(0.01, Math.min(rawSh, ih - sy));
+      g.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    if (!opts.exportMode) {
+      const barH = 38,
+        activeResize = opts.dragMode === "resize" || opts.hoverZone === "resize";
+      const barGrad = g.createLinearGradient(0, y + h - barH, 0, y + h);
+      barGrad.addColorStop(0, "rgba(14, 11, 22, 0)");
+      barGrad.addColorStop(1, activeResize ? "rgba(14, 11, 22, 0.58)" : "rgba(14, 11, 22, 0.36)");
+      g.fillStyle = barGrad;
+      g.fillRect(x, y + h - barH, w, barH);
+
+      const pillW = activeResize ? 88 : 68,
+        pillH = 6;
+      g.fillStyle = activeResize ? "rgba(255, 255, 255, 0.96)" : "rgba(255, 255, 255, 0.80)";
+      rrect(g, x + (w - pillW) / 2, y + h - 14, pillW, pillH, 3);
+      g.fill();
+
+      if (opts.showHint) {
+        const tipText =
+          opts.dragMode === "resize"
+            ? "↕ 照片框高度 " + Math.round(h) + " px"
+            : opts.dragMode === "pan"
+              ? "✥ 拖动画面调整焦点"
+              : "↕ 拖动调高度 · 拖图调位置";
+        g.font = "bold 22px sans-serif";
+        const tw = Math.min(w - 48, g.measureText(tipText).width + 36);
+        g.fillStyle = "rgba(16, 13, 26, 0.72)";
+        rrect(g, x + (w - tw) / 2, y + h - 54, tw, 34, 17);
+        g.fill();
+        g.strokeStyle = "rgba(255, 255, 255, 0.24)";
+        g.lineWidth = 1.2;
+        rrect(g, x + (w - tw) / 2, y + h - 54, tw, 34, 17);
+        g.stroke();
+        g.fillStyle = "#FFFFFF";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(tipText, x + w / 2, y + h - 37, tw - 20);
+      }
+    }
+
+    g.restore();
+  }
+
   function readLocalImageFile(file) {
     return new Promise((resolve, reject) => {
       if (!file || !file.type?.startsWith("image/")) return reject(Error("请选择图片文件"));
@@ -434,7 +547,7 @@
     });
   }
 
-  function drawSelfServicePoster(canvas, st) {
+  function drawSelfServicePoster(canvas, st, opts = {}) {
     const W = 1080,
       H = 1920,
       g = canvas.getContext("2d"),
@@ -586,28 +699,59 @@
     const infoH = infoRows.length ? 38 + infoRows.length * 54 : 0;
     const bottomLimit = footerTop - (infoH ? infoH + 22 : 0) - 24;
 
-    if (st.heroImg) {
-      const heroH = Math.max(210, Math.min(320, bottomLimit - yCur - 380));
-      drawCoverPhoto(g, st.heroImg, 92, yCur, 896, heroH, 24);
-      g.strokeStyle = th.cardBorder;
-      g.lineWidth = 2;
-      rrect(g, 92, yCur, 896, heroH, 24);
-      g.stroke();
-      yCur += heroH + 24;
-    }
-
     const bullets = String(st.bulletsText || "")
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 5);
+
+    let usedHeroH = 0;
+    if (st.heroImg) {
+      const iw = st.heroImg.naturalWidth || st.heroImg.width || 1,
+        ih = st.heroImg.naturalHeight || st.heroImg.height || 1,
+        minBulletsReserve = bullets.length ? Math.min(260, 86 + bullets.length * 46) : 0,
+        maxHeroH = Math.round(
+          Math.max(220, Math.min(760, bottomLimit - yCur - (bullets.length ? minBulletsReserve + 22 : 0))),
+        ),
+        autoHeroH = ih >= iw * 0.85 ? 460 : 320,
+        heroH = Math.round(
+          Math.max(200, Math.min(maxHeroH, Number(st.heroHeight) > 0 ? Number(st.heroHeight) : autoHeroH)),
+        );
+      usedHeroH = heroH;
+      st._heroRect = { x: 92, y: yCur, w: 896, h: heroH, maxH: maxHeroH, iw, ih };
+      drawAdjustablePhoto(g, st.heroImg, 92, yCur, 896, heroH, 24, {
+        fit: st.heroFit || "cover",
+        panX: st.heroPanX ?? 50,
+        panY: st.heroPanY ?? (ih >= iw * 0.85 ? 32 : 50),
+        zoom: st.heroZoom || 1,
+        bgAccent: th.accent,
+        bgGlow: th.glow,
+        cardBg: th.cardBg,
+        exportMode: !!opts?.exportMode,
+        hoverZone: st._heroHover || "",
+        dragMode: st._heroDrag || "",
+        showHint: !!(st._heroHover || st._heroDrag || (st._heroHintUntil && st._heroHintUntil > Date.now())),
+      });
+      g.strokeStyle = th.cardBorder;
+      g.lineWidth = 2;
+      rrect(g, 92, yCur, 896, heroH, 24);
+      g.stroke();
+      yCur += heroH + 22;
+    } else {
+      st._heroRect = null;
+    }
+
     if (bullets.length) {
-      const bFont = st.heroImg || bullets.length >= 4 ? 30 : 34;
-      const bLineH = Math.round(bFont * 1.38);
+      const availCardH = Math.max(150, bottomLimit - yCur),
+        compact = usedHeroH > 380 || availCardH < 290,
+        bFont = usedHeroH > 460 || availCardH < 260 ? 27 : st.heroImg || bullets.length >= 4 ? 30 : 34,
+        bLineH = Math.round(bFont * (compact ? 1.3 : 1.38)),
+        rowGap = compact ? 14 : 20,
+        padBot = compact ? 16 : 22;
       g.font = "500 " + bFont + "px sans-serif";
       const wrappedBullets = bullets.map((b) => wrapCanvasText(g, b, 748).slice(0, 2));
-      const innerRowsH = wrappedBullets.reduce((sum, lines) => sum + lines.length * bLineH + 22, 0);
-      const cardH = Math.min(bottomLimit - yCur, Math.max(200, 98 + innerRowsH));
+      const innerRowsH = wrappedBullets.reduce((sum, lines) => sum + lines.length * bLineH + rowGap, 0);
+      const cardH = Math.min(availCardH, Math.max(compact ? 168 : 200, (compact ? 68 : 98) + innerRowsH));
       g.fillStyle = th.cardBg;
       rrect(g, 92, yCur, 896, cardH, 28);
       g.fill();
@@ -617,20 +761,25 @@
       g.stroke();
 
       g.fillStyle = th.accent;
-      g.font = "bold 24px sans-serif";
+      g.font = compact ? "bold 23px sans-serif" : "bold 24px sans-serif";
       g.textBaseline = "top";
-      g.fillText(st.tplId === "holiday_notice" ? "✦  通知要点与温馨提醒" : "✦  核心亮点与专属权益", 132, yCur + 32, 816);
+      g.fillText(
+        st.tplId === "holiday_notice" ? "✦  通知要点与温馨提醒" : "✦  核心亮点与专属权益",
+        132,
+        yCur + (compact ? 22 : 32),
+        816,
+      );
 
-      let by = yCur + 82;
+      let by = yCur + (compact ? 64 : 82);
       for (const lines of wrappedBullets) {
-        if (by + bLineH > yCur + cardH - 22) break;
+        if (by + bLineH > yCur + cardH - padBot) break;
         g.save();
         g.fillStyle = th.accent;
         g.beginPath();
-        g.arc(150, by + Math.round(bLineH * 0.48), 16, 0, Math.PI * 2);
+        g.arc(150, by + Math.round(bLineH * 0.48), compact ? 14 : 16, 0, Math.PI * 2);
         g.fill();
         g.fillStyle = th.accentInk;
-        g.font = "bold 20px sans-serif";
+        g.font = compact ? "bold 18px sans-serif" : "bold 20px sans-serif";
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillText("✓", 150, by + Math.round(bLineH * 0.5));
@@ -644,7 +793,7 @@
           g.fillText(l, 184, by, 760);
           by += bLineH;
         }
-        by += 20;
+        by += rowGap;
       }
       yCur += cardH + 22;
     }
@@ -750,6 +899,8 @@
       g.fillText("即刻显示", qx + qw / 2, qy + qh / 2 + 18);
       g.restore();
     }
+
+    if (!opts?.exportMode && typeof st._syncPhotoCtrl === "function") st._syncPhotoCtrl();
   }
 
   function openSelfPosterStudio(tpl, data) {
@@ -770,6 +921,27 @@
       qrSource: "none",
       qrFile: null,
       heroImg: null,
+      heroHeight: null,
+      heroPanX: 50,
+      heroPanY: 50,
+      heroZoom: 1,
+      heroFit: "cover",
+      _heroRect: null,
+      _heroHover: "",
+      _heroDrag: "",
+      _heroHintUntil: 0,
+      _syncPhotoCtrl: null,
+    };
+
+    const resetHeroFraming = (img = st.heroImg) => {
+      const iw = img?.naturalWidth || img?.width || 1,
+        ih = img?.naturalHeight || img?.height || 1,
+        isPortrait = ih >= iw * 0.85;
+      st.heroHeight = null;
+      st.heroPanX = 50;
+      st.heroPanY = isPortrait ? 32 : 50;
+      st.heroZoom = 1;
+      st.heroFit = "cover";
     };
 
     const dlg = UI.overlay({ title: "校区自助海报工坊 · " + tpl.title, kind: "modal" });
@@ -784,11 +956,11 @@
       class: "v-self-poster-canvas",
       "aria-label": tpl.title + " 海报实时预览",
     });
+    const previewTip = n("p", "1080 × 1920 高清竖版 · 修改右侧任意文字或二维码实时合成", {
+      class: "v-muted v-studio-preview-tip",
+    });
     frame.append(canvas);
-    left.append(
-      frame,
-      n("p", "1080 × 1920 高清竖版 · 修改右侧任意文字或二维码实时合成", { class: "v-muted v-studio-preview-tip" }),
-    );
+    left.append(frame, previewTip);
 
     const right = n("div", null, { class: "v-studio-form-col" });
     let raf = 0;
@@ -796,6 +968,120 @@
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => drawSelfServicePoster(canvas, st));
     };
+
+    // 画布直接交互：拖拽配图下边缘调节照片框高度，拖拽照片内部平移人物焦点
+    const canvasPoint = (ev) => {
+      const box = canvas.getBoundingClientRect();
+      if (!box.width || !box.height) return { x: 0, y: 0 };
+      return {
+        x: ((ev.clientX - box.left) / box.width) * 1080,
+        y: ((ev.clientY - box.top) / box.height) * 1920,
+      };
+    };
+
+    let dragState = null;
+    canvas.addEventListener("pointerdown", (ev) => {
+      if ((ev.button && ev.button !== 0) || !st.heroImg || !st._heroRect) return;
+      const pt = canvasPoint(ev),
+        rect = st._heroRect,
+        inX = pt.x >= rect.x && pt.x <= rect.x + rect.w,
+        nearBottom = inX && Math.abs(pt.y - (rect.y + rect.h)) <= 36,
+        inBody = inX && pt.y >= rect.y && pt.y < rect.y + rect.h - 36;
+      if (!nearBottom && !inBody) return;
+
+      if (nearBottom) {
+        dragState = {
+          mode: "resize",
+          pointerId: ev.pointerId,
+          startY: pt.y,
+          startH: rect.h,
+          maxH: rect.maxH,
+        };
+        st._heroDrag = "resize";
+        canvas.classList.add("is-resizing-photo");
+        canvas.classList.remove("is-panning-photo", "is-hover-pan");
+      } else {
+        const zm = Math.max(1, Number(st.heroZoom) || 1),
+          sc =
+            (st.heroFit === "contain"
+              ? Math.min(rect.w / rect.iw, rect.h / rect.ih)
+              : Math.max(rect.w / rect.iw, rect.h / rect.ih)) * zm;
+        dragState = {
+          mode: "pan",
+          pointerId: ev.pointerId,
+          startX: pt.x,
+          startY: pt.y,
+          startPanX: st.heroPanX ?? 50,
+          startPanY: st.heroPanY ?? (rect.ih >= rect.iw * 0.85 ? 32 : 50),
+          spanX: Math.max(120, rect.iw * sc - rect.w),
+          spanY: Math.max(120, rect.ih * sc - rect.h),
+        };
+        st._heroDrag = "pan";
+        canvas.classList.add("is-panning-photo");
+        canvas.classList.remove("is-resizing-photo", "is-hover-resize");
+      }
+      canvas.setPointerCapture?.(ev.pointerId);
+      ev.preventDefault();
+      scheduleDraw();
+    });
+
+    canvas.addEventListener("pointermove", (ev) => {
+      const pt = canvasPoint(ev);
+      if (dragState && dragState.pointerId === ev.pointerId) {
+        if (dragState.mode === "resize") {
+          const limH = st._heroRect?.maxH || dragState.maxH;
+          st.heroHeight = Math.round(Math.max(200, Math.min(limH, dragState.startH + (pt.y - dragState.startY))));
+        } else {
+          st.heroPanX = Math.round(
+            Math.max(0, Math.min(100, dragState.startPanX - ((pt.x - dragState.startX) / dragState.spanX) * 100)),
+          );
+          st.heroPanY = Math.round(
+            Math.max(0, Math.min(100, dragState.startPanY - ((pt.y - dragState.startY) / dragState.spanY) * 100)),
+          );
+        }
+        st._syncPhotoCtrl?.();
+        scheduleDraw();
+        return;
+      }
+      if (!st.heroImg || !st._heroRect) {
+        if (st._heroHover) {
+          st._heroHover = "";
+          canvas.classList.remove("is-hover-resize", "is-hover-pan");
+        }
+        return;
+      }
+      const rect = st._heroRect,
+        inX = pt.x >= rect.x && pt.x <= rect.x + rect.w,
+        nearBottom = inX && Math.abs(pt.y - (rect.y + rect.h)) <= 36,
+        inBody = inX && pt.y >= rect.y && pt.y < rect.y + rect.h - 36,
+        nextHover = nearBottom ? "resize" : inBody ? "pan" : "";
+      canvas.classList.toggle("is-hover-resize", nextHover === "resize");
+      canvas.classList.toggle("is-hover-pan", nextHover === "pan");
+      if (st._heroHover !== nextHover) {
+        st._heroHover = nextHover;
+        scheduleDraw();
+      }
+    });
+
+    const endPointerDrag = (ev) => {
+      if (!dragState || dragState.pointerId !== ev.pointerId) return;
+      try {
+        canvas.releasePointerCapture?.(ev.pointerId);
+      } catch {}
+      dragState = null;
+      st._heroDrag = "";
+      canvas.classList.remove("is-resizing-photo", "is-panning-photo");
+      scheduleDraw();
+    };
+    canvas.addEventListener("pointerup", endPointerDrag);
+    canvas.addEventListener("pointercancel", endPointerDrag);
+    canvas.addEventListener("pointerleave", () => {
+      if (!dragState && st._heroHover) {
+        st._heroHover = "";
+        canvas.classList.remove("is-hover-resize", "is-hover-pan");
+        scheduleDraw();
+      }
+    });
 
     // 1. 配色主题切换
     const themeSec = n("div", null, { class: "v-studio-group" });
@@ -887,6 +1173,112 @@
     const heroInput = n("input", null, { type: "file", accept: "image/*", class: "v-pr-file", "aria-label": "上传顶部配图" });
     const mediaOps = n("div", null, { class: "v-studio-media-ops" });
 
+    // 配图高度与焦点精修面板（上传配图后展开，与左侧画布拖拽实时双向同步）
+    const photoCtrl = n("div", null, { class: "v-studio-photo-ctrl", "aria-label": "配图构图与高度调节" });
+    photoCtrl.hidden = true;
+    const ctrlTop = n("div", null, { class: "v-studio-photo-ctrl-top" });
+    const fitGroup = n("div", null, { class: "v-studio-photo-fits", role: "group", "aria-label": "照片裁切模式" });
+    const fitCoverBtn = n("button", "智能铺满", {
+      type: "button",
+      class: "v-studio-fit-pill is-on",
+      "aria-pressed": "true",
+    });
+    const fitContainBtn = n("button", "完整全图（不裁切）", {
+      type: "button",
+      class: "v-studio-fit-pill",
+      "aria-pressed": "false",
+    });
+    fitGroup.append(fitCoverBtn, fitContainBtn);
+    const resetPhotoBtn = n("button", "重置构图", { type: "button", class: "v-studio-photo-reset" });
+    ctrlTop.append(fitGroup, resetPhotoBtn);
+
+    const slidersBox = n("div", null, { class: "v-studio-photo-sliders" });
+    const makeSlider = (labelText, attrs, initReadout) => {
+      const item = n("label", null, { class: "v-studio-slider-item" });
+      const head = n("span", null, { class: "v-studio-slider-head" });
+      const val = n("strong", initReadout, { class: "v-studio-slider-val" });
+      head.append(n("span", labelText), val);
+      const input = n("input", null, { type: "range", class: "v-studio-range", "aria-label": labelText, ...attrs });
+      item.append(head, input);
+      return { item, input, val };
+    };
+    const sHeight = makeSlider("照片框高度", { min: "200", max: "700", step: "2", value: "320" }, "320 px");
+    const sPan = makeSlider("上下焦点位置", { min: "0", max: "100", step: "1", value: "50" }, "50%");
+    const sZoom = makeSlider("画面缩放", { min: "100", max: "200", step: "2", value: "100" }, "100%");
+    const sliderRow2 = n("div", null, { class: "v-studio-slider-row2" });
+    sliderRow2.append(sPan.item, sZoom.item);
+    slidersBox.append(sHeight.item, sliderRow2);
+    photoCtrl.append(
+      ctrlTop,
+      slidersBox,
+      n("p", "也可直接在左侧海报预览中拖照片底边调高度、拖画面移人物位置。", { class: "v-muted v-studio-photo-tip" }),
+    );
+
+    const syncPhotoCtrl = () => {
+      const hasImg = !!st.heroImg;
+      photoCtrl.hidden = !hasImg;
+      canvas.classList.toggle("has-hero-photo", hasImg);
+      previewTip.textContent = hasImg
+        ? "1080 × 1920 高清竖版 · 直接拖照片底边调高度、拖画面移焦点"
+        : "1080 × 1920 高清竖版 · 修改右侧任意文字或二维码实时合成";
+      if (!hasImg) return;
+
+      const isContain = st.heroFit === "contain";
+      fitCoverBtn.classList.toggle("is-on", !isContain);
+      fitCoverBtn.setAttribute("aria-pressed", String(!isContain));
+      fitContainBtn.classList.toggle("is-on", isContain);
+      fitContainBtn.setAttribute("aria-pressed", String(isContain));
+
+      const rect = st._heroRect,
+        maxH = rect ? Math.max(220, Math.min(700, Math.round(rect.maxH))) : 700,
+        curH = rect ? Math.round(rect.h) : Math.round(st.heroHeight || 320);
+      sHeight.input.max = String(maxH);
+      sHeight.input.value = String(Math.max(200, Math.min(maxH, curH)));
+      sHeight.val.textContent = curH + " px";
+
+      const curPanY = Math.round(st.heroPanY ?? 50),
+        panLocked = isContain && (st.heroZoom || 1) <= 1.01;
+      sPan.input.disabled = panLocked;
+      sPan.input.value = String(curPanY);
+      sPan.val.textContent = panLocked ? "居中" : curPanY + "%";
+
+      const curZoomPct = Math.round((st.heroZoom || 1) * 100);
+      sZoom.input.value = String(curZoomPct);
+      sZoom.val.textContent = curZoomPct + "%";
+    };
+    st._syncPhotoCtrl = syncPhotoCtrl;
+
+    fitCoverBtn.addEventListener("click", () => {
+      st.heroFit = "cover";
+      syncPhotoCtrl();
+      scheduleDraw();
+    });
+    fitContainBtn.addEventListener("click", () => {
+      st.heroFit = "contain";
+      syncPhotoCtrl();
+      scheduleDraw();
+    });
+    resetPhotoBtn.addEventListener("click", () => {
+      resetHeroFraming(st.heroImg);
+      drawSelfServicePoster(canvas, st);
+    });
+    sHeight.input.addEventListener("input", () => {
+      st.heroHeight = Number(sHeight.input.value);
+      sHeight.val.textContent = st.heroHeight + " px";
+      scheduleDraw();
+    });
+    sPan.input.addEventListener("input", () => {
+      st.heroPanY = Number(sPan.input.value);
+      sPan.val.textContent = st.heroPanY + "%";
+      scheduleDraw();
+    });
+    sZoom.input.addEventListener("input", () => {
+      st.heroZoom = Number(sZoom.input.value) / 100;
+      sZoom.val.textContent = Math.round(st.heroZoom * 100) + "%";
+      syncPhotoCtrl();
+      scheduleDraw();
+    });
+
     const saveAsDefaultBtn = enabled("promo", "update")
       ? link("同步存为机构默认二维码", async () => {
           if (!st.qrFile) return;
@@ -907,8 +1299,14 @@
 
     const clearHeroBtn = button("清除配图", () => {
       st.heroImg = null;
+      st._heroRect = null;
+      st._heroHover = "";
+      st._heroDrag = "";
+      resetHeroFraming(null);
       heroInput.value = "";
       clearHeroBtn.hidden = true;
+      canvas.classList.remove("has-hero-photo", "is-hover-resize", "is-hover-pan", "is-resizing-photo", "is-panning-photo");
+      syncPhotoCtrl();
       scheduleDraw();
     });
     clearHeroBtn.hidden = true;
@@ -933,18 +1331,29 @@
       const file = heroInput.files?.[0];
       if (!file) return;
       try {
-        st.heroImg = await readLocalImageFile(file);
+        const img = await readLocalImageFile(file);
+        st.heroImg = img;
+        resetHeroFraming(img);
+        st._heroHintUntil = Date.now() + 5000;
         clearHeroBtn.hidden = false;
-        scheduleDraw();
-        notice("海报配图已添加", "success");
+        drawSelfServicePoster(canvas, st);
+        notice("海报配图已添加，可拖拽调节高度与人物位置", "success");
       } catch (e) {
         notice(e.message);
       }
     });
 
+    let brandFallbackP = null;
+    const fetchBrandFallback = () => (brandFallbackP ||= api("settings/brand").catch(() => null));
+
     const applyDefaultQr = async (silent = false) => {
       try {
-        const img = await load(data?.assets?.qr_key, data?.brand?.consultant_qr);
+        let img = await load(data?.assets?.qr_key, data?.brand?.consultant_qr).catch(() => null);
+        if (!img) {
+          const brandRes = await fetchBrandFallback();
+          const qrUrl = brandRes?.qr_url || brandRes?.brand?.qr_url || null;
+          if (qrUrl) img = await load(null, qrUrl).catch(() => null);
+        }
         if (!img) {
           if (!silent) notice("机构暂未设置默认二维码，请直接点“上传本单二维码”选择您的微信码或活动群码");
           return;
@@ -971,6 +1380,7 @@
       mediaHead,
       n("p", "顾问可随时换上本人微信码、活动群码或现场照片，直接生成高清海报，不影响其他同事。", { class: "v-muted v-studio-media-hint" }),
       mediaOps,
+      photoCtrl,
       ...(saveAsDefaultBtn ? [saveAsDefaultBtn] : []),
       qrInput,
       heroInput,
@@ -991,6 +1401,7 @@
         st.timeText = tpl.timeText;
         st.addrText = tpl.addrText;
         st.qrCaption = data?.assets?.qr_caption || tpl.qrCaption;
+        if (st.heroImg) resetHeroFraming(st.heroImg);
         fOrg.input.value = st.orgName;
         fEyebrow.input.value = st.eyebrow;
         fHead.input.value = st.headline;
@@ -1009,9 +1420,10 @@
       button(
         "下载高清海报 PNG (1080×1920)",
         async () => {
-          drawSelfServicePoster(canvas, st);
+          drawSelfServicePoster(canvas, st, { exportMode: true });
           const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
           const dlUrl = blob ? URL.createObjectURL(blob) : canvas.toDataURL("image/png");
+          scheduleDraw();
           const a = n("a", null, { href: dlUrl, download: tpl.title + ".png" });
           document.body.append(a);
           a.click();
@@ -1023,16 +1435,20 @@
       ),
     );
 
-    // 首次绘制并异步加载机构默认 Logo 与二维码
+    // 首次绘制并异步加载机构默认 Logo 与二维码（兼容推广素材与机构设置品牌图库双源回退）
     drawSelfServicePoster(canvas, st);
-    load(data?.assets?.logo_key, data?.brand?.logo)
-      .then((img) => {
-        if (img) {
-          st.logoImg = img;
-          scheduleDraw();
-        }
-      })
-      .catch(() => {});
+    (async () => {
+      let img = await load(data?.assets?.logo_key, data?.brand?.logo).catch(() => null);
+      if (!img) {
+        const brandRes = await fetchBrandFallback();
+        const logoUrl = brandRes?.logo || brandRes?.brand?.logo || null;
+        if (logoUrl) img = await load(null, logoUrl).catch(() => null);
+      }
+      if (img) {
+        st.logoImg = img;
+        scheduleDraw();
+      }
+    })();
     void applyDefaultQr(true);
     return dlg;
   }
