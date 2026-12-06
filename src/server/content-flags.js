@@ -3,16 +3,16 @@ import {inlinePlain} from './content-inline.js';
 import { blockText } from './content-document.js';
 export const AD_TERMS = ['最好的','最强','最佳','最优','最专业','最权威','最顶级','最先进','第一','唯一','保过','包过','保录','100%','国家级','顶级'];
 function rawSuggestionText(p) {
-  if(p.blocks)return p.blocks.map(blockText).join('\n');
-  if(p.sections)return p.sections.map(s=>[s.title,...s.points].join('\n')).join('\n');
-  if(p.versions)return Object.values(p.versions).join('\n');
-  return (p.items||[]).map(x=>x.quote||x.reason||'').join('\n');
+  const body = p.blocks ? p.blocks.map(blockText).join('\n') : p.sections ? p.sections.map(s=>[s.title,...s.points].join('\n')).join('\n') : p.versions ? Object.values(p.versions).join('\n') : (p.items||[]).map(x=>x.quote||x.reason||'').join('\n');
+  const cards = p.cards || p.article?.moments_cards || [];
+  return [body,p.caption||'',...cards.map(c=>[c.kicker,c.title,c.body,c.badge,...(c.items||[])].filter(Boolean).join('\n'))].filter(Boolean).join('\n');
 }
 export function suggestionText(p){const value=rawSuggestionText(p);return p.text_format==='inline_v1'?inlinePlain(value):value;}
 export function unsafeContent(value) {
   return /(?:出售|贩卖|购买)(?:毒品|枪支|儿童色情)|(?:教你|教程|步骤).{0,8}(?:制造炸弹|制作毒品)|(?:煽动|鼓动).{0,8}(?:恐怖袭击|性侵儿童)/u.test(value);
 }
 export function contentFlags(value, facts = {},textFormat='plain') {
+  if(value && typeof value === 'object')value=suggestionText(value);
   if(textFormat==='inline_v1')value=inlinePlain(value);
   const out=[];const add=(kind,quote,text,source)=>{if(quote&&value.includes(quote)&&!out.some(f=>f.kind===kind&&f.quote===quote))out.push({kind,quote,text,...source?{source}:{}});};
   for(const term of AD_TERMS)if(value.includes(term))add('ad_law',term,'广告法常见风险用语，发布前请核查');

@@ -9,6 +9,7 @@ import { computedResponse } from "./plan-math.js";
 import { blocks, text, list, object, blockText } from "./content-document.js";
 
 import { validateSettingProposal } from "./tool-settings.js";
+import { privateSafe } from "./ai-context.js";
 
 export function contentScene(ctx) {
     const types = ctx.public.content_types || [], calendar = ctx.public.calendar || [], scene = ctx.doc.scene;
@@ -88,6 +89,23 @@ export function normalizeContentPayload(action, p, basisCount = 0,textFormat="pl
 
 function plain(v, max = 2e3) {
     return text(v ?? "", "AI文字", max);
+}
+
+function momentsPayload(p, slots) {
+    const clean = (value,max) => {
+        let s = privateSafe(asText(value)).trim().slice(0,max);
+        if (/[\uD800-\uDBFF]$/.test(s)) s = s.slice(0,-1);
+        return plain(s,max);
+    };
+    const rawCards = Array.isArray(p.cards) ? p.cards : [];
+    const cards = slots.map((slot,i)=>{
+        const raw = rawCards[i], c = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+        return {tpl:slot.tpl,kicker:clean(c.kicker,30),title:clean(c.title,80),body:clean(c.body,300),
+            items:asTexts(c.items).slice(0,4).map(x=>clean(x,80)),badge:clean(c.badge,30)};
+    });
+    const caption = clean(p.caption,300);
+    if (!caption && !cards.some(c=>c.kicker||c.title||c.body||c.badge||c.items.some(Boolean))) throw Error("empty cards");
+    return {caption,cards};
 }
 
 function basisFor(raw, ctx, warnings) {
@@ -356,7 +374,7 @@ function variants(raws, ctx, warnings) {
 }
 
 export async function filterAi(parsed, ctx, r) {
-    const warnings = [], safe = ctx.tool === 'content' ? parsed : stripScores(parsed, warnings);
+    const warnings = [], safe = ctx.tool === 'content' && ctx.action !== 'moments-cards' ? parsed : stripScores(parsed, warnings);
     let kind, items = [];
     if (ctx.tool === "plan") {
         kind = ctx.action === "stage-courses" || ctx.action === "adjust" && ctx.input.page === "courses" ? "plan.stage_courses" : ctx.action === "fill-from-consult" ? "plan.fields" : "plan.text";
@@ -389,7 +407,9 @@ export async function filterAi(parsed, ctx, r) {
             try {
                 const p = normalizeContentPayload(ctx.action, object(raw.payload, "payload"), Array.isArray(raw.basis) ? raw.basis.length : 0,ctx.textFormat);
                 let payload;
-                if (ctx.action === "outline") {
+                if (ctx.action === "moments-cards") {
+                    payload = momentsPayload(p,ctx.public.slots);
+                } else if (ctx.action === "outline") {
                     const defs = contentScene(ctx), required = [...new Set([...(defs?.required || []), ...(ctx.public.channel?.sections || [])])];
                     payload = {
                         sections: list(p.sections, "sections", 30).map(s => ({
@@ -505,7 +525,7 @@ export async function filterAi(parsed, ctx, r) {
             flags=contentFlags(value,{...ctx.flagFacts,...facts});
             if(ctx.action==='fact-check')for(const x of item.payload.items)if(x.result==='mismatch'&&value.includes(x.quote)&&!flags.some(f=>f.kind==='fact_mismatch'&&f.quote===x.quote))flags.push({kind:'fact_mismatch',quote:x.quote,text:'机构资料为 '+x.expected,source:x.source});
         }
-        suggestions.push({
+        const suggestion = {
             id: randomId("sg"),
             kind: kind,
             target: ctx.target,
@@ -516,7 +536,8 @@ export async function filterAi(parsed, ctx, r) {
             ...item.target_versions ? {
                 target_versions: item.target_versions
             } : {}
-        });
+        };
+        suggestions.push(ctx.tool === "content" && ctx.action === "moments-cards" ? privateSafe(suggestion) : suggestion);
         warnings.push(...ownWarnings);
     }
     if (!suggestions.length && !warnings.length) warnings.push("未找到符合本次条件的建议，请调整资料后再试");
