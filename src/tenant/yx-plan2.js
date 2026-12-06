@@ -1332,7 +1332,7 @@ const yxp2Mod = {
 
     if (m.cover_visible) {
       const cg = K.grid(subCover, 2);
-      K.inp(cg, "封面眉题", m.cover_eyebrow, (v) => (m.cover_eyebrow = v), "text", { maxlength: "200", placeholder: "如：声乐学习方案" });
+      K.inp(cg, "封面眉题（如 声乐学习方案）", m.cover_eyebrow, (v) => (m.cover_eyebrow = v), "text", { maxlength: "200", placeholder: "如：声乐学习方案" });
       K.inp(cg, "封面副标题 / 寄语", m.cover_subtitle, (v) => (m.cover_subtitle = v), "text", { maxlength: "1000", placeholder: "选填：阶段周期或寄语" });
 
       const coverMedia = el("div", null, { class: "yxp2-media-card" });
