@@ -1758,10 +1758,12 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
     }
     add(contact);
   }
-  // 分页：挂到页面并等待字体/图片就绪后，按真实 A4 几何高度分页与拆表
+  // 分页：挂到页面后立即完成首轮同步分页，并在字体/图片就绪后幂等重排（预留页边距与 Letter 安全高度）
   const headTitle = who && !String(rd.title || "").startsWith(who) ? who + " · " + (rd.title || "") : rd.title || who || "";
   const paginate = () => {
     if (!docEl.isConnected) return;
+    for (const old of [...docEl.querySelectorAll(":scope > .yxd-inner")]) old.remove();
+    pages.length = cv ? 1 : 0;
     docEl.classList.add("is-paginating");
     try {
       let cur = null,
@@ -1812,14 +1814,15 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
           tbl = nextTbl;
         }
       };
-      for (let i = 0; i < blocks.length; i++) {
-        const b = blocks[i];
+      const runBlocks = blocks.map((b) => ({ ...b, x: b.x.tagName === "TABLE" ? b.x.cloneNode(true) : b.x }));
+      for (let i = 0; i < runBlocks.length; i++) {
+        const b = runBlocks[i];
         if (!cur || b.newPage) fresh();
         body.append(b.x);
         if (over()) {
           const kids = [...body.children],
             carry = [];
-          for (let k = kids.length - 2; k >= 0 && blocks.find((z) => z.x === kids[k])?.keep; k--) carry.unshift(kids[k]);
+          for (let k = kids.length - 2; k >= 0 && runBlocks.find((z) => z.x === kids[k])?.keep; k--) carry.unshift(kids[k]);
           const atPageTop = carry.length === kids.length - 1;
           if (!atPageTop) {
             b.x.remove();
@@ -1845,12 +1848,18 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
     ...blocks.flatMap((b) => (b.x.tagName === "IMG" ? [b.x] : [...(b.x.querySelectorAll?.("img") || [])])),
   ];
   const runWhenReady = () => {
+    paginate();
     const pendingImgs = allImgs.filter((im) => !im.complete);
     const fontsTask = typeof document !== "undefined" && document.fonts?.ready && document.fonts.status !== "loaded" ? document.fonts.ready.catch(() => {}) : null;
-    if (!pendingImgs.length && !fontsTask) return paginate();
+    const styleTask =
+      typeof document !== "undefined" && document.readyState !== "complete" && !docEl.querySelector(".yxd-inner")?.clientHeight
+        ? new Promise((res) => addEventListener("load", res, { once: true }))
+        : null;
+    if (!pendingImgs.length && !fontsTask && !styleTask) return;
     let tm = 0;
     const tasks = [
       ...(fontsTask ? [fontsTask] : []),
+      ...(styleTask ? [styleTask] : []),
       ...pendingImgs.map(
         (im) =>
           new Promise((res) => {
@@ -1871,6 +1880,6 @@ function yxPlanDocument2(rd, manifest, mediaUrl) {
   };
   let tries = 0;
   const wait = () => (docEl.isConnected ? runWhenReady() : ++tries < 200 && requestAnimationFrame(wait));
-  requestAnimationFrame(wait);
+  queueMicrotask(wait);
   return docEl;
 }

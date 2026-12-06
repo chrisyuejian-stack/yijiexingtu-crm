@@ -203,8 +203,8 @@ async function yxWorkbench(c) {
     tools.append(card);
   };
   const sc = el("div", null, { class: "yxh-scenes" });
-  for (const x of (scenes.items || []).filter((x) => x.subject).slice(0, 3)) sc.append(el("span", x.name.split(" / ")[0], { class: "yxh-scene" }));
-  tool("coral", "edit", "招生内容助手", "公众号、朋友圈、小红书、海报文字、家长群通知", sc.childElementCount ? sc : null, () => (location.hash = "yx-content"), canContent);
+  for (const x of (scenes.items || []).filter((x) => x.subject && !String(x.name || "").includes("家长群")).slice(0, 3)) sc.append(el("span", x.name, { class: "yxh-scene" }));
+  tool("coral", "edit", "招生内容助手", "公众号、朋友圈、小红书、招生海报、活动邀请函", sc.childElementCount ? sc : null, () => (location.hash = "yx-content"), canContent);
   const s1 = el("p", null, { class: "yxh-stat" });
   s1.append("本月已出 ", el("b", String(thisMonth.length)), " 份 · ", el("b", String(follow.length)), " 份待跟进");
   tool("violet", "book", "课程方案与报价", "试听或咨询后，几分钟给家长出一份带阶段、课程和价格的方案", s1, () => (location.hash = "yx-plans"), canPlans);
