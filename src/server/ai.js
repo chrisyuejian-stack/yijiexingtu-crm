@@ -17,7 +17,7 @@ import { aiContext } from "./ai-context.js";
 
 import { filterAi } from "./ai-filter.js";
 
-export const aiPath = p => /^\/api\/ai\/(?:usage|plan\/(?:brief|fill-from-consult|stage-courses|polish|adjust)|content\/(?:outline|section|versions|rewrite|fact-check|images|moments-cards)|settings\/propose|feedback\/compose|report\/(?:draft|batch-draft))$/.test(p);
+export const aiPath = p => /^\/api\/ai\/(?:usage|plan\/(?:brief|fill-from-consult|stage-courses|polish|adjust)|content\/(?:outline|section|versions|rewrite|fact-check|images|moments-cards|draft)|settings\/propose|feedback\/compose|report\/(?:draft|batch-draft))$/.test(p);
 
 export const aiDate = at => new Date(at).toLocaleDateString("sv-SE", {
     timeZone: "Asia/Shanghai"
@@ -96,10 +96,22 @@ function baseProtocol(ctx) {
 }
 
 export function protocol(ctx) {
+    if(ctx.tool==='content'&&['draft','outline','section'].includes(ctx.action))return baseProtocol(ctx)+'\n渠道要求：'+ctx.public.channel.guidance+' 合法槽位='+JSON.stringify(ctx.public.channel.slots)+'。按用户意图与勾选资料创作，缺失事实用【待填：……】。所有文字纯文本，禁止评分和个人隐私，严禁返回article元信息。'+(ctx.action==='draft'?'本动作一次生成全部请求slots，严格按slots的key/slot定位且每槽blocks非空。payload={title_suggestion?:不超过80字的标题,sections:[{section_key,slot,title,blocks,card?:{tpl,kicker,title,body,items,badge}}],caption?:配文}。朋友圈card槽按指定tpl填词；caption槽写配文。':'大纲每节为{key,slot,title,required,points}，可附title_suggestion<=80字；节生成严格围绕section_title、section_points和outline的当前slot，payload={section_key,slot,blocks,card?:{tpl,kicker,title,body,items,badge}}。朋友圈card槽可以生成card，tpl沿用请求；卡片kicker/badge<=30、title<=80、body<=300、items最多4条各<=80。')+(ctx.textFormat==='inline_v1'?' 正文blocks仅允许 **加粗**、*斜体*、==高亮==、[[品牌强调]] 成对不嵌套行内标记。':'');
     if(ctx.tool==='content'&&ctx.action==='moments-cards')return '朋友圈九宫格模板填词。只返回JSON对象 {"suggestions":[{"payload":{"caption":"","cards":[{"tpl":"cover","kicker":"","title":"","body":"","items":[],"badge":""}]},"basis":[],"warnings":[]}]}。围绕用户 instruction 创作意图、references 参考素材与勾选资料，语气='+ctx.tone+'。严格按 slots 顺序与数量填写，每张 tpl 必须等于对应槽位；cover 写吸睛主标题，photo_caption 写配图短文，checklist 写可操作清单，quote 写理念金句，metric 仅使用资料中可核实的数据，qr_end 写扫码预约行动号召。caption 为朋友圈前3行不折叠短配文，合计不超过120字。每张 kicker<=30字、title<=80字、body<=300字、badge<=30字，items 最多4条且每条<=80字；文字纯文本、简短有层次，不含HTML或行内标记。缺失具体信息用【待填：……】，不得编造机构价格、日期、师资、成绩、学员信息或引言归属。禁止评分、电话号码、邮箱或隐私信息；禁止返回图片ID、图片位置、article元信息或业务写入。';
     if(ctx.v2)return planV2Protocol(ctx);const base=baseProtocol(ctx)+planTextProtocol(ctx)+(ctx.tool==='content'?'\n渠道结构要求：'+(ctx.public.channel?.guidance||'保持原内容渠道。')+' 所有建议仅含正文，不得返回或改动 article 元信息。':'');return ctx.tool==='content'&&ctx.textFormat==='inline_v1'?base.replace('不含HTML或Markdown符号','不含HTML；允许下述行内标记')+'\n正文格式 inline_v1：仅 **加粗**、*斜体*、==高亮==、[[品牌强调]]，同段成对，不嵌套。保留原有标记，可少量新增加粗/高亮。不得改动 article 元信息。':base;}
 
 export async function aiApi(req, env, resolved, user, policy, url) {
+    if(!aiPath(resolved.relative))return undefined;
+    try{return await runAiApi(req,env,resolved,user,policy,url);}catch(e){
+        // Business AI errors use the polling contract, rather than the legacy identity DTO.
+        // Authorization has already run; this flag only controls the final error serialization.
+        env.__identityContract=false;
+        if(e instanceof HttpError)return json({error:e.message,code:e.code,...(e.details?{details:e.details}:{})},e.status);
+        throw e;
+    }
+}
+
+async function runAiApi(req, env, resolved, user, policy, url) {
     const path = resolved.relative;
     if (!aiPath(path)) return undefined;
     env.__identityContract = true;
@@ -213,7 +225,7 @@ export async function aiApi(req, env, resolved, user, policy, url) {
                 messages: messages,
                 signal: controller.signal,
                 max_tokens: aiMaxTokens(tool,action,tier,v2plan?2:1),
-                ...(tool === 'content' ? {temperature:1.1} : {}),
+                ...(tool === 'content' ? {temperature:0.8} : {}),
                 deadline_at: deadline
             }), unavailable ]);
             for (const name of [ "prompt_tokens", "completion_tokens" ]) {
@@ -228,7 +240,8 @@ export async function aiApi(req, env, resolved, user, policy, url) {
                 if (!parsed || !Array.isArray(parsed.suggestions) || parsed.suggestions.length > 20 || parsed.suggestions.some(x => !x || typeof x !== "object" || !x.payload || typeof x.payload !== "object" || Array.isArray(x.payload))) throw Error("format");
                 break;
             } catch {
-                if (attempt === 1 || deadline-now()<30000) throw Error("AI_PROTOCOL_INVALID");
+                if (attempt === 1 || deadline-now()<12000) throw Error("AI_PROTOCOL_INVALID");
+                messages.push({role:"assistant",content:String(result.content || "{}").slice(0,4000)});
                 messages.push({
                     role: "user",
                     content: "上一条未能解析，请严格返回指定JSON结构。"
@@ -262,7 +275,7 @@ export async function aiApi(req, env, resolved, user, policy, url) {
         if (finished.lost) fail(409, "该请求已结束或由重试请求接管", "in_progress");
         return json(await r.aiReplay(await r.aiRequestId(record.id)));
     } catch (e) {
-        if(growing){const saved=await r.aiRequestId(record.id);if(saved?.status==='done')return json(await r.aiReplay(saved));}
+        const saved=await r.aiRequestId(record.id);if(saved?.status==='done')return json(await r.aiReplay(saved));
         metrics.duration_ms = Math.max(0, now() - at);
         metrics.failure_reason=aiFailureReason(e);
         await r.aiFailure(record, metrics, now());

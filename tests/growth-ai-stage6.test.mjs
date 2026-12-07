@@ -148,7 +148,7 @@ test("YX6AI 批量跳过已开始、零合格不调用模型不计次、零余�
         batch_id: b2.batch.id,
         student_ids: s.students
     }), 429);
-    assert.equal(bad.error, "ai_quota_exceeded");
+    assert.equal(bad.code, "ai_quota_exceeded");
     assert.equal(s.modelCalls.length, 0);
 }));
 
@@ -318,7 +318,7 @@ test("YX6AI 批量只占一个账号并发名额，另一请求可用，第三�
         report_id: b.reports[1].id,
         fields: [ "progress" ]
     }), 429);
-    assert.equal(denied.error, "rate_limited");
+    assert.equal(denied.code, "rate_limited");
     release();
     ok(await first);
     ok(await second);
@@ -405,7 +405,7 @@ test("YX6AI 生成中停用或关模块不计次、恢复会话后可重试", ()
             } ]
         };
     });
-    assert.equal(ok(await ai(s, "report/batch-draft", input, key), 403).error, "tenant_expired");
+    assert.equal(ok(await ai(s, "report/batch-draft", input, key), 403).code, "tenant_expired");
     assert.equal(s.f.db.raw.prepare("SELECT COUNT(*) n FROM ai_quota_daily").get().n, 0);
     s.f.db.raw.prepare("UPDATE tenants SET status='active' WHERE id=?").run(s.t.id);
     model(s, {
@@ -422,7 +422,7 @@ test("YX6AI 生成中停用或关模块不计次、恢复会话后可重试", ()
             } ]
         };
     });
-    assert.equal(ok(await ai(s, "report/batch-draft", input), 404).error, "not_found");
+    assert.equal(ok(await ai(s, "report/batch-draft", input), 404).code, "not_found");
     assert.equal(s.f.db.raw.prepare("SELECT used FROM ai_quota_daily WHERE tenant_id=? AND tier='fast'").get(s.t.id).used, 2);
 }));
 

@@ -17,7 +17,7 @@ test('V041 G1 动作时限120/150和其他45/90，max_tokens按动作，额度�
 
 test('V041 G1 超时返回ai_timeout、记录timeout、不计次、不记录输入或模型内容',()=>school(async s=>{
  const c=await content(s),original=Date.now;let clock=original();Date.now=()=>clock;
- try{model(s,()=>{clock+=120001;return {content:JSON.stringify({suggestions:[],private_model:'不可记录的模型内容'})}});const data={content_id:c.id,instruction:'不可记录的用户输入'};const r=await ai(s,'content/versions',data);record('content/versions',data,r);assert.equal(ok(r,502).error,'ai_timeout');assert.equal(lastFailure(s),'timeout');assert.equal(ok(await call(s,'ai/usage')).fast.used,0);const log=JSON.stringify(usage(s));assert.ok(!log.includes('不可记录'));assert.ok(!JSON.stringify(s.f.db.raw.prepare('SELECT * FROM ai_requests WHERE tenant_id=?').all(s.t.id)).includes('不可记录'))}finally{Date.now=original}
+ try{model(s,()=>{clock+=120001;return {content:JSON.stringify({suggestions:[],private_model:'不可记录的模型内容'})}});const data={content_id:c.id,instruction:'不可记录的用户输入'};const r=await ai(s,'content/versions',data);record('content/versions',data,r);assert.equal(ok(r,502).code,'ai_timeout');assert.equal(lastFailure(s),'timeout');assert.equal(ok(await call(s,'ai/usage')).fast.used,0);const log=JSON.stringify(usage(s));assert.ok(!log.includes('不可记录'));assert.ok(!JSON.stringify(s.f.db.raw.prepare('SELECT * FROM ai_requests WHERE tenant_id=?').all(s.t.id)).includes('不可记录'))}finally{Date.now=original}
 }));
 
 test('V041 G1 深度长请求149秒完成可结算，预占150秒内不被当过期',()=>school(async s=>{
@@ -25,15 +25,15 @@ test('V041 G1 深度长请求149秒完成可结算，预占150秒内不被当过
  try{model(s,()=>{clock+=149000;return {suggestions:[]}});const r=ok(await ai(s,'content/versions',{content_id:c.id,tier:'deep'}));assert.equal(r.usage.used_today,1);assert.equal(usage(s)[0].result,'ok');assert.equal(usage(s)[0].duration_ms,149000)}finally{Date.now=original}
 }));
 
-test('V041 G1 剩余29999毫秒不重试，恰好30000毫秒可重试且不延长截止',()=>school(async s=>{
+test('V041 G1 剩余11999毫秒不重试，恰好12000毫秒可重试且不延长截止',()=>school(async s=>{
  const c=await content(s),original=Date.now;let clock=original();Date.now=()=>clock;
- try{model(s,()=>{clock+=90001;return {content:'invalid'}});ok(await ai(s,'content/versions',{content_id:c.id}),502);assert.equal(s.modelCalls.length,1);assert.equal(lastFailure(s),'protocol_invalid');assert.equal(ok(await call(s,'ai/usage')).fast.used,0);
- model(s,(_,n)=>{clock+=n===1?90000:1000;return n===1?{content:'invalid'}:{suggestions:[]}});ok(await ai(s,'content/versions',{content_id:c.id}));assert.equal(s.modelCalls.length,2);assert.equal(s.modelCalls[0].deadline_at,s.modelCalls[1].deadline_at);assert.equal(ok(await call(s,'ai/usage')).fast.used,1)}finally{Date.now=original}
+ try{model(s,()=>{clock+=108001;return {content:'invalid'}});ok(await ai(s,'content/versions',{content_id:c.id}),502);assert.equal(s.modelCalls.length,1);assert.equal(lastFailure(s),'protocol_invalid');assert.equal(ok(await call(s,'ai/usage')).fast.used,0);
+ model(s,(_,n)=>{clock+=n===1?108000:1000;return n===1?{content:'invalid'}:{suggestions:[]}});ok(await ai(s,'content/versions',{content_id:c.id}));assert.equal(s.modelCalls.length,2);assert.equal(s.modelCalls[0].deadline_at,s.modelCalls[1].deadline_at);assert.equal(ok(await call(s,'ai/usage')).fast.used,1)}finally{Date.now=original}
 }));
 
 test('V041 G1 HTTP401/402/404/503原因保留，机构只返回ai_unavailable且不计次',()=>school(async s=>{
  const c=await content(s),originalFetch=globalThis.fetch;model(s);s.f.env.DEEPSEEK_API_KEY='local-test-key-not-live';delete s.f.env.AI_PROVIDER;
- try{for(const status of [401,402,404,503]){globalThis.fetch=async(url,init)=>{if(String(url).startsWith('https://api.deepseek.com/')){const b=JSON.parse(init.body);assert.equal(b.max_tokens,6144);return new Response('sensitive-provider-text',{status})}return originalFetch(url,init)};const r=await ai(s,'content/versions',{content_id:c.id});record('content/versions',{content_id:c.id},r);assert.equal(ok(r,502).error,'ai_unavailable');assert.equal(lastFailure(s),'provider_http_'+status)}assert.equal(ok(await call(s,'ai/usage')).fast.used,0);assert.ok(!JSON.stringify(usage(s)).includes('sensitive-provider-text'))}finally{globalThis.fetch=originalFetch}
+ try{for(const status of [401,402,404,503]){globalThis.fetch=async(url,init)=>{if(String(url).startsWith('https://api.deepseek.com/')){const b=JSON.parse(init.body);assert.equal(b.max_tokens,6144);return new Response('sensitive-provider-text',{status})}return originalFetch(url,init)};const r=await ai(s,'content/versions',{content_id:c.id});record('content/versions',{content_id:c.id},r);assert.equal(ok(r,502).code,'ai_unavailable');assert.equal(lastFailure(s),'provider_http_'+status)}assert.equal(ok(await call(s,'ai/usage')).fast.used,0);assert.ok(!JSON.stringify(usage(s)).includes('sensitive-provider-text'))}finally{globalThis.fetch=originalFetch}
 }));
 
 test('V041 G1 协议错误、响应超大、其他异常分类，不额外计次或保存原文',()=>school(async s=>{

@@ -288,19 +288,19 @@ test("YX5AI 固定键重放、不同请求422、进行中409与单人并发最�
     };
     const p1 = ai(s, "content/versions", data, key);
     await until(() => resolvers.length === 1);
-    assert.equal(ok(await ai(s, "content/versions", data, key), 409).error, "in_progress");
+    assert.equal(ok(await ai(s, "content/versions", data, key), 409).code, "in_progress");
     assert.equal(ok(await ai(s, "content/versions", {
         ...data,
         instruction: "不同"
-    }, key), 422).error, "idempotency_mismatch");
+    }, key), 422).code, "idempotency_mismatch");
     const p2 = ai(s, "content/versions", data);
     await until(() => resolvers.length === 2);
-    assert.equal(ok(await ai(s, "content/versions", data), 429).error, "rate_limited");
+    assert.equal(ok(await ai(s, "content/versions", data), 429).code, "rate_limited");
     resolvers.forEach(r => r({
         suggestions: []
     }));
     const first = ok(await p1);
-    assert.equal(ok(await ai(s, "content/outline", data, key), 422).error, "idempotency_mismatch");
+    assert.equal(ok(await ai(s, "content/outline", data, key), 422).code, "idempotency_mismatch");
     ok(await p2);
     assert.deepEqual(ok(await ai(s, "content/versions", data, key)), first);
     assert.equal(s.modelCalls.length, 2);
@@ -340,7 +340,7 @@ test("YX5AI 模型错误和两次解析失败不计次数，同键失败可重�
     const key = crypto.randomUUID(), data = {
         content_id: c.id
     };
-    assert.equal(ok(await ai(s, "content/versions", data, key), 502).error, "ai_unavailable");
+    assert.equal(ok(await ai(s, "content/versions", data, key), 502).code, "ai_unavailable");
     assert.equal(ok(await call(s, "ai/usage")).fast.used, 0);
     model(s, {
         suggestions: []
@@ -364,7 +364,7 @@ test("YX5AI 第81次快速请求429，深度独立，GET用量无需幂等键", 
     const denied = ok(await ai(s, "content/versions", {
         content_id: c.id
     }), 429);
-    assert.equal(denied.error, "ai_quota_exceeded");
+    assert.equal(denied.code, "ai_quota_exceeded");
     assert.equal(denied.details.limit, 80);
     assert.match(denied.details.reset_at, /T00:00:00/);
     ok(await ai(s, "content/versions", {
@@ -630,7 +630,7 @@ test("YX5AI 机构到期优先于配额、模块关闭不调用模型，生成�
     });
     assert.equal(ok(await ai(s, "content/versions", {
         content_id: c.id
-    }), 403).error, "tenant_expired");
+    }), 403).code, "tenant_expired");
     assert.equal(await s.r.aiDayUsed((new Date).toLocaleDateString("sv-SE", {
         timeZone: "Asia/Shanghai"
     }), "fast"), 0);
@@ -736,7 +736,7 @@ test("YX5AI 硬截止后才返回的结果丢弃，解析重试不延长原截�
         });
         assert.equal(ok(await ai(s, "content/versions", {
             content_id: c.id
-        }), 502).error, "ai_timeout");
+        }), 502).code, "ai_timeout");
         assert.equal(ok(await call(s, "ai/usage")).fast.used, 1);
     } finally {
         Date.now = original;

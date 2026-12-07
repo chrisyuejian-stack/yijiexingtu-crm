@@ -15,7 +15,60 @@ export function contentChannel(type) {
         poster_text: {guidance:"兼容历史海报文案：精炼标题、核心亮点与行动号召。", sections:[]},
         group_notice: {guidance:"兼容历史家长群通知：清楚说明事项、时间、准备要求与反馈方式。", sections:[]}
     };
-    return Object.hasOwn(channels,type) ? channels[type] : null;
+    if (!Object.hasOwn(channels,type)) return null;
+    const slots = {
+        article:["lead","body",...Array.from({length:12},(_,i)=>"body:"+(i+1)),"cta"],
+        group_notice:["lead","body",...Array.from({length:12},(_,i)=>"body:"+(i+1)),"cta"],
+        moments:["caption",...Array.from({length:9},(_,i)=>"card:"+i)],
+        xhs:["cover",...Array.from({length:8},(_,i)=>"slide:"+i),"caption"],
+        poster:["title","kicker","points","cta"],poster_text:["title","kicker","points","cta"],
+        event_invite:["invite","when_where","agenda","rsvp"]
+    };
+    return {...channels[type],slots:slots[type]};
+}
+
+export function contentSlot(type, candidate, title = "", index = 0, key = "") {
+    const slots = contentChannel(type)?.slots || [];
+    if (slots.includes(candidate)) return candidate;
+    if (slots.includes(key)) return key;
+    if (["article","group_notice"].includes(type)) {
+        if (/导语|开场|引言|缘起/.test(title)) return "lead";
+        if (/行动|报名|预约|结尾|联系/.test(title)) return "cta";
+        if (/正文|主体|通知事项/.test(title)) return "body";
+        return index === 0 ? "lead" : index === 1 ? "body" : "body:"+Math.min(index-1,12);
+    }
+    if (type === "moments") {
+        if (/配文|钩子|前.?3.?行|行动号召/.test(title)) return "caption";
+        return index === 0 ? "caption" : "card:"+Math.min(index-1,8);
+    }
+    if (type === "xhs") {
+        if (/配文|话题|标签/.test(title)) return "caption";
+        if (/封面|主标题/.test(title)) return "cover";
+        return index === 0 ? "cover" : "slide:"+Math.min(index-1,7);
+    }
+    if (["poster","poster_text"].includes(type)) {
+        if (/副标|副标题|导语/.test(title)) return "kicker";
+        if (/卖点|亮点|清单|优势/.test(title)) return "points";
+        if (/行动|扫码|预约|报名/.test(title)) return "cta";
+        if (/标题/.test(title)) return "title";
+    }
+    if (type === "event_invite") {
+        if (/流程|节目/.test(title)) return "agenda";
+        if (/时间|场馆|地点/.test(title)) return "when_where";
+        if (/席位|预约|报名/.test(title)) return "rsvp";
+        if (/邀请|导语/.test(title)) return "invite";
+    }
+    return slots[Math.min(index,slots.length-1)];
+}
+
+function requestOutline(value, type) {
+    const out = list(value,"outline",30).map((raw,i)=>{
+        const s=object(raw,"outline["+i+"]"),key=text(s.key,"outline.key",100,false),title=text(s.title,"outline.title",200);
+        if(s.slot!==undefined)text(s.slot,"outline.slot",40);
+        return {key,slot:contentSlot(type,s.slot,title,i,key),title,points:list(s.points??[],"outline.points",20).map(x=>text(x,"outline.points",500))};
+    });
+    if(new Set(out.map(x=>x.key)).size!==out.length)invalid("大纲编号不能重复","outline");
+    return out;
 }
 
 export function privateSafe(value, student = null) {
@@ -189,6 +242,31 @@ export async function aiContext(r, tool, action, input, user, policy) {
         if (action === "section") {
             ctx.target.section_key = text(input.section_key, "section_key", 100, false);
             ctx.public.section_key = ctx.target.section_key;
+        }
+        if (["section","draft"].includes(action)) {
+            if(input.outline!==undefined)ctx.public.outline=requestOutline(input.outline,ctx.doc.type);
+            if(input.tpl!==undefined&&!momentsCardTemplates.includes(input.tpl))invalid("卡片模板不正确","tpl");
+            if(input.tpl!==undefined)ctx.public.tpl=input.tpl;
+            if(action==="section") {
+                const outline=ctx.public.outline||[],i=Math.max(0,outline.findIndex(x=>x.key===ctx.target.section_key)),selected=outline.find(x=>x.key===ctx.target.section_key);
+                ctx.public.section_title=text(input.section_title??selected?.title??"","section_title",200);
+                ctx.public.section_points=list(input.section_points??selected?.points??[],"section_points",20).map(x=>text(x,"section_points",500));
+                if(input.slot!==undefined&&(!ctx.public.channel.slots.includes(text(input.slot,"slot",40,false))))invalid("槽位不属于当前渠道","slot");
+                ctx.target.slot=contentSlot(ctx.doc.type,input.slot??selected?.slot,ctx.public.section_title,i,ctx.target.section_key);
+                ctx.public.slot=ctx.target.slot;
+            } else {
+                const defaults=ctx.public.channel.slots.filter(x=>!/^body:\d+$/.test(x));
+                const requested=input.slots??(ctx.public.outline?.length?ctx.public.outline.filter((s,i,a)=>a.findIndex(x=>x.slot===s.slot)===i):defaults);
+                ctx.public.slots=list(requested,"slots",30).map((raw,i)=>{
+                    const s=typeof raw==="string"?{slot:raw}:object(raw,"slots["+i+"]"),slot=text(s.slot,"slots.slot",40,false);
+                    if(!ctx.public.channel.slots.includes(slot))invalid("槽位不属于当前渠道","slots.slot");
+                    if(s.tpl!==undefined&&!momentsCardTemplates.includes(s.tpl))invalid("卡片模板不正确","slots.tpl");
+                    const section=ctx.public.outline?.find(x=>x.slot===slot);
+                    return {slot,key:text(s.key??section?.key??slot,"slots.key",100,false),title:text(s.title??section?.title??slot,"slots.title",200),...(s.tpl?{tpl:s.tpl}:{})};
+                });
+                if(!ctx.public.slots.length||new Set(ctx.public.slots.map(x=>x.slot)).size!==ctx.public.slots.length||new Set(ctx.public.slots.map(x=>x.key)).size!==ctx.public.slots.length)invalid("槽位不能为空或重复","slots");
+            }
+            ctx.public=privateSafe(ctx.public);ctx.refs=privateSafe(ctx.refs);ctx.instruction=privateSafe(ctx.instruction);ctx.userReferences=privateSafe(ctx.userReferences);
         }
         // Content sources contain no student records; selected institutional contact details are public business facts.
                 ctx.public = structuredClone(ctx.public);
