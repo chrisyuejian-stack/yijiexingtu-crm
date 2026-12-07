@@ -208,6 +208,13 @@
           label: "加课时包",
           onSelect: () => creditForm(P().sink(() => renewals(c)), "packages", { student_id: r.student_id, course_type_id: r.course_type_id }),
         });
+      if (enabled("growth_reports")) more.push({ label: "查看成长报告", onSelect: () => R().goStudent(r.student_id, "reports") });
+      if (enabled("plans", "write"))
+        more.push({
+          label: "出具续报方案",
+          onSelect: () =>
+            typeof yxhNewPlan === "function" ? yxhNewPlan(() => renewals(c), { party: "student", student_id: r.student_id }) : R().goStudent(r.student_id, "plans"),
+        });
       more.push({ label: "查看学员", onSelect: () => R().goStudent(r.student_id, "packages") });
       wrap.append(UI.actionMenu({ items: more }).element);
       return wrap;
@@ -1529,6 +1536,11 @@
       );
     } else if (!noteLines.length) noteSec.append(n("p", "没有备注。", { class: "preserve-text" }));
     view.body.append(noteSec);
+    if (enabled("plans") && typeof yxhRenderLeadPlans === "function") {
+      const planSec = n("section", null, { class: "v-ld-sec" });
+      view.body.append(planSec);
+      void yxhRenderLeadPlans(planSec, row, refresh, () => view.close());
+    }
     if (row.channel_id && typeof globalThis.ChannelV2Channels?.renderLeadChannelMessages === "function") {
       const chMsgSec = n("section", null, { class: "v-ld-sec v-ch-lead-msg-sec" });
       view.body.append(chMsgSec);

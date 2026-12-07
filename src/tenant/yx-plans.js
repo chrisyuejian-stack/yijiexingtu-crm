@@ -24,7 +24,7 @@ async function yxPlansTab(body, studentId, row, again) {
   const data = await api("plans?student_id=" + encodeURIComponent(studentId) + "&limit=50");
   const box = V.panel("课程方案", [el("span", null, { class: "v-spacer" }), enabled("plans", "write") ? V.link("＋ 新建方案", () => yxpCreate(studentId, row, again)) : null].filter(Boolean));
   const items = data.items || [];
-  if (!items.length) box.append(el("p", "还没有方案。新建后可以先用“自动排阶段”生成学习路径，再选课程。", { class: "v-muted v-pad" }));
+  if (!items.length) box.append(el("p", "还没有课程方案，可从空白或模板快速创建，也能按机构规则自动排阶段。", { class: "v-muted v-pad" }));
   for (const p of items) {
     const line = el("button", null, { type: "button", class: "yxp-item" });
     const st = YXP_STATUS[p.status] || [p.status, "muted"];
@@ -37,17 +37,20 @@ async function yxPlansTab(body, studentId, row, again) {
   body.append(box);
 }
 async function yxpCreate(studentId, row, again) {
+  const cb = typeof row === "function" ? row : again;
+  if (typeof yxhNewPlan === "function") return yxhNewPlan(cb, { party: "student", student_id: studentId });
+  const studentRow = typeof row === "function" ? again : row;
   const subjects = await api("settings/subjects").catch(() => []);
   if (!subjects.length) return notice("请先在“课程与教室 › 报价课程与价目表”导入学科，再新建方案");
   const { panel, close } = drawer("新建课程方案"),
     form = el("form");
   yxsSelect(form, "学科", "subject", subjects.map((s) => [s.key, s.name]));
-  field(form, "方案标题", "title", "text", (row?.name ? row.name + " · " : "") + "学习方案");
+  field(form, "方案标题", "title", "text", (studentRow?.name ? studentRow.name + " · " : "") + "学习方案");
   submit(form, "创建并打开", async (d) => {
     const p = await api("plans", "POST", { student_id: studentId, subject: d.subject, title: d.title.trim() });
     await close();
-    await again();
-    yxPlanEditor(p.id, again);
+    await cb?.();
+    yxPlanEditor(p.id, cb);
   });
   panel.append(form);
 }
@@ -58,7 +61,7 @@ async function yxPlanEditor(id, onClose, hint) {
   const shell = el("div", null, { class: "yxp-editor yxv-editor ui-root", role: "dialog", "aria-modal": "true", "aria-label": "课程方案" });
   document.body.append(shell);
   shell.append(UI.tableSkeleton());
-  const st = { doc: null, dirty: false, courses: [], types: [], calendar: { items: [] }, teachers: [], styles: [] };
+  const st = { doc: null, dirty: false, courses: [], types: [], calendar: { items: [] }, teachers: [], styles: [], _shell: shell };
   let autoPrintCleanup = null;
   const onBeforePrint = () => {
     if (!shell.isConnected || document.querySelector(".yxp-print-root") || document.querySelector("dialog[open]")) return;
@@ -83,6 +86,8 @@ async function yxPlanEditor(id, onClose, hint) {
   addEventListener("beforeprint", onBeforePrint);
   shell.yxDispose = () => {
     st.closed = true;
+    st.aiJob?.controller?.abort();
+    st.aiJob = null;
     clearTimeout(st.qTimer);
     clearTimeout(st.hist?.timer);
     st.qSeq = (st.qSeq || 0) + 1;
@@ -128,6 +133,7 @@ async function yxPlanEditor(id, onClose, hint) {
     .catch(() => 0);
   if (st.doc.doc_version === 2) await yxp2Open(st);
   const render = () => shell.isConnected && (st.v2 ? yxp2Render : yxpRender)(shell, st, close, render);
+  st._rerender = render;
   render();
 }
 // 还没建档的方案（线索 / 意向）：取对象名字，用于顶栏和“转为正式学员”。
@@ -146,6 +152,52 @@ async function yxpParty(st, hint) {
 }
 function yxpLocked(doc) {
   return doc.status === "signed" || doc.status === "archived";
+}
+function yxpNextStepBanner(main, doc, st, shell, close, locked) {
+  const mkBtns = () => {
+    if (!doc?.student_id || (doc.status !== "signed" && !st?.justConverted)) return [];
+    const goTab = async (tab) => {
+      const sid = doc.student_id;
+      await close();
+      if (!shell?.isConnected) {
+        if (typeof globalThis.ChannelRebuild?.goStudent === "function") globalThis.ChannelRebuild.goStudent(sid, tab);
+        else location.hash = "students";
+      }
+    };
+    const btns = [];
+    if (enabled("packages") || enabled("tuition")) {
+      btns.push(button("去建课时包 / 登记收款 ›", () => goTab("packages"), "primary"));
+    }
+    if (enabled("parents", "manage")) {
+      btns.push(button("开通家长账号 ›", () => goTab("parents")));
+    }
+    return btns;
+  };
+  if (locked) {
+    const banner = el("div", null, { class: "yxp-locked" });
+    banner.append(
+      el(
+        "span",
+        doc.status === "signed" ? "方案已签约，不能再修改。需要调整请“复制为新方案”。" : doc.status === "archived" ? "方案已归档，不能再修改。" : "你只有查看权限。",
+      ),
+    );
+    const btns = mkBtns();
+    if (btns.length) {
+      const acts = el("span", null, { class: "yxv-btnrow" });
+      acts.append(...btns);
+      banner.append(el("span", null, { class: "v-spacer" }), acts);
+    }
+    main.append(banner);
+  } else if (st?.justConverted && doc?.student_id) {
+    const btns = mkBtns();
+    if (btns.length) {
+      const banner = el("div", null, { class: "yxp-locked is-converted" });
+      const acts = el("span", null, { class: "yxv-btnrow" });
+      acts.append(...btns);
+      banner.append(el("span", "已建正式学员档案，可继续办理收款排课或开通家长账号："), el("span", null, { class: "v-spacer" }), acts);
+      main.append(banner);
+    }
+  }
 }
 function yxpRender(shell, st, close, rerender) {
   const prevLeftScroll = shell.querySelector(".yxv-left")?.scrollTop ?? 0;
@@ -192,6 +244,7 @@ function yxpRender(shell, st, close, rerender) {
   const saveBtn = button("保存", () => yxpSave(st, rerender));
   saveBtn.disabled = !st.dirty;
   const check = button(st.checkCount ? "检查 · " + st.checkCount + " 项" : "检查", () => yxpCheck(st));
+  check.classList.add("yxv-check-btn");
   if (st.checkCount) check.classList.add("yxv-warn-btn");
   const more = UI.actionMenu({
     label: "更多",
@@ -210,7 +263,7 @@ function yxpRender(shell, st, close, rerender) {
   const convert = canConvert && doc.status === "signed" ? button("转为正式学员", () => yxpConvert(st, rerender), "primary") : null;
   bar.append(crumbs, el("span", s[0], { class: "yx-dot is-" + s[1] }), saved, el("span", null, { class: "v-spacer" }), ...(convert ? [convert] : []), ...(locked ? [] : [saveBtn]), check, button("导出 PDF", () => yxpExport(st)), ...(send ? [send] : []), more);
   main.append(bar);
-  if (locked) main.append(el("p", doc.status === "signed" ? "方案已签约，不能再修改。需要调整请“复制为新方案”。" : doc.status === "archived" ? "方案已归档，不能再修改。" : "你只有查看权限。", { class: "yxp-locked" }));
+  yxpNextStepBanner(main, doc, st, shell, close, locked);
   const body = el("div", null, { class: "yxv-body" });
   body.dataset.zoom = String(st.zoom);
   const left = el("div", null, { class: "yxv-left", role: "region", "aria-label": "方案内容" }),
@@ -744,9 +797,13 @@ async function yxpSkeleton(st, mark, rerender) {
   notice("已排出 " + doc.modules.path.stages.length + " 个阶段，请给每个阶段加课程", "success");
 }
 async function yxpCheck(st) {
-  if (st.dirty) return notice("先保存，再检查");
+  if (st.dirty) {
+    await (st.v2 ? yxp2Save(st, st._rerender || (() => {})) : yxpSave(st, st._rerender || (() => {})));
+    if (st.dirty) return;
+  }
   const r = await api("plans/" + encodeURIComponent(st.doc.id) + "/check");
   st.checkCount = (r.blocking?.length || 0) + (r.warnings?.length || 0);
+  if (typeof yxp2SyncCheckBtn === "function") yxp2SyncCheckBtn(st._shell, st);
   const view = UI.drawer({ title: "方案检查" });
   const group = (title, items, tone) => {
     if (!items?.length) return;
@@ -760,7 +817,10 @@ async function yxpCheck(st) {
   group("已通过", r.passed, "ok");
 }
 async function yxpSend(st, rerender) {
-  if (st.dirty) return notice("先保存，再发送");
+  if (st.dirty) {
+    await (st.v2 ? yxp2Save(st, () => {}) : yxpSave(st, () => {}));
+    if (st.dirty) return;
+  }
   const isResend = Boolean(st.doc.sent_revision_id);
   const consequence = isResend
     ? "重新发送后，之前发给家长的分享链接将失效，请把新链接重新发给家长。"
@@ -777,7 +837,10 @@ async function yxpSend(st, rerender) {
         action: { label: "分享链接", onSelect: () => yxpShare(st) },
       });
     } else {
-      notice("已发送", "success");
+      notice("已发送，可生成分享链接发给家长", "success", {
+        duration: 6000,
+        action: { label: "生成分享链", onSelect: () => yxpShare(st) },
+      });
     }
     rerender();
   } catch (e) {
@@ -796,7 +859,10 @@ async function yxpSign(st, rerender) {
 }
 // 转为正式学员（v0.4.0 §B3）：只建档，不生成报名、课时或收费。同名且手机尾号相同 → 让顾问选“关联已有”或“仍然新建”。
 async function yxpConvert(st, rerender) {
-  if (st.dirty) return notice("请先保存方案，再转为正式学员");
+  if (st.dirty) {
+    await (st.v2 ? yxp2Save(st, rerender || (() => {})) : yxpSave(st, rerender || (() => {})));
+    if (st.dirty) return;
+  }
   const { panel, close } = drawer("转为正式学员"),
     form = el("form");
   form.append(el("p", "用咨询时登记的信息建学员档案，方案会挂到这位学员名下，分享链接照常可用。" + (st.party === "lead" ? "线索会标记为“已报名”。" : "") + "不会自动生成报名、课时或收费，签约收费请在学员档案里另行办理。", { class: "v-muted" }));
@@ -816,6 +882,7 @@ async function yxpConvert(st, rerender) {
     st.student = await api("data/students/" + encodeURIComponent(r.student_id))
       .then((x) => x.record || x)
       .catch(() => null);
+    st.justConverted = true;
     await close();
     notice(extra.link_student_id ? "已关联到已有学员" : "已建学员档案", "success");
     rerender();
@@ -849,7 +916,10 @@ async function yxpDelete(st, shell, close) {
   await close();
 }
 async function yxpDuplicate(st, shell, close) {
-  if (st.dirty) return notice("先保存，再复制为新方案");
+  if (st.dirty) {
+    await (st.v2 ? yxp2Save(st, st._rerender || (() => {})) : yxpSave(st, st._rerender || (() => {})));
+    if (st.dirty) return;
+  }
   const p = await api("plans/" + encodeURIComponent(st.doc.id) + "/duplicate", "POST", { title: st.doc.title + "（副本）" });
   st.dirty = false;
   notice("已复制", "success");
@@ -885,7 +955,10 @@ async function yxpRevisions(st, rerender) {
   }
 }
 async function yxpReprice(st, rerender) {
-  if (st.dirty) return notice("先保存");
+  if (st.dirty) {
+    await (st.v2 ? yxp2Save(st, rerender || (() => {})) : yxpSave(st, rerender || (() => {})));
+    if (st.dirty) return;
+  }
   const r = await api("plans/" + encodeURIComponent(st.doc.id) + "/reprice");
   const view = UI.drawer({ title: "按最新价目表刷新价格" });
   const changed = (r.lines || []).filter((x) => x.status === "changed");
@@ -1332,6 +1405,12 @@ function yxPrintAs(name) {
   window.print();
   setTimeout(back, 60000);
 }
+function yxpPrintOrHint(title) {
+  if (typeof navigator !== "undefined" && /MicroMessenger/i.test(navigator.userAgent || "")) {
+    return notice("微信内置浏览器暂不支持直接打印，请点右上角 ⋯ 选择“在浏览器打开”后导出 PDF");
+  }
+  yxPrintAs(title);
+}
 function yxPlanPrintView(rd, manifest, who) {
   document.querySelector(".yxp-print-root")?.remove();
   const rootEl = el("div", null, { class: "yxp-print-root ui-root" });
@@ -1361,7 +1440,7 @@ function yxPlanPrintView(rd, manifest, who) {
     button("‹ 关闭预览", () => rootEl.remove()),
     el("span", "打印建议：纸张选「A4 · 纵向」，页边距选「无」，勾选「背景图形」，即可导出与预览完全一致的 PDF。", { class: "v-muted" }),
     el("span", null, { class: "v-spacer" }),
-    button("打印 / 存为 PDF", () => yxPrintAs(yxExportName("学员方案", who || rd.title)), "primary"),
+    button("打印 / 存为 PDF", () => yxpPrintOrHint(yxExportName("学员方案", who || rd.title)), "primary"),
   );
   rootEl.append(bar);
   document.body.classList.add("is-printing-plan");
@@ -1379,7 +1458,13 @@ async function yxParentPlans(c) {
   const open = async (id) => {
     const r = await api("parent/plans/" + encodeURIComponent(id));
     c.replaceChildren();
-    if (plans.length > 1) c.append(button("‹ 全部方案", () => yxParentPlans(c)));
+    const topBar = el("div", null, { class: "yxv-btnrow yxp-parent-bar" });
+    if (plans.length > 1) topBar.append(button("‹ 全部方案", () => yxParentPlans(c)));
+    topBar.append(
+      el("span", null, { class: "v-spacer" }),
+      button("导出 PDF / 打印", () => yxpPrintOrHint(yxExportName("学习方案", r.render_data?.title || "方案"))),
+    );
+    c.append(topBar);
     c.append(yxPlanDocument(r.render_data, r.manifest && { ...r.manifest, asset_base: r.asset_base }, (img) => base + "api/parent/media/" + encodeURIComponent(img) + "?plan_id=" + encodeURIComponent(id)));
   };
   if (plans.length === 1) return open(plans[0].id);
@@ -1412,12 +1497,41 @@ async function yxSharePage() {
     if (!res.ok) return fail();
     const r = await res.json();
     if (!r?.render_data) return fail();
-    document.title = r.render_data.title || "学习方案";
-    const wrap = el("div", null, { class: "yxp-share" });
-    wrap.append(yxPlanDocument(r.render_data, r.manifest && { ...r.manifest, asset_base: r.asset_base }, (img) => "/api/share/" + encodeURIComponent(token) + "/media/" + encodeURIComponent(img)));
-    const bar = el("div", null, { class: "yxp-share-bar" });
-    bar.append(button("保存为 PDF / 打印", () => yxPrintAs(document.title), "primary"));
-    wrap.append(bar);
+    const isReport = r.doc_type === "report" || (!r.render_data?.modules && Array.isArray(r.render_data?.dimensions_snapshot));
+    const manifest = r.manifest && r.asset_base ? { ...r.manifest, asset_base: r.asset_base } : r.manifest;
+    const mediaFn = (id) => "/api/share/" + encodeURIComponent(token) + "/media/" + encodeURIComponent(id);
+    const wrap = el("div", null, { class: "yxp-share" + (isReport ? " is-report" : "") });
+    if (isReport) {
+      if (typeof yxReportDocument !== "function") return fail();
+      const repTitle = r.render_data?.title || "成长报告";
+      if (typeof yxPageTitle === "function") yxPageTitle(repTitle);
+      else document.title = repTitle;
+      wrap.append(yxReportDocument(r.render_data, manifest, mediaFn));
+      const bar = el("div", null, { class: "yxp-share-bar" });
+      if (typeof yxrExportDocPng === "function") {
+        bar.append(
+          button(
+            "导出微信长图",
+            () => yxrExportDocPng(r.render_data, manifest, mediaFn, r.render_data?.title || r.render_data?.student?.display_name || "成长报告"),
+            "primary",
+          ),
+        );
+      }
+      bar.append(
+        button(
+          "打印 / 保存 PDF",
+          () => yxpPrintOrHint(yxExportName("成长报告", r.render_data?.title || r.render_data?.student?.display_name || "报告")),
+          typeof yxrExportDocPng === "function" ? "" : "primary",
+        ),
+      );
+      wrap.append(bar);
+    } else {
+      document.title = r.render_data.title || "学习方案";
+      wrap.append(yxPlanDocument(r.render_data, manifest, mediaFn));
+      const bar = el("div", null, { class: "yxp-share-bar" });
+      bar.append(button("保存为 PDF / 打印", () => yxpPrintOrHint(document.title), "primary"));
+      wrap.append(bar);
+    }
     root.replaceChildren(wrap);
   } catch {
     fail();
