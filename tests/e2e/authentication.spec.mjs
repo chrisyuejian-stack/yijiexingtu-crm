@@ -41,8 +41,12 @@ test('SCN-009 五类账号真实登录、首次改密、错误恢复和退出会
     return r;
   };
   try {
-    await test.step('01 无预建浏览器会话；错误登录原因可见，关闭挑战时不加载外部验证', async()=>{
+    await test.step('01 无预建浏览器会话；根地址 /login 官方徽标正常渲染无 TDZ，错误登录原因可见，关闭挑战时不加载外部验证', async()=>{
       expect(await h.actors.teacher.context.cookies()).toEqual([]);
+      await teacher.goto('/login');
+      await expect(teacher.locator('.yx-login.yx-login--root')).toBeVisible();
+      await expect(teacher.locator('.yx-login-logo img[src^="data:image/svg+xml,"]')).toBeVisible();
+      await expect(teacher.locator('.loading')).toHaveCount(0);
       const r = await submitLogin('teacher','WrongLogin8Z');
       await h.acceptRejection('teacher',r,{statuses:[401],message:/手机号或密码不正确/,why:'专用虚构账号主动输入一次错误密码'});
       await exposed(teacher.locator('.yx-login-error,.form-error').filter({hasText:'手机号或密码不正确'}),info,'错误登录原因可见');
