@@ -291,6 +291,8 @@ function yxhPlanRow(p, again, names) {
   if (who2) badges.append(el("span", partyBadge[0] + " · " + who2, { class: "yx-badge " + partyBadge[1] }));
   else if (p.party === "lead" || p.party === "prospect") badges.append(el("span", partyBadge[0], { class: "yx-badge " + partyBadge[1] }));
   badges.append(el("span", stText, { class: "yx-badge " + stTone }));
+  if (Number(p.share_visits) > 0) badges.append(el("span", "分享链打开 " + Number(p.share_visits) + " 次", { class: "yx-badge is-green" }));
+  else if (p.has_active_share) badges.append(el("span", "已生成分享链", { class: "yx-badge is-blue" }));
 
   const titleText = who2 && !String(p.title || "").startsWith(who2) ? who2 + " · " + (p.title || "学习方案") : p.title || "学习方案";
   main.append(badges, el("strong", titleText), el("small", (p.total?.units ? p.total.units + " 课时 · " : "") + "更新于 " + String(p.updated_at || "").slice(0, 10), { class: "v-muted" }));
@@ -487,23 +489,81 @@ const YXH_PLAN_STARTERS = [
   },
 ];
 
-async function yxhStarterPlan(tpl, again) {
+async function yxhFetchPages(path, maxPages = 3, pageSize = 200) {
+  const out = [];
+  const seen = new Set();
+  const sep = path.includes("?") ? "&" : "?";
+  for (let i = 0; i < maxPages; i++) {
+    const res = await api(path + sep + "limit=" + pageSize + "&offset=" + i * pageSize).catch(() => null);
+    const batch = res?.items || res?.records || [];
+    for (const x of batch) {
+      const id = x?.id;
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      out.push(x);
+    }
+    const total = Number(res?.total);
+    if (batch.length < pageSize || (Number.isFinite(total) && out.length >= total)) break;
+  }
+  return out;
+}
+
+function yxhAddPickerFilter(partEl, selectName, allOptions, placeholder) {
+  const sel = partEl?.querySelector('select[name="' + selectName + '"]');
+  if (!sel || allOptions.length <= 8) return;
+  const search = el("input", null, {
+    type: "search",
+    class: "yxh-picker-search",
+    placeholder,
+    "aria-label": placeholder,
+  });
+  partEl.prepend(search);
+  search.addEventListener("input", () => {
+    const kw = search.value.trim().toLowerCase();
+    const cur = sel.value;
+    const matched = kw ? allOptions.filter(([, label]) => String(label).toLowerCase().includes(kw)) : allOptions;
+    const nextOpts = matched.length ? matched : allOptions;
+    sel.replaceChildren(...nextOpts.map(([val, label]) => el("option", label, { value: val })));
+    if (nextOpts.some(([val]) => val === cur)) sel.value = cur;
+    else if (nextOpts[0]) sel.value = nextOpts[0][0];
+  });
+}
+
+async function yxhLoadPartyData(preset = {}) {
+  const [rawStudents, rawLeads, subjects] = await Promise.all([
+    yxhFetchPages("data/students"),
+    enabled("leads") ? yxhFetchPages("tools/leads") : Promise.resolve([]),
+    api("settings/subjects").catch(() => []),
+  ]);
+  const list = [...rawStudents];
+  const leadList = rawLeads.filter((x) => (x.stage !== "enrolled" && x.stage !== "lost" && !x.student_id) || (preset?.lead_id && x.id === preset.lead_id));
+  if (preset?.student_id && !list.some((s) => s.id === preset.student_id)) {
+    const single = await api("data/students/" + encodeURIComponent(preset.student_id))
+      .then((x) => x?.record || x)
+      .catch(() => null);
+    if (single?.id) list.unshift(single);
+  }
+  if (preset?.lead_id && !leadList.some((x) => x.id === preset.lead_id)) {
+    const single = await api("tools/leads/" + encodeURIComponent(preset.lead_id))
+      .then((x) => x?.record || x)
+      .catch(() => null);
+    if (single?.id) leadList.unshift(single);
+  }
+  return { list, leadList, subjects };
+}
+
+async function yxhStarterPlan(tpl, again, preset = {}) {
   const { panel, close } = drawer("用模板创建 · " + tpl.title),
     form = el("form", null, { class: "yxh-newplan" });
   form.append(el("p", "选择评测学生或直接填写潜在学生信息，建好后自动填入三阶段路径、测评维度与可编辑课程报价。", { class: "v-muted" }));
-  const [students, leads, subjects] = await Promise.all([
-    api("data/students?limit=1000").catch(() => ({ items: [] })),
-    enabled("leads") ? api("tools/leads?offset=0").catch(() => ({ items: [] })) : { items: [] },
-    api("settings/subjects").catch(() => []),
-  ]);
-  const list = students.items || students.records || [],
-    leadList = (leads.items || []).filter((x) => x.stage !== "enrolled" && x.stage !== "lost" && !x.student_id);
+  const { list, leadList, subjects } = await yxhLoadPartyData(preset);
   const modes = [
     ["prospect", "潜在学生（评测未建档）"],
     ...(leadList.length ? [["lead", "已有线索"]] : []),
     ...(list.length ? [["student", "正式学员"]] : []),
   ];
-  let mode = "prospect";
+  const wantMode = preset?.party || (preset?.student_id ? "student" : preset?.lead_id ? "lead" : "");
+  let mode = modes.some(([k]) => k === wantMode) ? wantMode : "prospect";
   const seg = el("div", null, { class: "yxh-seg", role: "radiogroup", "aria-label": "方案给谁" });
   const parts = {};
   const sync = () => {
@@ -529,12 +589,18 @@ async function yxhStarterPlan(tpl, again) {
   form.append(parts.prospect);
   if (leadList.length) {
     parts.lead = el("div", null, { class: "yxh-part" });
-    yxsSelect(parts.lead, "选择已有线索", "lead_id", leadList.map((x) => [x.id, x.name + (x.grade ? " · " + x.grade : "") + (x.phone_last4 ? " · 尾号 " + x.phone_last4 : "")]), leadList[0].id);
+    const leadOpts = leadList.map((x) => [x.id, x.name + (x.grade ? " · " + x.grade : "") + (x.phone_last4 ? " · 尾号 " + x.phone_last4 : "")]);
+    const initLeadId = preset?.lead_id && leadList.some((x) => x.id === preset.lead_id) ? preset.lead_id : leadList[0].id;
+    yxsSelect(parts.lead, "选择已有线索", "lead_id", leadOpts, initLeadId);
+    yxhAddPickerFilter(parts.lead, "lead_id", leadOpts, "搜索线索姓名或尾号…");
     form.append(parts.lead);
   }
   if (list.length) {
     parts.student = el("div", null, { class: "yxh-part" });
-    yxsSelect(parts.student, "选择正式学员", "student_id", list.map((s) => [s.id, s.name]), list[0].id);
+    const stuOpts = list.map((s) => [s.id, s.name + (s.grade ? " · " + s.grade : "")]);
+    const initStuId = preset?.student_id && list.some((s) => s.id === preset.student_id) ? preset.student_id : list[0].id;
+    yxsSelect(parts.student, "选择正式学员", "student_id", stuOpts, initStuId);
+    yxhAddPickerFilter(parts.student, "student_id", stuOpts, "搜索学员姓名…");
     form.append(parts.student);
   }
   sync();
@@ -621,6 +687,8 @@ async function yxhStarterPlan(tpl, again) {
         items: tpl.timeline.map(([mOff, type, tname]) => ({ id: yxp2Tmp("tl"), date: yxp2AddMonth(startMonth, mOff) + "-15", name: tname, type, note: "", source_key: null })),
       };
       doc.modules.fees = { ...doc.modules.fees, visible: true, note: "支持按阶段或学期办理缴费；课程排期可根据学员实际进度灵活微调。" };
+      if (doc.modules.goals) doc.modules.goals = { ...doc.modules.goals, visible: true };
+      if (doc.modules.photos) doc.modules.photos = { ...doc.modules.photos, visible: true };
       await api("plans/" + encodeURIComponent(p.id), "PUT", {
         version: full.version,
         doc,
@@ -659,14 +727,10 @@ async function yxhTemplateDoc(pv, subject) {
   return doc;
 }
 
-async function yxhNewPlan(again) {
+async function yxhNewPlan(again, preset = {}) {
   const { panel, close } = drawer("新建课程方案"),
     form = el("form", null, { class: "yxh-newplan" });
-  const [students, leads, subjects] = await Promise.all([
-    api("data/students?limit=1000").catch(() => ({ items: [] })),
-    enabled("leads") ? api("tools/leads?offset=0").catch(() => ({ items: [] })) : { items: [] },
-    api("settings/subjects").catch(() => []),
-  ]);
+  const { list, leadList, subjects } = await yxhLoadPartyData(preset);
   if (!subjects.length) {
     panel.append(
       el("p", "还没有可用的学科。请先在“课程与教室 › 报价课程与价目表”里导入学科包，再来建方案。", { class: "v-muted" }),
@@ -677,10 +741,9 @@ async function yxhNewPlan(again) {
     );
     return;
   }
-  const list = students.items || students.records || [],
-    leadList = (leads.items || []).filter((x) => x.stage !== "enrolled" && x.stage !== "lost" && !x.student_id);
   const modes = [["prospect", "新的意向学员"], ...(leadList.length ? [["lead", "从线索选"]] : []), ...(list.length ? [["student", "已有学员"]] : [])];
-  let mode = "prospect";
+  const wantMode = preset?.party || (preset?.student_id ? "student" : preset?.lead_id ? "lead" : "");
+  let mode = modes.some(([k]) => k === wantMode) ? wantMode : "prospect";
   const seg = el("div", null, { class: "yxh-seg", role: "radiogroup", "aria-label": "方案给谁" });
   const parts = {};
   const sync = () => {
@@ -709,12 +772,18 @@ async function yxhNewPlan(again) {
   form.append(parts.prospect);
   if (leadList.length) {
     parts.lead = el("div", null, { class: "yxh-part" });
-    yxsSelect(parts.lead, "线索", "lead_id", leadList.map((x) => [x.id, x.name + (x.grade ? " · " + x.grade : "") + (x.phone_last4 ? " · 尾号 " + x.phone_last4 : "")]), leadList[0].id);
+    const leadOpts = leadList.map((x) => [x.id, x.name + (x.grade ? " · " + x.grade : "") + (x.phone_last4 ? " · 尾号 " + x.phone_last4 : "")]);
+    const initLeadId = preset?.lead_id && leadList.some((x) => x.id === preset.lead_id) ? preset.lead_id : leadList[0].id;
+    yxsSelect(parts.lead, "线索", "lead_id", leadOpts, initLeadId);
+    yxhAddPickerFilter(parts.lead, "lead_id", leadOpts, "搜索线索姓名或尾号…");
     form.append(parts.lead);
   }
   if (list.length) {
     parts.student = el("div", null, { class: "yxh-part" });
-    yxsSelect(parts.student, "学员", "student_id", list.map((s) => [s.id, s.name]), list[0].id);
+    const stuOpts = list.map((s) => [s.id, s.name + (s.grade ? " · " + s.grade : "")]);
+    const initStuId = preset?.student_id && list.some((s) => s.id === preset.student_id) ? preset.student_id : list[0].id;
+    yxsSelect(parts.student, "学员", "student_id", stuOpts, initStuId);
+    yxhAddPickerFilter(parts.student, "student_id", stuOpts, "搜索学员姓名…");
     form.append(parts.student);
   }
   sync();
@@ -749,9 +818,33 @@ async function yxhNewPlan(again) {
       doc.title = body.title;
       if (name && doc.modules?.basic) doc.modules.basic.student_name = name;
       for (const k of ["student_id", "lead_id", "prospect", "create_lead"]) if (k in body) doc[k] = body[k];
+      for (const k of ["strategy", "timeline", "goals", "photos"]) {
+        if (doc.modules?.[k] && doc.modules[k].visible === false) doc.modules[k].visible = true;
+      }
       p = await api("plans", "POST", { template: { id: tp.id, version: tp.version, shift_months: 0, pricing: "current" }, doc, expected_price_list_rev: pv.price_list_rev });
       if (pv.checks?.blocking?.length || pv.warnings?.length) notice("模板里有课程需要确认（停用或未定价），请在“课程计划”里看一下");
-    } else p = await api("plans", "POST", body);
+    } else {
+      p = await api("plans", "POST", body);
+      try {
+        const full = await api("plans/" + encodeURIComponent(p.id));
+        if (
+          full?.doc_version === 2 &&
+          (full.converted_from === 1 || ["strategy", "timeline", "goals", "photos"].some((k) => full.modules?.[k]?.visible === false)) &&
+          typeof yxp2Body === "function"
+        ) {
+          const doc = yxp2Body(full);
+          for (const k of ["strategy", "timeline", "goals", "photos"]) {
+            if (doc.modules?.[k]) doc.modules[k].visible = true;
+          }
+          if (name && doc.modules?.basic && !doc.modules.basic.student_name) doc.modules.basic.student_name = name;
+          await api("plans/" + encodeURIComponent(p.id), "PUT", {
+            version: full.version,
+            doc,
+            ...(Number.isInteger(full.price_list_rev) && full.price_list_rev > 0 ? { expected_price_list_rev: full.price_list_rev } : {}),
+          });
+        }
+      } catch {}
+    }
     await close();
     await yxPlanEditor(p.id, again, { party: mode, party_name: name });
   });
@@ -1106,3 +1199,69 @@ async function yxhTemplates() {
   };
   await draw();
 }
+
+async function yxhRenderLeadPlans(planSec, row, refresh, closeView) {
+  const V = globalThis.ChannelV2;
+  planSec.replaceChildren(el("h4", "课程方案"));
+  const planList = el("div", null, { class: "v-ld-plans" });
+  planList.append(el("p", "正在加载课程方案…", { class: "v-muted v-small" }));
+  planSec.append(planList);
+  if (enabled("plans", "write")) {
+    const planActs = el("div", null, { class: "v-ld-next" });
+    planActs.append(
+      button("＋ 为该线索出方案", () => {
+        yxhNewPlan(refresh, row.student_id ? { party: "student", student_id: row.student_id } : { party: "lead", lead_id: row.id });
+      }),
+    );
+    planSec.append(planActs);
+    void closeView;
+  }
+  try {
+    const res = await api("plans?limit=100");
+    if (!planList.isConnected) return;
+    const linked = (res?.items || []).filter(
+      (x) => x.source_lead_id === row.id || x.lead_id === row.id || (row.student_id && x.student_id === row.student_id),
+    );
+    planList.replaceChildren();
+    if (!linked.length) {
+      planList.append(el("p", "暂无关联的课程方案。", { class: "v-muted v-small" }));
+      return;
+    }
+    const ST = { draft: ["草稿", "muted"], sent: ["已发送", "info"], signed: ["已签约", "ok"], archived: ["已归档", "muted"] };
+    const fmtMoney = (v) =>
+      typeof yxpMoney === "function"
+        ? yxpMoney(v)
+        : "¥" + Number(v || 0).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    for (const p of linked) {
+      const line = el("button", null, { type: "button", class: "yxp-item" });
+      const st = ST[p.status] || [p.status || "草稿", "muted"];
+      const rawAmt = p.total_amount ?? p.amount ?? p.total?.amount;
+      const amtStr =
+        rawAmt != null
+          ? fmtMoney(rawAmt)
+          : p.total?.has_tbd
+            ? "已确定 " + fmtMoney(p.total?.known_amount || 0) + " + 另议"
+            : p.total?.known_amount
+              ? fmtMoney(p.total.known_amount)
+              : "待报价";
+      const who = el("span", null, { class: "yxp-item-main" });
+      who.append(
+        el("strong", p.title || "学习方案"),
+        el(
+          "small",
+          (p.total?.units ? p.total.units + " 课时 · " : "") +
+            amtStr +
+            (Number(p.share_visits) > 0 ? " · 分享链打开 " + p.share_visits + " 次" : "") +
+            (p.updated_at ? " · 更新于 " + String(p.updated_at).slice(0, 10) : ""),
+          { class: "v-muted" },
+        ),
+      );
+      line.append(who, V ? V.chip(st[0], st[1]) : el("span", st[0], { class: "yx-badge" }));
+      line.addEventListener("click", () => typeof yxPlanEditor === "function" && yxPlanEditor(p.id, refresh));
+      planList.append(line);
+    }
+  } catch {
+    if (planList.isConnected) planList.replaceChildren(el("p", "课程方案加载失败。", { class: "v-muted v-small" }));
+  }
+}
+globalThis.yxhRenderLeadPlans = yxhRenderLeadPlans;

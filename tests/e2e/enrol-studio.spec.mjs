@@ -498,7 +498,7 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(planEditor).toHaveCount(0);
     });
 
-    await test.step('05 第四屏「成长报告」展示 SVG 六维能力雷达样例横幅，新建批次具备默认模板兜底与全选工具栏且评分可编辑', async () => {
+    await test.step('05 第四屏「成长报告」支持新建批次、双通道导出（微信长图 + 打印/PDF）、品牌二维码封底与窄屏分栏切换', async () => {
       await p.goto(`/${m.slug}/app#yx-reports`);
       await expect(p.locator('.v-content')).toHaveAttribute('data-route', 'yx-reports');
       await expect(p.locator('.v-content')).toHaveAttribute('aria-busy', 'false');
@@ -509,8 +509,57 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await p.getByRole('button', { name: '＋ 新建报告批次', exact: true }).first().click();
       const batchDrawer = p.getByRole('dialog');
       await expect(batchDrawer).toBeVisible();
-      await expect(batchDrawer.getByRole('button', { name: '全选当前可见', exact: true })).toBeVisible();
-      await p.keyboard.press('Escape');
+      await batchDrawer.getByLabel('批次名称').fill('2026春季阶段成长报告');
+      const fromInput = batchDrawer.getByRole('textbox', { name: '开始日期 输入', exact: true });
+      await fromInput.fill('20260301');
+      await fromInput.press('Enter');
+      const toInput = batchDrawer.getByRole('textbox', { name: '结束日期 输入', exact: true });
+      await toInput.fill('20260630');
+      await toInput.press('Enter');
+      const selAllBtn = batchDrawer.getByRole('button', { name: '全选当前可见', exact: true });
+      await expect(selAllBtn).toBeVisible();
+      await selAllBtn.click();
+
+      const firstStudentCheck = batchDrawer.locator('input[type="checkbox"]').first();
+      if (await firstStudentCheck.count()) {
+        await Promise.all([
+          p.waitForResponse(r => r.url().includes('/api/report-batches') && r.request().method() === 'POST' && r.status() === 201),
+          batchDrawer.getByRole('button', { name: '建好报告', exact: true }).click(),
+        ]);
+
+        const enterBatchBtn = p.locator('.yxr-batch-card').getByRole('button', { name: '进入批次 ›', exact: true }).first();
+        await expect(enterBatchBtn).toBeVisible();
+        await enterBatchBtn.click();
+
+        const firstReportRow = p.locator('.yxp-item').first();
+        await expect(firstReportRow).toBeVisible();
+        await firstReportRow.click();
+
+        const repEditor = p.locator('.yxr-editor');
+        await expect(repEditor).toBeVisible();
+        await expect(repEditor.getByRole('button', { name: '导出微信长图', exact: true })).toBeVisible();
+        await expect(repEditor.getByRole('button', { name: '打印 / PDF', exact: true })).toBeVisible();
+        await expect(repEditor.locator('.yxrd-foot')).toBeVisible();
+        await expectNoOverflow('第四屏-成长报告编辑器');
+
+        if (info.project.name === 'mobile') {
+          const mpaneBar = repEditor.locator('.yxv-mpane-bar');
+          await expect(mpaneBar).toBeVisible();
+          await mpaneBar.getByRole('button', { name: '预览', exact: true }).click();
+          await expect(repEditor).toHaveAttribute('data-mpane', 'preview');
+          await expectNoOverflow('第四屏-成长报告手机预览分栏');
+          await mpaneBar.getByRole('button', { name: '全部', exact: true }).click();
+        }
+
+        if (info.project.name === 'mobile') {
+          await repEditor.locator('.yxv-back').click();
+        } else {
+          await repEditor.locator('.yxv-crumbs').getByRole('button', { name: '成长报告', exact: true }).click();
+        }
+        await expect(repEditor).toHaveCount(0);
+      } else {
+        await p.keyboard.press('Escape');
+      }
     });
 
     await h.healthy();

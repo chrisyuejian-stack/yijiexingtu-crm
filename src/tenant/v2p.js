@@ -401,6 +401,7 @@
       ["stages", "学习阶段", enabled("students")],
       ["parents", "家长", enabled("parents", "manage")],
       ["plans", "课程方案", enabled("plans")],
+      ["reports", "成长报告", enabled("growth_reports") || (typeof yxIsTeacher === "function" && yxIsTeacher())],
       ["repertoire", "曲目 / 作品", enabled("growth_reports") || (typeof yxIsTeacher === "function" && yxIsTeacher())],
       ["more", enabled("referrals") ? "更多" : "不可排时段", true],
     ].filter((x) => x[2] && !(standalone && (x[0] === "overview" || x[0] === "more")));
@@ -587,6 +588,7 @@
     else if (tab === "stages") await creditPage(body, "stages", id);
     else if (tab === "parents") await yxGuardians(body, id, row, again);
     else if (tab === "plans") await yxPlansTab(body, id, row, again);
+    else if (tab === "reports") await yxStudentReportsTab(body, id, row, again);
     else if (tab === "repertoire") await yxRepertoireTab(body, id);
     else {
       const box = panel("更多");
