@@ -286,7 +286,44 @@ test("#141：本单全部涉及文件与当前工作区/分支改动满足 autom
     "src/console/app.js",
     "src/console/app.css",
     "tests/e2e/enrol-studio.spec.mjs",
+    "tests/e2e/authentication.spec.mjs",
     "tests/official-logo-141.test.mjs",
   ];
   assert.deepEqual(riskyFiles(explicitPaths), [], `存在触发 needs-claude 的高风险路径: ${riskyFiles(explicitPaths).join(", ")}`);
 });
+
+test("#155：根地址 /login 启动时序防 TDZ —— yx.js 顶层零 const/let 且提前调用提升函数 yxPlatformBrand(true) 不抛 ReferenceError", async () => {
+  const [appJs, yxJs] = await Promise.all([
+    readFile("src/tenant/app.js", "utf8"),
+    readFile("src/tenant/yx.js", "utf8"),
+  ]);
+
+  // 1) app.js 启动 IIFE 首行必须有 microtask 屏障，确保整包顶层脚本执行完毕后再进入路由分支
+  assert.match(appJs, /\(async \(\) => \{\s*try \{\s*(?:\/\/[^\n]*\n\s*)*await Promise\.resolve\(\);/);
+
+  // 2) yx.js 顶层严禁出现 const / let（防止被前置脚本通过提升函数提前访问时触发 Terser TDZ）
+  assert.doesNotMatch(yxJs, /^(?:const|let)\s+/m, "src/tenant/yx.js 顶层不得使用 const/let，须用 var 或提升 function");
+
+  // 3) 模拟 tenant.js 拼接顺序：在 yx.js 顶层赋值执行之前同步调用被提升的 yxPlatformBrand(true)，必须返回完整官方 SVG 且零 TDZ
+  const ctx = vm.createContext({
+    Boolean,
+    String,
+    Object,
+    Array,
+    Promise,
+    encodeURIComponent,
+    base: "/",
+    globalThis: {},
+  });
+  ctx.globalThis = ctx;
+  const earlyScript = `
+    var __earlyRootBrand = yxPlatformBrand(true);
+    var __earlyTenantBrand = yxPlatformBrand(false);
+    ${yxJs}
+  `;
+  vm.runInContext(earlyScript, ctx);
+  assert.ok(ctx.__earlyRootBrand.logo?.startsWith("data:image/svg+xml,"), "提前调用 yxPlatformBrand(true) 必须拿到官方 SVG URI");
+  assert.equal(ctx.__earlyRootBrand.is_platform, true);
+  assert.equal(ctx.__earlyTenantBrand.logo, null);
+});
+

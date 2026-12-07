@@ -1962,6 +1962,8 @@ function applyTheme(color) {
 }
 (async () => {
   try {
+    // 等待整包顶层脚本同步求值完毕，防止前置启动流程访问后置文件（yx*.js / v2*.js）中的 const/let 触发 TDZ。
+    await Promise.resolve();
     // 品牌和“我是谁”互不依赖，同时发出，少等一次往返。
     // 艺界星途：课程方案公开分享页 /s/{token} 复用本脚本，只渲染方案，不请求登录信息、不进入 CRM 外壳。
     if (/^\/s\/[^/]+$/.test(location.pathname) && typeof yxSharePage === "function") return yxSharePage();
