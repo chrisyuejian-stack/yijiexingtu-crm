@@ -82,6 +82,18 @@ export function privateSafe(value, student = null) {
     return value;
 }
 
+export function contentSafe(value, ctx = {}) {
+    const phones=ctx.publicPhones||[],names=ctx.privateNames||[];
+    if(Array.isArray(value))return value.map(x=>contentSafe(x,ctx));
+    if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k,v])=>!/(password|secret|token|parent_consent)/i.test(k)&&(!/phone/i.test(k)||typeof v==='string'&&phones.some(p=>v.includes(p)))).map(([k,v])=>[k,contentSafe(v,ctx)]));
+    if(typeof value==='string'){
+        let s=value;phones.forEach((p,i)=>s=s.replaceAll(p,'【公开热线'+i+'】'));
+        s=privateSafe(s);for(const name of names)if(name?.length>1)s=s.replaceAll(name,'同学');
+        phones.forEach((p,i)=>s=s.replaceAll('【公开热线'+i+'】',p));return s;
+    }
+    return value;
+}
+
 function references(value, prefix, out) {
     if (Array.isArray(value)) value.forEach((v, i) => references(v, prefix + "." + i, out)); else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) references(v, prefix ? prefix + "." + k : k, out); else if (value !== null && value !== undefined && String(value) !== "") out[prefix] = String(value);
 }
@@ -167,7 +179,7 @@ export async function aiContext(r, tool, action, input, user, policy) {
         const id = text(input.content_id, "content_id", 100, false), row = await r.contentGet(id);
         if (!row) fail(404, "不存在", "not_found");
         ctx.row = row;
-        ctx.doc = JSON.parse(row.doc_json);
+        ctx.doc = {...JSON.parse(row.doc_json),article:contentDto(row).article};
         ctx.textFormat=input.text_format??ctx.doc.text_format??'plain';if(!['plain','inline_v1'].includes(ctx.textFormat))invalid('正文格式不正确','text_format');
         ctx.selection = sources(input.sources ?? ctx.doc.sources);
         const data = await r.contentSources(ctx.selection);
@@ -197,6 +209,7 @@ export async function aiContext(r, tool, action, input, user, policy) {
         }, "gallery:" + image.id, ctx.refs);
         const catalog = await r.aiCatalog();
         ctx.flagFacts = {profile:data.profile, courses:catalog.courses, selectedCourses:data.courses, teachers:(data.profile.teachers||[]).map(x=>x.name).filter(Boolean)};
+        ctx.publicPhones=[...new Set([data.profile.contact_phone,ctx.doc.article?.contact_phone].filter(x=>typeof x==='string'&&x.trim()).flatMap(x=>[x,...x.match(/1[3-9]\d{9}/g)||[]]))];
         ctx.public = {
             text_format:ctx.textFormat,
             type: ctx.doc.type,
@@ -218,6 +231,9 @@ export async function aiContext(r, tool, action, input, user, policy) {
             calendar: catalog.settings.calendar?.items || [],
             sources: ctx.selection
         };
+        ctx.public.article_meta=Object.fromEntries(['column','event_time','address','contact_name','contact_phone','publish_date'].filter(k=>ctx.doc.article?.[k]!==undefined).map(k=>[k,ctx.doc.article[k]]));
+        const privateFacts=await r.contentFlagFacts(JSON.stringify(ctx.public)+ctx.instruction+ctx.userReferences);
+        ctx.privateNames=privateFacts.students.filter(x=>!ctx.flagFacts.teachers.includes(x));
         if (action === "moments-cards") {
             const slots = input.slots === undefined ? ["cover","checklist","photo_caption","quote","metric","qr_end"].map(tpl=>({tpl})) : list(input.slots,"slots",9);
             if (!slots.length) invalid("请选择1到9个卡片模板","slots");
@@ -226,10 +242,10 @@ export async function aiContext(r, tool, action, input, user, policy) {
                 if (!momentsCardTemplates.includes(slot.tpl)) invalid("卡片模板不正确","slots["+i+"].tpl");
                 return {tpl:slot.tpl};
             });
-            ctx.public = privateSafe(ctx.public);
-            ctx.refs = privateSafe(ctx.refs);
-            ctx.instruction = privateSafe(ctx.instruction);
-            ctx.userReferences = privateSafe(ctx.userReferences);
+            ctx.public = contentSafe(ctx.public,ctx);
+            ctx.refs = contentSafe(ctx.refs,ctx);
+            ctx.instruction = contentSafe(ctx.instruction,ctx);
+            ctx.userReferences = contentSafe(ctx.userReferences,ctx);
         }
         if (action === "rewrite") {
             if (!Number.isInteger(input.block_index) || input.block_index < 0 || input.block_index >= ctx.doc.blocks.length) invalid("请选择本内容中的块", "block_index");
@@ -266,11 +282,12 @@ export async function aiContext(r, tool, action, input, user, policy) {
                 });
                 if(!ctx.public.slots.length||new Set(ctx.public.slots.map(x=>x.slot)).size!==ctx.public.slots.length||new Set(ctx.public.slots.map(x=>x.key)).size!==ctx.public.slots.length)invalid("槽位不能为空或重复","slots");
             }
-            ctx.public=privateSafe(ctx.public);ctx.refs=privateSafe(ctx.refs);ctx.instruction=privateSafe(ctx.instruction);ctx.userReferences=privateSafe(ctx.userReferences);
+            ctx.public=contentSafe(ctx.public,ctx);ctx.refs=contentSafe(ctx.refs,ctx);ctx.instruction=contentSafe(ctx.instruction,ctx);ctx.userReferences=contentSafe(ctx.userReferences,ctx);
         }
         // Content sources contain no student records; selected institutional contact details are public business facts.
-                ctx.public = structuredClone(ctx.public);
-        ctx.refs = structuredClone(ctx.refs);
+        ctx.public = contentSafe(ctx.public,ctx);
+        ctx.refs = contentSafe(ctx.refs,ctx);
+        ctx.instruction=contentSafe(ctx.instruction,ctx);ctx.userReferences=contentSafe(ctx.userReferences,ctx);
     } else {
         ctx.catalog = await r.aiCatalog();
         ctx.public = {

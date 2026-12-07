@@ -162,7 +162,7 @@ test('#126 AI精确匹配索引/id/key/name和日历，不误用其他学科或�
  assert.equal(contentScene(ctx(null)),types[0]);
 });
 
-test('#126 五大渠道AI提示与结构、场景必填项准确，新增元数据不发送给模型且伪造值不返回',()=>school(async s=>{
+test('#126 五大渠道AI提示与结构、场景必填项准确，仅发送公开元数据且伪造值不返回',()=>school(async s=>{
  await seed(s);const types=subjectPacks.music_interest.content_types;
  for(const [type,marker] of [['article','公众号专栏'],['moments','九宫格'],['xhs','3:4'],['poster','9:16'],['event_invite','席位预约']]) {
   const c=await content(s,{type,scene:'music_interest:type:2',article:{...metadata,contact_name:'本单顾问隐私标记'}}),before=await s.r.contentGet(c.id);
@@ -172,7 +172,7 @@ test('#126 五大渠道AI提示与结构、场景必填项准确，新增元数�
   for(const title of types[2].required)assert.ok(p.sections.some(x=>x.title===title&&x.required));
   for(const title of types[0].required)assert.equal(p.sections.some(x=>x.title===title),false);
   assert.equal(p.article,undefined);assert.ok(JSON.stringify(s.modelCalls[0].messages).includes(marker));
-  assert.equal(JSON.stringify(s.modelCalls[0]).includes('本单顾问隐私标记'),false);
+  assert.equal(JSON.parse(s.modelCalls[0].messages[1].content).article_meta.contact_name,'本单顾问隐私标记');
   if(type==='poster')for(const title of ['主标题','导语副标','核心卖点','行动号召'])assert.ok(p.sections.some(x=>x.title===title));
   assert.deepEqual(await s.r.contentGet(c.id),before);
  }

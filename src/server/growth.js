@@ -1,6 +1,11 @@
 import { repo } from "./repo.js";
 
-import { body, json, fail, HttpError, randomId, now, version } from "./core.js";
+import { body, json, fail, HttpError, randomId, now, version, sha, b64, bytes, unb64, neutral404 } from "./core.js";
+import {privateSafe} from './ai-context.js';
+import {planStudentMask} from './student-nickname.js';
+import {assetPath} from './style-package.js';
+import {referencedAsset} from './style-assets.js';
+import {styleImage} from './platform-ops.js';
 
 import { can } from "./permissions.js";
 
@@ -12,7 +17,7 @@ import { planIso } from "./plan-document.js";
 
 import { lessonWindow } from "./presentation.js";
 
-export const growthPath = p => /^\/api\/(?:feedback\/(?:today|[^/]+\/[^/]+\/copied)|students\/[^/]+\/repertoire|report-batches(?:\/[^/]+\/publish)?|reports\/[^/]+(?:\/(?:refresh-crm|ready|return|publish|unpublish))?|parent\/(?:reports\/[^/]+|children\/[^/]+\/feed|media\/[^/]+))$/.test(p);
+export const growthPath = p => /^\/api\/(?:feedback\/(?:today|[^/]+\/[^/]+\/copied)|students\/[^/]+\/repertoire|report-batches(?:\/[^/]+(?:\/publish)?)?|reports\/[^/]+(?:\/(?:refresh-crm|ready|return|publish|unpublish|share-links(?:\/[^/]+)?))?|parent\/(?:reports\/[^/]+|children\/[^/]+\/feed|media\/[^/]+))$/.test(p);
 
 const personal = u => u.roles.some(x => [ "student", "parent" ].includes(x));
 
@@ -34,6 +39,9 @@ export function reportDto(row, data = null) {
     d.options = ctx.options;
     return {
         ...d,
+        brand:ctx.brand,
+        pending_suggestion:row.pending_suggestion||null,
+        has_pending_suggestion:!!row.pending_suggestion,
         id: row.id,
         version: row.version,
         batch_id: row.batch_id,
@@ -219,7 +227,13 @@ async function editedReport(r, row, d, u, ctx, data) {
     return doc;
 }
 
-async function renderReport(r, row, children, base) {
+async function reportBrand(r,base){
+    const b=await r.settingsBrand(),profile=await r.settingsGet('profile'),p=profile?JSON.parse(profile.doc_json):{};
+    return {name:b.display_name,primary_color:b.theme_color,logo:b.logo||(b.logo_key?base+'/promo/images/'+b.logo_key:null),logo_key:b.logo?null:b.logo_key||null,qr_image_id:b.qr_image_id||null,qr_key:b.qr_image_id?null:b.qr_key||null,
+        qr_url:b.qr_image_id?base+'/gallery/'+b.qr_image_id+'/file':b.qr_key?base+'/promo/images/'+b.qr_key:b.consultant_qr||null,contact_phone:p.contact_phone||'',address:p.address||''};
+}
+
+async function renderReport(r, row, children, base, options={}) {
     if (!children.includes(row.student_id) || !row.published_revision_id) fail(404, "不存在", "not_found");
     const rev = await r.growthRevision(row.published_revision_id);
     if (!rev) fail(404, "不存在", "not_found");
@@ -231,7 +245,11 @@ async function renderReport(r, row, children, base) {
         ...x,
         previous: null
     }));
-    const image = id => base + "/parent/media/" + encodeURIComponent(id);
+    const image = id => (options.mediaBase||base + "/parent/media") + "/" + encodeURIComponent(id);
+    const brand={...ctx.brand};
+    if(brand.qr_image_id)brand.qr_url=image(brand.qr_image_id);
+    if(options.mediaBase){if(brand.logo_key)brand.logo=image(brand.logo_key);if(brand.qr_key)brand.qr_url=image(brand.qr_key);}
+    const details=await r.growthDetails({...row,doc_json:rev.doc_json});
     if (student.parent_consent_media) {
         if (d.style?.header_image_id) d.style.header_image_url = image(d.style.header_image_id);
         else if (d.style) delete d.style.header_image_url;
@@ -249,23 +267,52 @@ async function renderReport(r, row, children, base) {
             delete m.image_urls;
         }
     }
-    return {
+    let result = {
         render_data: {
             ...d,
             student: {
                 id: student.id,
                 nickname: student.nickname
             },
-            brand: ctx.brand,
+            brand,
+            repertoire:details.completed_repertoire,
             options: ctx.options
         },
         manifest: JSON.parse(rev.manifest_json),
         asset_base:base+"/parent/reports/"+encodeURIComponent(row.id)+"/style-assets/",
         revision_id: rev.id
     };
+    if(options.public){
+        const mask=planStudentMask(student,[]),visible=result.render_data;
+        delete visible.student_id;delete visible.teacher_id;delete visible.student.id;
+        if(!student.parent_consent_media)result.render_data=mask.redactValue(visible);
+        const publicBrand=result.render_data.brand;delete result.render_data.brand;
+        result.render_data=privateSafe(result.render_data);result.render_data.brand=publicBrand;
+        delete result.asset_base;
+    }
+    return result;
 }
 
-async function createBatch(r, d, u, p) {
+export async function growthPublicShare(req,env,url,token,imageId=null,stylePath=null){
+    if(req.method!=='GET'||!/^r_[A-Za-z0-9_-]{43}$/.test(token))return neutral404();
+    const hash=await sha(token),owner=await repo(env,null).growthShareOwner(hash);if(!owner)return neutral404();
+    const r=repo(env,owner.tenant_id),row=await r.growthShareOpen(owner.id,hash,!imageId&&!stylePath);if(!row)return neutral404();
+    const rev=await r.growthRevision(row.published_revision_id);if(!rev)return neutral404();
+    const context=JSON.parse(rev.context_json),doc=JSON.parse(rev.doc_json),student=await r.growthStudent(row.student_id);if(!student)return neutral404();
+    const brand=context.brand||{},brandIds=[brand.qr_image_id,brand.qr_key,brand.logo_key].filter(Boolean),allowed=new Set([...brandIds,...(student.parent_consent_media?reportImageIds(doc):[])]);
+    if(stylePath){try{const path=assetPath(decodeURIComponent(stylePath)),manifest=JSON.parse(rev.manifest_json);if(!referencedAsset(manifest,path))return neutral404();const asset=await r.platformOps.asset(doc.style.pack_id,doc.style.pack_version,path);return asset?await styleImage(env,asset):neutral404();}catch(e){if(e.status===404||e.status===422||e instanceof URIError)return neutral404();throw e;}}
+    if(imageId){
+        if(!allowed.has(imageId))return neutral404();
+        const gallery=await r.settingsGallery(imageId);
+        if(gallery){const object=await env.CHANNEL_MEDIA.get(gallery.r2_key);if(!object)return neutral404();return new Response(unb64(await object.text()),{headers:{'Content-Type':gallery.mime,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}});}
+        if(!brandIds.includes(imageId))return neutral404();const promo=await r.promoImage(imageId);if(!promo||promo.tenant_id!==owner.tenant_id||promo.ready!==1)return neutral404();
+        const object=await env.CHANNEL_MEDIA.get('promo/'+owner.tenant_id+'/'+imageId+'/image');if(!object)return neutral404();const data=await object.text();return new Response(unb64(data.split(',')[1]||''),{headers:{'Content-Type':promo.mime,'Cache-Control':'private, max-age=60','X-Content-Type-Options':'nosniff'}});
+    }
+    const rendered=await renderReport(r,row,[row.student_id],'/api/share/'+token,{public:true,mediaBase:'/api/share/'+token+'/media'});
+    return json({doc_type:'report',...rendered,asset_base:'/api/share/'+token+'/style-assets/'});
+}
+
+async function createBatch(r, d, u, p,base) {
     growthPermit(u, p, "write", {
         teacher_id: u.teacher_id
     });
@@ -278,7 +325,7 @@ async function createBatch(r, d, u, p) {
     const owner = teacher(u) ? u.teacher_id : d.teacher_id ?? null;
     if (owner && !catalog.teachers.some(x => x.id === owner)) fail(404, "不存在", "not_found");
     if (teacher(u) && (await r.growthOwnedStudents(students, u.teacher_id)).length !== students.length) fail(404, "不存在", "not_found");
-    const pack = await r.documentDefault("report"), brand = await r.brandLite();
+    const pack = await r.documentDefault("report"), brand = await reportBrand(r,base);
     if (!pack) invalid("当前机构没有可用的成长报告风格包，请联系平台","style");
     if (!pack.active) invalid("默认报告风格已停用", "style");
     const manifest = JSON.parse(pack.manifest_json), batch = {
@@ -311,10 +358,7 @@ async function createBatch(r, d, u, p) {
             camp: catalog.camp,
             exam_date: exam,
             manifest: manifest,
-            brand: {
-                name: brand.display_name,
-                primary_color: brand.theme_color
-            },
+            brand,
             title: batch.name
         };
         const doc = {
@@ -457,14 +501,14 @@ export async function growthApi(req, env, resolved, u, p, url) {
         const day = new Date(now()).toLocaleDateString("sv-SE", {
             timeZone: "Asia/Shanghai"
         }), to = new Date(Date.parse(day + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
-        return json({
-            items: (await r.growthToday(u.roles.includes("supervisor") ? null : u.teacher_id, day, to)).map(x => ({
+        const owner=u.roles.includes('supervisor')?null:u.teacher_id,decorate=x=>({
                 ...x,
                 status: x.submission_status || "not_submitted",
                 can_submit: (u.roles.includes("supervisor") || x.teacher_id === u.teacher_id) && lessonWindow(x, now()).open && !x.locked && x.lesson_status === "planned" && can(u, p, "attendance", "submit", x),
                 can_submit_comments: (u.roles.includes("supervisor") || x.teacher_id === u.teacher_id) && lessonWindow(x, now()).open && !x.locked && x.lesson_status !== "planned" && can(u, p, "comments", "create", x)
-            }))
-        });
+            });
+        const today=await r.growthToday(owner,day,to),from=new Date(now()-72*3600000).toISOString().slice(0,10),recent=await r.growthToday(owner,from,day);
+        return json({items:today.map(decorate),window_items:recent.filter(x=>Date.parse(x.start_at)>=now()-48*3600000&&Date.parse(x.start_at)<=now()&&(u.roles.includes('supervisor')||x.teacher_id===u.teacher_id)&&(lessonWindow(x,now()).open||['returned','pending'].includes(x.submission_status))).map(decorate)});
     }
     const copied = /^\/api\/feedback\/([^/]+)\/([^/]+)\/copied$/.exec(path);
     if (copied && req.method === "POST") {
@@ -528,7 +572,7 @@ export async function growthApi(req, env, resolved, u, p, url) {
     }
     const batch = /^\/api\/report-batches(?:\/([^/]+)(?:\/(publish))?)?$/.exec(path);
     if (batch) {
-        if (!batch[1] && req.method === "POST") return json(await createBatch(r, await body(req), u, p), 201);
+        if (!batch[1] && req.method === "POST") return json(await createBatch(r, await body(req), u, p,base), 201);
         const owner = teacher(u) ? u.teacher_id : url.searchParams.get("teacher_id") || null;
         if (req.method === "GET") {
             growthPermit(u, p, "read", {
@@ -555,7 +599,7 @@ export async function growthApi(req, env, resolved, u, p, url) {
             }
             const b = await r.growthBatch(batch[1]);
             if (!b) fail(404, "不存在", "not_found");
-            const reports = (await r.growthBatchReports(b.id)).filter(x => !teacher(u) || x.teacher_id === u.teacher_id);
+            const reports = (await r.growthBatchReports(b.id,true)).filter(x => !teacher(u) || x.teacher_id === u.teacher_id);
             if (teacher(u) && !reports.length) fail(404, "不存在", "not_found");
             return json({
                 batch: {
@@ -629,19 +673,40 @@ export async function growthApi(req, env, resolved, u, p, url) {
         }
         fail(404, "不存在", "not_found");
     }
+    const share=/^\/api\/reports\/([^/]+)\/share-links(?:\/([^/]+))?$/.exec(path);
+    if(share){
+        const row=await r.growthGet(share[1]);if(!row||teacher(u)&&row.teacher_id!==u.teacher_id)fail(404,'不存在','not_found');
+        if(personal(u))fail(403,'没有权限','forbidden');growthPermit(u,p,req.method==='GET'?'read':'publish',row);
+        const links=JSON.parse(row.context_json).share_links||[],dto=x=>({id:x.id,revision_id:x.revision_id,expires_at:planIso(x.expires_at),revoked_at:x.revoked_at?planIso(x.revoked_at):null,visits:x.visits,created_at:planIso(x.created_at),version:x.version});
+        if(req.method==='GET'&&!share[2])return json({items:links.map(dto),total:links.length});
+        const d=await body(req);if(d.version!==undefined&&!share[2])requireVersion(d,row);
+        if(req.method==='POST'&&!share[2]){
+            if(!row.published_revision_id)fail(409,'请先发布报告','invalid_state');if(links.length>=100)invalid('分享链最多100条');
+            const days=d.expires_days??d.expires_in_days??7;if(!Number.isInteger(days)||days<1||days>30)invalid('有效期为1到30天','expires_days');
+            const token='r_'+b64(bytes(32)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),link={id:randomId('rsl'),revision_id:row.published_revision_id,token_hash:await sha(token),expires_at:now()+days*86400000,revoked_at:null,visits:0,created_at:now(),version:1};
+            try{await r.growthShareWrite(row,[...links,link],u);}catch(e){if(/expected=actual/.test(String(e)))conflict(await r.growthGet(row.id));throw e;}
+            return json({id:link.id,url:url.origin+'/s/'+token,expires_at:planIso(link.expires_at)},201);
+        }
+        if(req.method==='DELETE'&&share[2]){
+            const link=links.find(x=>x.id===share[2]);if(!link)fail(404,'不存在','not_found');if(d.version!==undefined&&d.version!==link.version)conflict(row);
+            link.revoked_at=now();link.version++;
+            try{await r.growthShareWrite(row,links,u);}catch(e){if(/expected=actual/.test(String(e)))conflict(await r.growthGet(row.id));throw e;}return json({ok:true});
+        }
+        fail(404,'不存在','not_found');
+    }
     const report = /^\/api\/reports\/([^/]+)(?:\/(refresh-crm|ready|return|publish|unpublish))?$/.exec(path);
     if (report) {
-        const row = await r.growthGet(report[1]);
+        const row = await r.growthGet(report[1],true);
         if (!row || teacher(u) && row.teacher_id !== u.teacher_id) fail(404, "不存在", "not_found");
         if (personal(u)) {
             if (req.method !== "GET" || report[2]) fail(403, "没有权限", "forbidden");
             const rendered = await renderReport(r, row, await r.planChildIds(u), base);
-            return json({...rendered, feedback_count: await r.growthFeedbackCount(row.student_id, rendered.period.from, rendered.period.to)});
+            return json({...rendered, feedback_count: await r.growthFeedbackCount(row.student_id, rendered.render_data.period.from, rendered.render_data.period.to)});
         }
         growthPermit(u, p, req.method === "GET" ? "read" : "write", row);
         if (req.method === "GET" && !report[2]) {
             const doc = reportDto(row, await r.growthReportData([row]));
-            return json({...doc, feedback_count: await r.growthFeedbackCount(row.student_id, doc.period.from, doc.period.to)});
+            return json({...doc, parent_consent_media:!!(await r.growthStudent(row.student_id))?.parent_consent_media,...await r.growthDetails(row),feedback_count: await r.growthFeedbackCount(row.student_id, doc.period.from, doc.period.to)});
         }
         if (req.method === "PUT" && !report[2]) {
             const d = await body(req);
@@ -665,7 +730,7 @@ async function changeReport(r, row, d, u, p, action) {
         status = "draft";
     } else if (action === "refresh-crm") {
         const values = data.stats.find(x => x.report_id === row.id) || {};
-        for (const [k, v] of Object.entries(doc.stats)) if (!k.startsWith("manual_") && ![ "mock_count", "days_to_exam" ].includes(k)) v.crm_value = values[k] || 0;
+        for (const [k, v] of Object.entries(doc.stats)) if (!k.startsWith("manual_") && ![ "mock_count", "days_to_exam" ].includes(k)) {v.crm_value = values[k] || 0;if(!v.overridden)v.value=values[k]||0;}
         status = "draft";
     } else if (action === "ready") {
         if (row.status !== "draft") fail(409, "状态不允许完成", "invalid_state");

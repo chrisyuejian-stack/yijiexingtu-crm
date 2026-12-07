@@ -71,7 +71,7 @@ export function renderPlan(row, revision, context, mediaBase, opts = {}) {
         logo: context.brand.logo,
         primary_color: context.brand.primary_color
     };
-    if (planContactVisible(doc,context) && context.brand.qr_image_id) brand.qr_url = media(context.brand.qr_image_id);
+    if (context.brand.qr_image_id) brand.qr_url = media(context.brand.qr_image_id);
     delete out.applied_suggestion_ids;
     delete out.student_id;
     delete out.source_lead_id;

@@ -1,4 +1,5 @@
 import {planContactVisible} from './plan-v2-view.js';
+import {growthPublicShare} from './growth.js';
 import {builtinPlanStyle} from './builtin-plan-samples.js';
 import {builtinStyle} from './builtin-styles.js';
 import {v2Text} from './plan-v2-text.js';
@@ -369,9 +370,8 @@ async function savePlan(r, row, d, actor, policy, env, tenant) {
         if(input.source_lead_id&&input.source_lead_id!==old?.source_lead_id){if(!source.lead)fail(404,'不存在','not_found');prepared.refs.push({kind:'leads',id:source.lead.id,version:source.lead.version});}
         if(d.applied_cards!==undefined&&(!row||!Array.isArray(d.applied_cards)||d.applied_cards.some(x=>!x||typeof x!=='object'||typeof x.suggestion_id!=='string')))planValidation('采用记录格式不正确','applied_cards');
         const added=d.applied_suggestion_ids??[],cardIds=(d.applied_cards||[]).map(x=>x.suggestion_id);
-        if(!Array.isArray(added)||added.length>30||added.some(x=>typeof x!=='string'))planValidation('建议引用格式不正确','applied_suggestion_ids');
-        prepared.doc.applied_suggestion_ids=[...new Set([...(old?.applied_suggestion_ids||[]),...added,...cardIds])];
-        if(prepared.doc.applied_suggestion_ids.length>30)planValidation('单份方案建议引用最多30条，请检查采用记录','applied_suggestion_ids');
+        if(!Array.isArray(added)||added.some(x=>typeof x!=='string'))planValidation('建议引用格式不正确','applied_suggestion_ids');
+        prepared.doc.applied_suggestion_ids=[...new Set([...(old?.applied_suggestion_ids||[]),...added,...cardIds])].slice(-30);
         const conversion=old&&old.doc_version!==2?{revision_id:row.current_revision_id,original_json:row.doc_json,source_hash:await v2Hash(canonical(old)),projection_hash:await v2Hash(canonical(convertV1(old,oldContext,row)))}:null;
         if(d.applied_cards?.length){const ids=d.applied_cards.map(x=>x.suggestion_id),suggestions=(await r.planV2Suggestions(ids)).map(x=>({...JSON.parse(x.doc_json),_request_id:x.request_id}));verifyAdoptedCards(suggestions,d.applied_cards,prepared.doc,row,prepared.id_map);}
         mutation={...mutation,v2:{elements:prepared.v2_elements,conversion,adoptions:d.applied_cards||[]}};
@@ -465,7 +465,7 @@ async function parentPlan(r, row, actor, base) {
     if (!personal(actor)) fail(403, "没有权限", "forbidden");
     if (![ "sent", "signed" ].includes(row.status)) fail(404, "不存在", "not_found");
     const visible = row.signed_revision_id || row.sent_revision_id, b = await revisionBundle(r, row, visible), children = await r.planChildIds(actor);
-    if (!children.includes(b.revision.student_id)) fail(404, "不存在", "not_found");
+    if (!children.includes(b.revision.student_id||row.student_id)) fail(404, "不存在", "not_found");
     const rendered=renderPlan(row,b.revision,b.context,base+'/parent/media');
     if(rendered.render_data.brand.qr_url)rendered.render_data.brand.qr_url+='?plan_id='+encodeURIComponent(row.id);
     return {...rendered,asset_base:base+'/parent/plans/'+encodeURIComponent(row.id)+'/style-assets/'};
@@ -683,7 +683,7 @@ async function plansApiImpl(req, env, resolved, actor, policy, url) {
             const plan=await r.planGet(planId);
             if(plan&&['sent','signed'].includes(plan.status)){
                 const bundle=await revisionBundle(r,plan,plan.signed_revision_id||plan.sent_revision_id),doc=JSON.parse(bundle.revision.doc_json),ctx=bundle.context;
-                if(children.includes(bundle.revision.student_id)&&doc.doc_version===2&&planContactVisible(doc,ctx)&&ctx.brand.qr_image_id===parent[3]&&renderedImages(doc,ctx,true).includes(parent[3])){
+                if(children.includes(bundle.revision.student_id||plan.student_id)&&doc.doc_version===2&&ctx.brand.qr_image_id===parent[3]&&renderedImages(doc,ctx,true).includes(parent[3])){
                     const selected=await r.settingsGallery(parent[3]);
                     if(selected&&(selected.consent||!JSON.parse(selected.tags_json||'[]').some(t=>/学员|学生|录取通知/.test(t))))image=selected;
                 }
@@ -750,6 +750,7 @@ async function plansApiImpl(req, env, resolved, actor, policy, url) {
                         party:personal(actor)?'student':x.party,
                         party_name:personal(actor)?undefined:x.party_name,
                         version: personal(actor) ? undefined : x.version,
+                        ...!personal(actor)?{share_visits:Number(x.share_visits||0),has_active_share:!!x.has_active_share}:{},
                         total,
                         updated_at: planIso(x.visible_at || x.updated_at),
                         ...x.visible_revision_id ? {
@@ -900,6 +901,16 @@ async function plansApiImpl(req, env, resolved, actor, policy, url) {
         const settings = await r.planSkeletonSettings(row.subject), source = await r.planWorkspace({
             student_id: row.student_id
         });
+        if(JSON.parse(row.doc_json).doc_version===2){
+            versionOptional(d,row);const current=JSON.parse(row.doc_json),priorStages=JSON.parse(row.doc_json).modules.path.stages,proposal=buildSkeleton({start_month:d.start_month??current.meta.start_month,target:d.target??current.meta.target,options:d.options},settings.types,settings.rules,settings.calendar,{subject:row.subject,age:source.student?.birth_year?Number((d.start_month??current.meta.start_month).slice(0,4))-source.student.birth_year:null});
+            current.modules.path.stages=proposal.stages.map((x,i)=>({key:priorStages[i]?.key||x.key,name:x.name,stage_type_id:x.stage_type_id,start_month:x.start.slice(0,7),end_month:x.end.slice(0,7),teaching_weeks:x.teaching_weeks,weeks_note:x.weeks_note,goals:x.goals,nodes:[],node_tags:x.node_tags}));
+            const stageMap=new Map(priorStages.map((x,i)=>[x.key,current.modules.path.stages[Math.min(i,current.modules.path.stages.length-1)].key]));
+            const relink=v=>{if(Array.isArray(v))v.forEach(relink);else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v)){if(k==='stage_key'&&stageMap.has(x))v[k]=stageMap.get(x);else if(!['snapshot','stage_snapshot'].includes(k))relink(x);}};relink(current.modules.courses);relink(current.modules.timeline);
+            current.modules.courses.stage_settings=current.modules.courses.stage_settings.filter((x,i,a)=>a.findIndex(y=>y.stage_key===x.stage_key)===i);
+            current.meta.start_month=d.start_month??current.meta.start_month;current.meta.target=d.target??current.meta.target;
+            const saved=await savePlan(r,row,{version:row.version,doc:current},actor,policy,env,resolved.tenant.id);
+            return json(await editorResponse(saved.row));
+        }
         return json(buildSkeleton(d, settings.types, settings.rules, settings.calendar, {
             subject: row.subject,
             age: source.student?.birth_year ? Number(d.start_month?.slice(0, 4)) - source.student.birth_year : null
@@ -981,6 +992,7 @@ export async function plansPublic(req, env, url) {
         error: "rate_limited",
         message: "访问过于频繁，请稍后重试"
     }, 429);
+    if(match[1].startsWith('r_'))return growthPublicShare(req,env,url,match[1],match[2],match[3]);
     const token = /^[A-Za-z0-9_-]{43}$/.test(match[1]) ? match[1] : "invalid";
     const owner = await p.planShareOwner(await sha(token));
     if (!owner) return neutral404();

@@ -78,13 +78,13 @@ test('YX39 跨机构内容访问仍404，finance不能写article',()=>school(asy
  const fin=await accountToken(s,['finance']);ok(await call(s,'content/'+c.id,'PUT',{version:c.version,article:null},fin.token),403);assert.deepEqual(ok(await call(s,'content/'+c.id)).article,metadata);
 }));
 
-test('YX39 AI起草/改写不发送或修改article，模型伪造的article被剔除',()=>school(async s=>{
+test('YX39 AI起草/改写仅发送公开元数据且不修改article，模型伪造的article被剔除',()=>school(async s=>{
  const c=await content(s,{article:metadata});const before=await s.r.contentGet(c.id);
  model(s,{suggestions:[{payload:{versions:{short:'建议短文',medium:'建议正文',long:'建议长文'},article:{author:'模型篡改'}}}]});
  const v=ok(await ai(s,'content/versions',{content_id:c.id}));assert.ok(v.suggestions.length);assert.equal(v.suggestions[0].payload.article,undefined);
  model(s,{suggestions:[{payload:{blocks:[{type:'paragraph',text:'润色建议'}],article:{footer:{qr:false}}}}]});
  const rewritten=ok(await ai(s,'content/rewrite',{content_id:c.id,block_index:0,mode:'polish'}));assert.ok(rewritten.suggestions.length);assert.equal(rewritten.suggestions[0].payload.article,undefined);
- assert.ok(s.modelCalls.every(x=>!JSON.stringify(x).includes('招生 · 寒假集训')));
+ assert.ok(s.modelCalls.every(x=>{const u=JSON.parse(x.messages[1].content);return u.article_meta.column==='招生 · 寒假集训'&&u.article_meta.publish_date===metadata.publish_date&&u.article_meta.author===undefined&&u.article_meta.footer===undefined}));
  assert.deepEqual(await s.r.contentGet(c.id),before);assert.deepEqual(ok(await call(s,'content/'+c.id)).article,metadata);
 }));
 
