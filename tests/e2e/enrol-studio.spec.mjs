@@ -37,40 +37,24 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       'base64',
     );
 
-    await test.step('02 第一屏「推广中心」常驻 6 套校区日常自助海报模板，支持学员照片高度手调、铺满/全图零裁切切换与同步机构默认码', async () => {
-      await expect(p.getByText('校区日常自助海报工坊')).toBeVisible();
-      const tplCards = p.locator('.v-poster-tpl-card');
-      await expect(tplCards).toHaveCount(6);
+    await test.step('02 第一屏「推广中心」收口日常海报工坊为单卡引流至营销物料，并支持上传机构默认招生二维码', async () => {
+      await expect(p.getByText('校区日常海报与邀请函工坊')).toBeVisible();
+      await expect(p.getByText('日常招生海报、音乐会邀请函、朋友圈九宫格与小红书多图已统一收口至营销物料工坊')).toBeVisible();
+      await expect(p.locator('.v-poster-tpl-card')).toHaveCount(0);
 
-      await tplCards.first().click();
-      const dialog = p.getByRole('dialog');
-      await expect(dialog).toBeVisible();
-      await expect(dialog.locator('canvas.v-self-poster-canvas')).toBeVisible();
-      await expect(dialog.getByRole('button', { name: /下载高清海报 PNG/ })).toBeVisible();
+      // 在「海报与品牌素材」上传机构默认二维码（验证后续营销物料自动填入）
+      await p.getByRole('button', { name: '设置品牌与二维码' }).click();
+      await expect(p.getByRole('heading', { name: '海报与品牌素材' })).toBeVisible();
+      await Promise.all([
+        p.waitForResponse(r => r.url().includes('/api/promo/assets') && r.request().method() === 'PUT' && r.status() === 200),
+        p.getByLabel('选择招生二维码').setInputFiles({ name: 'org-qr.png', mimeType: 'image/png', buffer: tinyPngBuf }),
+      ]);
+      await p.locator('.v-pr-crumb').getByRole('button', { name: '推广中心' }).click();
 
-      // 上传二维码并同步存为机构默认二维码（验证后续营销物料自动填入）
-      const fileInputs = dialog.locator('input[type="file"]');
-      await fileInputs.nth(0).setInputFiles({ name: 'org-qr.png', mimeType: 'image/png', buffer: tinyPngBuf });
-      const syncQrBtn = dialog.getByRole('button', { name: '同步存为机构默认二维码' });
-      if (await syncQrBtn.isVisible()) {
-        await Promise.all([
-          p.waitForResponse(r => r.url().includes('/api/promo/assets') && r.request().method() === 'PUT' && r.status() === 200),
-          syncQrBtn.click(),
-        ]);
-      }
-
-      // 上传学员照片：验证照片高度/焦点调节面板出现，可切换「完整全图（不裁切）」与「智能铺满」并调节高度滑杆
-      await fileInputs.nth(1).setInputFiles({ name: 'student-photo.png', mimeType: 'image/png', buffer: tinyPngBuf });
-      const photoCtrl = dialog.locator('.v-studio-photo-ctrl');
-      await expect(photoCtrl).toBeVisible();
-      await photoCtrl.getByRole('button', { name: '完整全图（不裁切）' }).click();
-      await expect(photoCtrl.getByRole('button', { name: '完整全图（不裁切）' })).toHaveClass(/is-on/);
-      await photoCtrl.getByRole('button', { name: '智能铺满' }).click();
-      await expect(photoCtrl.getByRole('button', { name: '智能铺满' })).toHaveClass(/is-on/);
-      const heightRange = photoCtrl.locator('input[type="range"]').first();
-      await heightRange.fill('480');
-      await heightRange.dispatchEvent('input');
-      await p.keyboard.press('Escape');
+      const hubBtn = p.getByRole('button', { name: '前往营销物料 ›' });
+      await expect(hubBtn).toBeVisible();
+      await hubBtn.click();
+      await expect(p.locator('.v-content')).toHaveAttribute('data-route', 'yx-content');
     });
 
     await test.step('03 第二屏「营销物料」验证自动带入机构二维码、全渠道品牌 Logo 展示、AI 微调防误触及朋友圈单图主画布+九宫格工坊', async () => {

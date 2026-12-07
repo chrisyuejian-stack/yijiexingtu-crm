@@ -1493,6 +1493,11 @@
     return card;
   }
 
+  function goContentForCourse(row) {
+    globalThis.__yxcPromoDraft = { title: row.title || "", summary: row.summary || row.subtitle || "" };
+    location.hash = "yx-content";
+  }
+
   // ---------- 首页 ----------
   const hState = { type: "" };
   async function home(c, type) {
@@ -1516,7 +1521,8 @@
     const hasQr = !!(data.assets?.qr_key || data.brand.consultant_qr),
       hasLogo = !!(data.assets?.logo_key || data.brand.logo),
       brandReady = hasLogo && hasQr,
-      unreadCount = data.unread_count || 0;
+      unreadCount = data.unread_count || 0,
+      courseCount = items.filter((r) => r.type === "course").length;
 
     // 顶部磨砂概览与品牌就绪条（4 卡）
     const kpis = n("section", null, { class: "v-promo-kpis", "aria-label": "推广中心概览" });
@@ -1529,7 +1535,7 @@
       kpis.append(box);
       return box;
     };
-    addKpi("校区自助海报模板", "6 套", "", "日常招生/喜报/通知即改即下", "is-accent");
+    addKpi("合作大师课与讲座", courseCount, "门", "总部甄选线上大师课与讲座", "is-accent");
     addKpi("总部合作推广活动", items.length, "项", "大师课 · 集训 · 赛事展演");
     addKpi("待查看新活动", unreadCount, "条", "总部最新推送动态", unreadCount ? "is-unread" : "");
 
@@ -1555,25 +1561,23 @@
     kpis.append(brandCard);
     c.append(kpis);
 
-    // 模块一：校区日常自助海报工坊（常驻核心功能，不依赖总部推送）
-    const studioSec = n("section", null, { class: "v-panel v-promo-studio-sec" });
-    const studioHead = n("div", null, { class: "v-promo-studio-head" });
-    const studioCopy = n("div", null, { class: "v-promo-studio-copy" });
-    studioCopy.append(
-      n("h3", "校区日常自助海报工坊"),
-      n(
-        "p",
-        "顾问与教务可自由修改全部标题、亮点、时间地点，支持上传个人微信二维码或活动码，一键生成 1080×1920 高清竖版海报",
-        { class: "v-muted" },
-      ),
+    // 校区日常海报与邀请函单卡引流（统一收口至 #yx-content 营销物料工坊）
+    const hubCard = n("section", null, { class: "v-panel v-promo-hub-card", "aria-label": "校区日常海报与邀请函工坊" });
+    const hubCopy = n("div", null, { class: "v-promo-hub-copy" });
+    const hubTitleRow = n("div", null, { class: "v-promo-hub-title" });
+    hubTitleRow.append(n("h3", "校区日常海报与邀请函工坊"), chip("统一工作台", "info"));
+    hubCopy.append(
+      hubTitleRow,
+      n("p", "日常招生海报、音乐会邀请函、朋友圈九宫格与小红书多图已统一收口至营销物料工坊", { class: "v-muted" }),
     );
-    studioHead.append(studioCopy, chip("即改即下 · 6 套常驻", "info"));
-    const studioGrid = n("div", null, { class: "v-poster-studio-grid" });
-    for (const tpl of SELF_POSTER_TEMPLATES) studioGrid.append(renderStudioCard(tpl, data));
-    studioSec.append(studioHead, studioGrid);
-    c.append(studioSec);
+    const hubAct = n("div", null, { class: "v-promo-hub-act" });
+    if (typeof enabled !== "function" || enabled("content")) {
+      hubAct.append(button("前往营销物料 ›", () => (location.hash = "yx-content"), "primary"));
+    }
+    hubCard.append(hubCopy, hubAct);
+    c.append(hubCard);
 
-    // 模块二：总部合作大师课与推广活动
+    // 核心板块：总部合作大师课与推广活动
     const hqSec = n("section", null, { class: "v-promo-hq-sec" });
     const hqHead = n("div", null, { class: "v-promo-hq-head" });
     const hqTitleWrap = n("div", null, { class: "v-promo-hq-title" });
@@ -1675,7 +1679,7 @@
       const emptyBox = n("div", null, { class: "v-promo-hq-empty" });
       emptyBox.append(
         UI.icon("info"),
-        n("span", "当前暂无总部新推送的合作活动，上方 6 套校区日常海报可随时制作下载"),
+        n("span", "当前暂无总部新推送的合作活动，校区日常海报与推文可前往「营销物料」制作"),
       );
       hqSec.append(emptyBox);
     } else if (!shownBlocks) {
@@ -1749,6 +1753,9 @@
       if (r.reason) card.append(n("p", r.reason, { class: "v-muted v-pr-reason" }));
       if (r.course_status === "recruiting") ops.append(button("申请名额", () => applyFor(c, r.id), "primary"));
       ops.append(button("详情", () => promoDetailV(c, r.id, r.title)));
+    }
+    if (typeof enabled === "function" && enabled("content", "write")) {
+      ops.append(button("去营销物料写推文 ›", () => goContentForCourse(r)));
     }
     card.append(ops);
     prefetchOn(card, r.id);
@@ -1919,6 +1926,9 @@
       }
     }
     if (data.posters.length || row.detail_image_key) ops.append(button(materialsLabel(data), () => downloadAll(data, ctx)));
+    if (typeof enabled === "function" && enabled("content", "write")) {
+      ops.append(button("去营销物料写推文 ›", () => goContentForCourse(row)));
+    }
     info.append(ops, n("p", "申请后由艺界星途顾问联系确认人数。人数不确定也可以先申请。", { class: "v-muted v-pr-note" }));
     if (row.reason) info.append(n("p", row.reason, { class: "preserve-text v-pr-note" }));
     const how = V().panel("怎么用这张长图招生");
@@ -1956,6 +1966,9 @@
         }
         d.body.append(src ? n("img", null, { src, alt: "课程介绍长图", class: "v-pr-long is-drawer" }) : n("p", "没有长图。", { class: "v-muted" }));
       }),
+      ...(typeof enabled === "function" && enabled("content", "write")
+        ? [button("去营销物料写推文 ›", () => goContentForCourse(row))]
+        : []),
       button("下载招生物料", () => downloadAll(data, ctx), "primary"),
     );
     top.append(actions);
@@ -2353,6 +2366,7 @@
   globalThis.promoCenterV = home;
   globalThis.promoDetailV = promoDetailV;
   globalThis.promoOpenFromHomeV = openPromo;
+  globalThis.yxPromoDrawAdjustablePhoto = drawAdjustablePhoto;
   globalThis.ChannelV2Promo = {
     home,
     promoCenterV: home,
@@ -2366,6 +2380,7 @@
     navBadge,
     openPromo,
     openSelfPosterStudio,
+    drawAdjustablePhoto,
     SELF_POSTER_TEMPLATES,
   };
 })();
