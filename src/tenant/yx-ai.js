@@ -15,6 +15,7 @@ const YXAI_ERR = {
   configuration_missing: "AI 还没开通：平台管理员需要先配置模型和服务密钥。",
   ai_timeout: "AI 写得比较久没完成，本次不计次数。可以把长度调短、只选中一段来改，或切到“深度”再试。",
   ai_unavailable: "AI 暂时没能完成，本次不计次数。请稍后再试一次。",
+  ai_delivered: "结果已生成，稍后再点一次同一个按钮可直接取回，不会重复计次。",
   network: "网络中断了。AI 可能还在处理，稍后再点一次同一个按钮会取回结果，不会重复计次。",
 };
 
@@ -26,17 +27,43 @@ function yxUuid() {
   const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
 }
-function yxSleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
+function yxSleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const e = Error("已取消生成");
+      e.name = "AbortError";
+      e.code = "aborted";
+      return reject(e);
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener?.("abort", onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      const e = Error("已取消生成");
+      e.name = "AbortError";
+      e.code = "aborted";
+      reject(e);
+    }
+    signal?.addEventListener?.("abort", onAbort, { once: true });
+  });
 }
-// 调用一个 AI 接口。fresh=true 表示“重新生成”，换新的幂等键。
-async function yxAi(route, body, fresh) {
+// 调用一个 AI 接口。fresh=true 表示“重新生成”，换新的幂等键。opts.signal 可用于取消飞行中的请求。
+async function yxAi(route, body, fresh, opts) {
+  const signal = opts?.signal;
   const sig = route + "|" + JSON.stringify(body);
   if (fresh || !yxAiKeys[sig]) yxAiKeys[sig] = yxUuid();
   const key = yxAiKeys[sig];
   let path = "ai/" + route;
   if (typeof yxScopedPath === "function") path = yxScopedPath(path);
   for (let i = 0; ; i++) {
+    if (signal?.aborted) {
+      const e = Error("已取消生成");
+      e.name = "AbortError";
+      e.code = "aborted";
+      throw e;
+    }
     let res;
     try {
       res = await fetch(base + "api/" + path, {
@@ -44,10 +71,17 @@ async function yxAi(route, body, fresh) {
         headers: { "Content-Type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify(body),
         credentials: "same-origin",
+        ...(signal ? { signal } : {}),
       });
-    } catch {
+    } catch (err) {
+      if (err?.name === "AbortError" || signal?.aborted) {
+        const e = Error("已取消生成");
+        e.name = "AbortError";
+        e.code = "aborted";
+        throw e;
+      }
       if (i < 2) {
-        await yxSleep(2000);
+        await yxSleep(2000, signal);
         continue;
       }
       const e = Error(YXAI_ERR.network);
@@ -63,16 +97,17 @@ async function yxAi(route, body, fresh) {
       if (data.usage) yxAiUsageCache = null;
       return data;
     }
-    const code = data.message ? data.error : data.code;
+    const code = typeof data.code === "string" ? data.code : data.message ? data.error : undefined;
     // 同一个请求还在处理：等一会儿用同一个键取结果。
     if (res.status === 409 && code === "in_progress" && i < 60) {
-      await yxSleep(2500);
+      await yxSleep(2500, signal);
       continue;
     }
     if (res.status === 401) location.assign(base + "login");
-    if (res.status === 403 && code === "tenant_expired" && typeof yxTenantPaused === "function") yxTenantPaused(data.message);
-    if (code !== "rate_limited") delete yxAiKeys[sig];
-    const e = Error(YXAI_ERR[code] || data.message || "AI 请求失败");
+    if (res.status === 403 && code === "tenant_expired" && typeof yxTenantPaused === "function") yxTenantPaused(data.message || data.error);
+    if (code !== "rate_limited" && code !== "ai_delivered") delete yxAiKeys[sig];
+    const serverMsg = data.message || (typeof data.error === "string" && data.error !== code ? data.error : "");
+    const e = Error(YXAI_ERR[code] || serverMsg || "AI 请求失败");
     e.code = code;
     e.status = res.status;
     e.details = data.details;
@@ -97,15 +132,17 @@ function yxAiUsageChip() {
 function yxAiButton(text, run, kind = "") {
   // UI.button 本身会在执行期间禁用按钮、防止连点，这里只换文字和显示错误。
   const b = button(text, async () => {
-    const face = b.querySelector(".ui-button-face > span:last-child") || b;
+    const face = b.querySelector?.(".ui-button-face > span:last-child") || b;
     const old = face.textContent;
     face.textContent = "AI 生成中…";
     try {
       await run();
     } catch (e) {
-      notice(e.message);
+      if (e?.name !== "AbortError" && e?.code !== "aborted" && !e?.handledInline) {
+        notice(e.message);
+      }
     } finally {
-      face.textContent = old;
+      if (face.isConnected !== false) face.textContent = old;
     }
   }, kind);
   b.classList.add("yxai-btn");

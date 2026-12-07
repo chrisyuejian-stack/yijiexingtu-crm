@@ -78,7 +78,7 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
       await expect(p.locator('.v-content')).toHaveAttribute('data-route', 'yx-content');
       await expect(p.locator('.v-content')).toHaveAttribute('aria-busy', 'false');
 
-      await expect(p.getByText('从四大核心视觉渠道模板开始')).toBeVisible();
+      await expect(p.getByText('四大渠道示例样稿库（含示范图文）')).toBeVisible();
       const starterCards = p.locator('.yx-tpl-card');
       await expect(starterCards).toHaveCount(4);
       await expect(p.getByText('家长群通知')).toHaveCount(0);
@@ -175,6 +175,222 @@ test('SCN-016 招生四大工具首屏顺序、自助海报工坊、预置模板
         ]);
       }
 
+      if (info.project.name === 'mobile') {
+        await editor.locator('.yxv-back').click();
+      } else {
+        await editor.getByRole('button', { name: '营销物料', exact: true }).click();
+      }
+      await expect(editor).toHaveCount(0);
+    });
+
+    await test.step('03B Issue #145 真·空白新建、跨渠道零私塞样稿、三步线性槽位 AI 助手、原位防打架落笔与一键清空撤销', async () => {
+      await expect(p.getByRole('button', { name: '＋ 空白起草', exact: true })).toBeVisible();
+      await p.getByRole('button', { name: '＋ 空白起草', exact: true }).click();
+
+      const picker = p.getByRole('dialog');
+      await expect(picker).toBeVisible();
+      const skelBox = picker.locator('input[type="checkbox"]').first();
+      await expect(skelBox).not.toBeChecked();
+      await expect(picker.getByRole('button', { name: '空白进入', exact: true })).toBeVisible();
+
+      // 单击渠道卡仅切换选中态，不强退抽屉；勾选/取消示例动态切换主按钮文案
+      const momentsCard = picker.locator('.yxc-type-card', { hasText: '朋友圈' }).first();
+      await momentsCard.click();
+      await expect(picker).toBeVisible();
+      await expect(momentsCard).toHaveClass(/is-on/);
+
+      await skelBox.check();
+      await expect(picker.getByRole('button', { name: '带着示例进入', exact: true })).toBeVisible();
+      await skelBox.uncheck();
+      const enterBlankBtn = picker.getByRole('button', { name: '空白进入', exact: true });
+      await expect(enterBlankBtn).toBeVisible();
+      await enterBlankBtn.click();
+
+      const editor = p.locator('.yxc-editor');
+      await expect(editor).toBeVisible();
+
+      // 1. 空白朋友圈：0 张宫格卡、展示空白九宫格引导卡、顶栏「清空为空白」处于禁用态
+      await expect(editor.locator('.yxv-art.is-moments')).toHaveCount(1);
+      await expect(editor.locator('.yxc-moments-empty')).toBeVisible();
+      await expect(editor.locator('.yxc-mstudio-strip .yxc-mthumb')).toHaveCount(0);
+      await expect(editor.locator('.yxc-top-clearblank')).toBeDisabled();
+
+      // 2. 切换到小红书：仅 1 张空白封面卡 + 空白干货引导框，配文框为空串（无假话题）
+      await editor.locator('.yxc-ch-switch button', { hasText: '小红书' }).click();
+      await expect(editor.locator('.yxv-art.is-xhs')).toHaveCount(1);
+      await expect(editor.locator('.yxc-xhs-card')).toHaveCount(1);
+      await expect(editor.locator('.yxc-xhs-empty-slide')).toBeVisible();
+      await expect(editor.locator('.yxc-xhs-copy textarea')).toHaveValue('');
+
+      // 3. 切换到海报 -> 礼仪邀请函：0 个正文块，绝不塞入示例流程或金句
+      await editor.locator('.yxc-ch-switch button', { hasText: '海报' }).click();
+      await expect(editor.locator('.yxv-art.is-poster .yxv-blk')).toHaveCount(0);
+      await editor.locator('.yxc-poster-mode button', { hasText: '礼仪邀请函' }).first().click();
+      await expect(editor.locator('.yxv-art.is-event_invite .yxv-blk')).toHaveCount(0);
+
+      // 4. 切换到公众号并验证右侧三步线性可控槽位 AI 助手闭环（含桌面与手机端零横向溢出）
+      await editor.locator('.yxc-ch-switch button', { hasText: '公众号' }).click();
+      await expect(editor.locator('.yxv-art.is-article .yxv-blk')).toHaveCount(0);
+      await expect(editor.locator('.yxv-title-input')).toHaveValue('');
+      await expect(editor.locator('.yxc-ai-stepper')).toBeVisible();
+      await expectNoOverflow('编辑器-真空白与三步步进条');
+
+      let leadGenCount = 0;
+      let bodyFailOnce = true;
+      await p.route('**/api/ai/content/**', async (route) => {
+        const url = route.request().url();
+        const reqBody = JSON.parse(route.request().postData() || '{}');
+        if (url.endsWith('/content/outline')) {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              warnings: [],
+              suggestions: [
+                {
+                  id: null,
+                  kind: 'content.outline',
+                  basis: [],
+                  payload: {
+                    sections: [
+                      { key: 'sec_lead', slot: 'lead', title: '导语', points: ['点出春季一对一体验亮点'], required: true },
+                      { key: 'sec_body1', slot: 'body:1', title: '阶梯式课程亮点', points: ['音乐学院师资与剧场展演'], required: true },
+                      { key: 'sec_cta', slot: 'cta', title: '行动引导', points: ['扫码联系教务预约测评'], required: true },
+                    ],
+                  },
+                },
+              ],
+            }),
+          });
+          return;
+        }
+        if (url.endsWith('/content/section')) {
+          if (reqBody.slot === 'body:1' && bodyFailOnce) {
+            bodyFailOnce = false;
+            await route.fulfill({
+              status: 500,
+              contentType: 'application/json',
+              body: JSON.stringify({ error: 'slot_busy', message: '本章节模型繁忙，请点行内重试' }),
+            });
+            return;
+          }
+          let text = '欢迎扫码联系教务老师预约春季一对一体验测评。';
+          if (reqBody.slot === 'lead') {
+            leadGenCount += 1;
+            text = leadGenCount === 1 ? '第一版春季导语：用音乐唤醒孩子的专注与自信。' : '第二版升级导语：定制化启蒙让每次练琴都有收获。';
+          } else if (reqBody.slot === 'body:1') {
+            text = '采用 1 对 1 与精品小班双轨教学，每学期登上专业音乐厅汇报演出。';
+          }
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              warnings: [],
+              suggestions: [
+                {
+                  id: null,
+                  kind: 'content.section',
+                  basis: [],
+                  flags: [],
+                  payload: {
+                    section_key: reqBody.section_key,
+                    slot: reqBody.slot,
+                    blocks: [{ type: reqBody.slot === 'lead' ? 'quote' : 'paragraph', text }],
+                  },
+                },
+              ],
+            }),
+          });
+          return;
+        }
+        await route.continue();
+      });
+
+      try {
+        await editor.locator('.yxc-ai-brief-input').fill('春季少儿钢琴一对一体验周');
+        const [autoSaveResp] = await Promise.all([
+          p.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/content') && r.request().method() === 'POST' && r.status() === 201),
+          editor.getByRole('button', { name: /生成渠道大纲/ }).click(),
+        ]);
+        const sentWire = JSON.parse(autoSaveResp.request().postData() || '{}');
+        expect(sentWire.title).toBe('未命名内容');
+        // 标题输入框必须保持空串，绝不被「公众号 · 日期」污染
+        await expect(editor.locator('.yxv-title-input')).toHaveValue('');
+
+        // Step ②：第 ① 步自动折叠为单行摘要，3 个槽位大纲卡直接置顶可见
+        await expect(editor.locator('.yxc-ai-step1-summary')).toBeVisible();
+        await expect(editor.locator('.yxc-slot-edit-card')).toHaveCount(3);
+        await editor.getByRole('button', { name: '下一步：按槽位生成内容 ›', exact: true }).click();
+
+        // Step ③：原位生成导语 -> 覆盖落笔 -> 重写再次覆盖（验证删旧换新零堆叠）
+        const leadRow = editor.locator('.yxc-slot-row[data-slot="lead"]');
+        await leadRow.getByRole('button', { name: '生成本节', exact: true }).click();
+        await expect(leadRow).toHaveAttribute('data-status', 'ready');
+        await expect(leadRow.locator('.yxc-slot-preview')).toContainText('第一版春季导语');
+        await leadRow.getByRole('button', { name: /覆盖此槽/ }).click();
+        await expect(leadRow).toHaveAttribute('data-status', 'placed');
+        await expect(editor.locator('.yxv-art.is-article .yxv-blk')).toHaveCount(1);
+
+        await leadRow.getByRole('button', { name: '重写', exact: true }).click();
+        await expect(leadRow).toHaveAttribute('data-status', 'ready');
+        await expect(leadRow.locator('.yxc-slot-preview')).toContainText('第二版升级导语');
+        await leadRow.getByRole('button', { name: /覆盖此槽/ }).click();
+        await expect(editor.locator('.yxv-art.is-article .yxv-blk')).toHaveCount(1);
+        await expect(editor.locator('.yxv-art.is-article')).toContainText('第二版升级导语');
+        await expect(editor.locator('.yxv-art.is-article')).not.toContainText('第一版春季导语');
+
+        // 先落笔文末行动引导 cta，再测试 body:1 首次失败原位展示（零红色全局 Toast）与重试后归位到 lead 与 cta 之间
+        const ctaRow = editor.locator('.yxc-slot-row[data-slot="cta"]');
+        await ctaRow.getByRole('button', { name: '生成本节', exact: true }).click();
+        await ctaRow.getByRole('button', { name: /覆盖此槽/ }).click();
+        await expect(editor.locator('.yxv-art.is-article .yxv-blk')).toHaveCount(2);
+
+        const bodyRow = editor.locator('.yxc-slot-row[data-slot="body:1"]');
+        const [failSecResp] = await Promise.all([
+          p.waitForResponse(r => r.url().endsWith('/api/ai/content/section') && r.status() === 500),
+          bodyRow.getByRole('button', { name: '生成本节', exact: true }).click(),
+        ]);
+        await h.acceptRejection('supervisor', failSecResp, {
+          statuses: [500],
+          message: /本章节模型繁忙/,
+          why: '验证单槽位 500 失败仅在行内原位提示且不弹全局红色 Toast',
+        });
+        await expect(bodyRow).toHaveAttribute('data-status', 'failed');
+        await expect(bodyRow.locator('.yxc-slot-error')).toContainText('本章节模型繁忙');
+        await expect(p.locator('.ui-toast--error')).toHaveCount(0);
+
+        await bodyRow.locator('.yxc-slot-error').getByRole('button', { name: '重试本节', exact: true }).click();
+        await expect(bodyRow).toHaveAttribute('data-status', 'ready');
+        await bodyRow.getByRole('button', { name: /覆盖此槽/ }).click();
+        await expect(editor.locator('.yxv-art.is-article .yxv-blk')).toHaveCount(4);
+
+        const blockTexts = await editor.locator('.yxv-art.is-article .yxv-blk').evaluateAll(els => els.map(e => e.textContent.trim()));
+        expect(blockTexts[0]).toContain('第二版升级导语');
+        expect(blockTexts[1]).toContain('阶梯式课程亮点');
+        expect(blockTexts[2]).toContain('双轨教学');
+        expect(blockTexts[3]).toContain('预约春季一对一体验测评');
+
+        // 5. 顶栏「清空为空白」+ 单步撤销恢复全部内容
+        const clearBtn = editor.locator('.yxc-top-clearblank');
+        await expect(clearBtn).toBeEnabled();
+        await clearBtn.click();
+        await expect(editor.locator('.yxv-art.is-article .yxv-blk')).toHaveCount(0);
+
+        await editor.locator('button.yxv-hist[data-h="undo"]').click();
+        await expect(editor.locator('.yxv-art.is-article .yxv-blk')).toHaveCount(4);
+        await expectNoOverflow('编辑器-落笔与单步撤销后');
+      } finally {
+        await p.unroute('**/api/ai/content/**');
+      }
+
+      // 保存清理并退出编辑器，不影响后续步骤
+      const saveBtn = editor.getByRole('button', { name: '保存', exact: true });
+      if (await saveBtn.isEnabled()) {
+        await Promise.all([
+          p.waitForResponse(r => r.url().includes('/api/content/') && r.request().method() === 'PUT' && r.status() === 200),
+          saveBtn.click(),
+        ]);
+      }
       if (info.project.name === 'mobile') {
         await editor.locator('.yxv-back').click();
       } else {
