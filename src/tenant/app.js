@@ -1258,6 +1258,21 @@ function shell() {
       label: "登记缴费",
       onSelect: () => creditForm(content, "payments"),
     });
+  if (enabled("plans", "write"))
+    create.push({
+      label: "新建课程方案",
+      onSelect: () => (location.hash = "yx-plans"),
+    });
+  if (enabled("content", "write"))
+    create.push({
+      label: "新建营销物料",
+      onSelect: () => (location.hash = "yx-content"),
+    });
+  if (enabled("growth_reports", "write"))
+    create.push({
+      label: "新建成长报告",
+      onSelect: () => (location.hash = "yx-reports"),
+    });
   const searchToggle = UI.iconButton("搜索", "search", () => {
     frame.classList.toggle("v-search-open");
     if (frame.classList.contains("v-search-open")) input.focus();
@@ -1956,7 +1971,7 @@ function applyTheme(color) {
     meRequest?.catch(() => {});
     // 轻量品牌：不含登录背景大图（背景改为单独的图片地址，可长期缓存）；Logo 也是图片地址。
     // 艺界星途：根地址（管理者入口）没有机构路径，登录页用平台品牌，登录后再按 me 的机构代号取机构品牌；不做本机缓存。
-    const brandRequest = rootBase ? Promise.resolve(yxPlatformBrand()) : api("public/brand?lite=1");
+    const brandRequest = rootBase ? Promise.resolve(yxPlatformBrand(isLogin)) : api("public/brand?lite=1");
     // 登录后不必等品牌数据（里面有一张约 100KB 的登录背景图）：用这台设备上次记下的机构名称、Logo、主题色先进系统，
     // 后台再取最新的并记下来。按机构地址分开记，不会串到别的机构；登录背景图不记。第一次在这台设备上打开时照旧等待。
     const brandKey = "fq_brand:" + base;

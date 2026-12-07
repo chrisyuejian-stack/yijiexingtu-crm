@@ -6,12 +6,23 @@
 // 用 var：启动流程在本文件执行前就可能读到它们，var 不会因“尚未初始化”报错。
 var yxState = { child: null, parent: null, paused: false };
 
+const YX_OFFICIAL_LOGO = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%2264%2064%20680%20680%22%3E%3Cg%20transform=%22translate(0.000000,808.000000)%20scale(0.100000,-0.100000)%22%20stroke=%22none%22%3E%3Cpath%20fill=%22#11478F%22%20d=%22M6150%205343%20c-25%20-1%20-117%20-11%20-205%20-20%20-88%20-10%20-181%20-18%20-207%20-18%20l-48%200%200%20-35%20c1%20-33%206%20-38%2088%20-91%2088%20-56%20152%20-89%20175%20-89%207%200%2021%20-6%2031%20-13%2017%20-13%2014%20-15%20-34%20-31%20-176%20-58%20-354%20-218%20-450%20-406%20-50%20-98%20-50%20-98%20-50%20-117%200%20-25%20-16%20-4%20-29%2039%20-66%20206%20-298%20427%20-521%20497%20-118%2037%20-101%2040%20-440%20-72%20-173%20-58%20-335%20-114%20-359%20-124%20l-45%20-19%2085%20-64%20c393%20-297%20715%20-684%20921%20-1106%2039%20-79%2074%20-144%2079%20-144%2074%200%20480%20178%20658%20289%20165%20103%20165%20100%20-4%20-24%20-968%20-707%20-1992%20-763%20-2730%20-150%20-509%20422%20-755%20831%20-774%201285%20l-6%20145%20-149%20-245%20c-186%20-305%20-859%20-1427%20-875%20-1458%20-8%20-15%2029%208%20104%2064%20146%20108%20310%20210%20441%20274%20144%2070%20145%2062%202%20-31%20-766%20-507%20-1081%20-982%20-819%20-1237%20240%20-234%20930%20-260%201884%20-71%201165%20230%202573%20852%203432%201514%20852%20657%201094%201150%20669%201363%20-78%2039%20-150%2058%20-299%2076%20-115%2014%20-430%2026%20-525%2019z%22/%3E%3Cpath%20fill=%22#738ABE%22%20d=%22M2542%205334%20c-238%20-74%20-261%20-404%20-56%20-806%2059%20-115%20209%20-346%20266%20-411%20l33%20-37%2090%2056%20c289%20180%20602%20310%20865%20359%20247%2046%20550%207%20684%20-88%2094%20-66%20-75%2094%20-224%20214%20-416%20333%20-880%20586%20-1275%20695%20-119%2033%20-305%2042%20-383%2018z%20M6675%204108%20c-630%20-585%20-1482%20-1097%20-2387%20-1434%20-87%20-33%20-156%20-63%20-155%20-69%206%20-19%20161%20-124%20257%20-174%20278%20-146%20657%20-226%20827%20-176%20105%2031%2089%2013%20553%20620%20353%20460%201007%201313%201022%201333%2023%2028%20-3%206%20-117%20-100z%22/%3E%3Cpath%20fill=%22#8B9191%22%20d=%22M5437%205825%20c-3%20-11%20-8%20-42%20-12%20-70%20-18%20-133%20-103%20-298%20-215%20-418%20-113%20-120%20-227%20-189%20-397%20-237%20-86%20-25%20-94%20-33%20-41%20-44%20164%20-32%20303%20-109%20433%20-241%20107%20-109%20161%20-201%20208%20-353%20l31%20-103%2018%2073%20c19%2079%2025%2092%2071%20183%2069%20137%20190%20266%20316%20339%2075%2043%20243%20106%20283%20106%2011%200%2016%205%2013%2010%20-3%206%20-15%2010%20-25%2010%20-20%200%20-141%2038%20-195%2060%20-63%2027%20-204%20125%20-205%20143%200%209%20-4%2017%20-10%2017%20-15%200%20-118%20129%20-155%20195%20-48%2084%20-83%20183%20-99%20273%20-8%2048%20-15%2069%20-19%2057z%22/%3E%3C/g%3E%3C/svg%3E";
+
 function yxIsRoot() {
   return base === "/";
 }
-function yxPlatformBrand() {
-  return { display_name: "艺界星途", logo: null, login_bg: null, theme_color: "#6A35B8", welcome_text: "" };
+function yxPlatformBrand(forRoot = yxIsRoot()) {
+  const root = Boolean(forRoot);
+  return {
+    display_name: "艺界星途",
+    logo: root ? YX_OFFICIAL_LOGO : null,
+    login_bg: null,
+    theme_color: "#6A35B8",
+    welcome_text: "",
+    is_platform: root,
+  };
 }
+globalThis.yxPlatformBrand = yxPlatformBrand;
 // 登录页就要用品牌名做标签页标题：根地址是「艺界星途」，机构地址是机构名。不能等到进工作台。
 function yxPageTitle(name) {
   const text = String(name || "").trim();
@@ -21,11 +32,12 @@ function yxPageTitle(name) {
 async function yxTenantBrand(slug) {
   try {
     const b = await apiRequest("public/tenant-brand?slug=" + encodeURIComponent(slug));
-    return { display_name: b.name, logo: b.logo_url, login_bg: b.login_bg_url, theme_color: b.primary_color, welcome_text: "" };
+    return { display_name: b.name, logo: b.logo_url || null, login_bg: b.login_bg_url, theme_color: b.primary_color, welcome_text: "", is_platform: false };
   } catch {
-    return yxPlatformBrand();
+    return yxPlatformBrand(false);
   }
 }
+globalThis.yxTenantBrand = yxTenantBrand;
 function yxApplyTheme(color) {
   if (!/^#[0-9a-f]{6}$/i.test(color || "") || !globalThis.CSSStyleSheet?.prototype?.replaceSync) return;
   const sheet = new CSSStyleSheet();
@@ -90,7 +102,7 @@ function yxLoginPage() {
   const side = el("section", null, { class: "yx-login-side" });
   if (isRoot) {
     const logo = el("div", null, { class: "yx-login-logo" });
-    logo.append(yxMark(brand, "is-light"), el("strong", "艺界星途"));
+    logo.append(yxMark(brand?.logo ? brand : yxPlatformBrand(true), "is-light"), el("strong", "艺界星途"));
     const pitch = el("div", null, { class: "yx-login-pitch" });
     pitch.append(
       el("p", "面向音乐与艺术培训机构", { class: "yx-login-en" }),
@@ -103,13 +115,14 @@ function yxLoginPage() {
     pitch.append(tags);
     side.append(yxStarfield(), logo, pitch, el("p", "yijiexingtu.com", { class: "yx-login-foot" }));
   } else {
-    if (brand.login_bg || brand.login_bg_url) side.append(el("img", null, { src: brand.login_bg || brand.login_bg_url, alt: "", class: "yx-login-bg", decoding: "async" }));
+    const schoolBrand = brand?.is_platform || brand?.logo === YX_OFFICIAL_LOGO ? { ...brand, logo: null } : brand || {};
+    if (schoolBrand.login_bg || schoolBrand.login_bg_url) side.append(el("img", null, { src: schoolBrand.login_bg || schoolBrand.login_bg_url, alt: "", class: "yx-login-bg", decoding: "async" }));
     else {
       const hero = el("div", null, { class: "yx-login-hero" });
-      hero.append(el("strong", brand.display_name), el("p", brand.welcome_text || "让每一节课都有记录，每一位学员都被看见。"));
+      hero.append(el("strong", schoolBrand.display_name), el("p", schoolBrand.welcome_text || "让每一节课都有记录，每一位学员都被看见。"));
       side.append(hero);
     }
-    side.append(yxMark(brand, "is-tile"));
+    side.append(yxMark(schoolBrand, "is-tile"));
   }
   const main = el("main", null, { class: "yx-login-main" }),
     card = el("div", null, { class: "yx-login-card" });
@@ -279,7 +292,7 @@ function yxTenantPaused(message) {
   root.replaceChildren();
   const page = el("div", null, { class: "yx-paused" }),
     card = el("section", null, { class: "yx-paused-card", role: "alert" });
-  if (brand?.display_name && !yxIsRoot()) card.append(yxMark(brand, "is-tile"));
+  if (brand?.display_name && !yxIsRoot()) card.append(yxMark(brand?.is_platform ? { ...brand, logo: null } : brand, "is-tile"));
   card.append(
     el("h1", "机构服务暂时停用"),
     el("p", message || "机构已停用或已到期。", { class: "yx-paused-msg" }),
@@ -313,6 +326,9 @@ function yxParentShell() {
     yxState.child = children.some((c) => c.id === kept) ? kept : children[0]?.id || null;
   } catch {
     yxState.child = children[0]?.id || null;
+  }
+  if (brand?.is_platform || brand?.logo === YX_OFFICIAL_LOGO) {
+    brand = { ...brand, logo: null, is_platform: false };
   }
   if (me.brand) {
     brand = { ...brand, display_name: me.brand.name || brand.display_name, logo: me.brand.logo_url || brand.logo };

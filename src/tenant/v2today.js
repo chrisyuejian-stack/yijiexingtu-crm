@@ -456,6 +456,28 @@
     return box;
   }
 
+  function studioPanel() {
+    const entries = [];
+    if (enabled("plans")) entries.push(["yx-plans", "课程方案", "定制报价单与家长分享链接"]);
+    if (enabled("content")) entries.push(["yx-content", "营销物料", "日常海报 · 邀请函 · 推文"]);
+    if (enabled("growth_reports") || (typeof yxIsTeacher === "function" && yxIsTeacher()))
+      entries.push(["yx-reports", "成长报告", "阶段档案与家长端报告"]);
+    if (!entries.length) return null;
+    const box = V().panel("招生与家校工坊");
+    box.classList.add("v-td-studios");
+    const list = n("div", null, { class: "v-td-studio-list" });
+    for (const [hash, label, sub] of entries) {
+      const btn = n("button", null, { type: "button", class: "v-td-studio-link" });
+      const copy = n("span", null, { class: "v-td-studio-copy" });
+      copy.append(n("strong", label), n("small", sub, { class: "v-muted" }));
+      btn.append(copy, n("span", "›", { class: "v-muted", "aria-hidden": "true" }));
+      btn.addEventListener("click", () => go(hash));
+      list.append(btn);
+    }
+    box.append(list);
+    return box;
+  }
+
   async function todayV(c, quick) {
     const ctx = quick && todayV.ctx ? todayV.ctx : await load();
     todayV.ctx = ctx;
@@ -568,6 +590,8 @@
     const grid = n("div", null, { class: "v-td-grid" });
     const side = n("div", null, { class: "v-td-side" });
     if (ctx.data.lessons) side.append(lessonsPanel(c, ctx));
+    const studios = studioPanel();
+    if (studios) side.append(studios);
     if (enabled("promo") && globalThis.ChannelV2Promo?.recommend) side.append(globalThis.ChannelV2Promo.recommend());
     grid.append(actionsPanel(c, items, reload), side);
     c.append(grid);

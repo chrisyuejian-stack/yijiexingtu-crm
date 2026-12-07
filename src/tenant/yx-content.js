@@ -739,6 +739,40 @@ async function yxContentPage(c) {
   }
   c.append(kpis);
 
+  if (enabled("content", "write") && globalThis.__yxcPromoDraft?.title) {
+    const draft = globalThis.__yxcPromoDraft;
+    const handoff = el("section", null, { class: "v-panel v-promo-hub-card", "aria-label": "合作活动推文草稿" });
+    const copyBox = el("div", null, { class: "v-promo-hub-copy" });
+    const titleRow = el("div", null, { class: "v-promo-hub-title" });
+    titleRow.append(el("h3", "合作活动推文起草 · " + draft.title), globalThis.ChannelV2?.chip ? globalThis.ChannelV2.chip("推广中心联动", "info") : el("span", "推广中心联动", { class: "yx-badge is-blue" }));
+    copyBox.append(titleRow, el("p", draft.summary || "已带入合作大师课/讲座标题与摘要，可一键进入公众号推文画布继续润色发布。", { class: "v-muted" }));
+    const actBox = el("div", null, { class: "v-promo-hub-act" });
+    const cleanSummary = String(draft.summary || "").replace(/[<>]/g, "").slice(0, 1000);
+    actBox.append(
+      button("暂不使用", () => {
+        globalThis.__yxcPromoDraft = null;
+        handoff.remove();
+      }),
+      button(
+        "起草公众号推文 ›",
+        async () => {
+          globalThis.__yxcPromoDraft = null;
+          await yxContentEditor(null, () => yxContentPage(c), {
+            type: "article",
+            packId: YXC_DEFAULT_PACK.article,
+            isBlank: false,
+            title: String(draft.title || "").replace(/[<>]/g, "").slice(0, 120),
+            blocks: cleanSummary ? [{ type: "quote", text: cleanSummary }, { type: "paragraph", text: "" }] : [{ type: "paragraph", text: "" }],
+            article: { theme: YXC_DEFAULT_PACK.article, footer: { qr: true, address: true, logo: true } },
+          });
+        },
+        "primary",
+      ),
+    );
+    handoff.append(copyBox, actBox);
+    c.append(handoff);
+  }
+
   // 2. 常驻 4 大核心视觉渠道示例样稿库（可折叠，并附空白起草直达）
   if (enabled("content", "write")) {
     const tplSec = el("section", null, { class: "yx-tpl-section" + (st.tplCollapsed ? " is-collapsed" : "") });

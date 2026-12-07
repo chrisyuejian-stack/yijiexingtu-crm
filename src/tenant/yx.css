@@ -196,6 +196,14 @@
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.3);
 }
+.yx-login-logo .yx-mark.is-light {
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #11478f;
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 18px rgba(10, 14, 32, 0.24);
+}
 .yx-mark.is-tile {
   width: 76px;
   height: 76px;
