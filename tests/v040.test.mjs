@@ -11,7 +11,7 @@ test('v040 A 创意无出处仍保留，语气、素材原文和温度进入模�
  const c=await content(s);model(s,{suggestions:[{payload:{versions:{short:'音乐像星光',medium:'自由想象',long:'【待填：开课日期】 最棒的钢琴课'}},basis:[{type:'rule',ref:'不存在',quote:'虚构'}]}]});
  const key=crypto.randomUUID(),input={content_id:c.id,tone:'playful',references:'  网页文字 https://example.test/\n原样保留  '};const r=ok(await ai(s,'content/versions',input,key));
  assert.equal(r.suggestions.length,1);assert.deepEqual(r.suggestions[0].basis,[]);assert.ok(r.suggestions[0].flags.some(f=>f.kind==='placeholder'));
- const req=s.modelCalls[0],u=JSON.parse(req.messages[1].content);assert.equal(req.temperature,1.1);assert.equal(u.tone,'playful');assert.equal(u.user_references,input.references);assert.match(req.messages[0].content,/可以自由创作/);
+ const req=s.modelCalls[0],u=JSON.parse(req.messages[1].content);assert.equal(req.temperature,0.8);assert.equal(u.tone,'playful');assert.equal(u.user_references,input.references);assert.match(req.messages[0].content,/可以自由创作/);
  await s.r.aiCleanup(Date.now()+600001);assert.deepEqual(ok(await ai(s,'content/versions',input,key)),r);
  ok(await ai(s,'content/versions',{content_id:c.id,tone:'bad'}),422);ok(await ai(s,'content/versions',{content_id:c.id,references:'a'.repeat(8001)}),422);
 }));

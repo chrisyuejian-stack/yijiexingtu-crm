@@ -9,7 +9,8 @@ import { computedResponse } from "./plan-math.js";
 import { blocks, text, list, object, blockText } from "./content-document.js";
 
 import { validateSettingProposal } from "./tool-settings.js";
-import { privateSafe } from "./ai-context.js";
+import { privateSafe, contentSlot } from "./ai-context.js";
+import { momentsCardTemplates } from "./content-document.js";
 
 export function contentScene(ctx) {
     const types = ctx.public.content_types || [], calendar = ctx.public.calendar || [], scene = ctx.doc.scene;
@@ -73,12 +74,25 @@ export function normalizeContentPayload(action, p, basisCount = 0,textFormat="pl
         const list0 = p.sections ?? p.outline ?? p.items ?? [];
         out.sections = (Array.isArray(list0) ? list0 : []).map((s, i) => typeof s === "string" ? { key: "s" + (i + 1), title: stripTags(s).trim(), required: false, points: [] } : s && typeof s === "object" ? {
             key: String(s.key ?? s.id ?? "s" + (i + 1)).trim() || "s" + (i + 1),
+            slot: s.slot,
             title: asText(s.title ?? s.name ?? s.heading ?? "").trim(),
             required: !!s.required,
             points: asTexts(s.points ?? s.bullets ?? s.content ?? [])
         } : s);
     } else if (action === "section" || action === "rewrite") {
         out.blocks = normalizeBlocks(p.blocks ?? p.content ?? p.paragraphs ?? p.text ?? [], basisCount,textFormat);
+        if(action==="section")out.card=p.card??p.cards?.[0]??p.moments_cards?.[0];
+    } else if (action === "moments-cards") {
+        out.cards=p.cards??p.moments_cards??p.items;
+    } else if (action === "draft") {
+        const sections=p.sections??p.draft?.sections??p.outline??p.items??p.cards??p.moments_cards??[];
+        out.sections=(Array.isArray(sections)?sections:[]).map((s,i)=>{
+            const raw=s&&typeof s==="object"&&!Array.isArray(s)?s:{text:s};
+            return {...raw,slot:raw.slot??(momentsCardTemplates.includes(raw.tpl)?'card:'+i:undefined),section_key:asText(raw.section_key??raw.key??raw.id??""),title:asText(raw.title??raw.heading??raw.name??""),
+                blocks:normalizeBlocks(raw.blocks??raw.content??raw.paragraphs??raw.text??raw.body??[],basisCount,textFormat),card:raw.card??raw.cards?.[0]??raw.moments_cards?.[0]??(momentsCardTemplates.includes(raw.tpl)?raw:undefined)};
+        });
+        out.title_suggestion=p.title_suggestion??p.draft?.title_suggestion;
+        out.caption=p.caption??p.draft?.caption;
     } else if (action === "versions") {
         let v = p.versions ?? p;
         if (Array.isArray(v)) v = { short: v[0], medium: v[1], long: v[2] };
@@ -106,6 +120,48 @@ function momentsPayload(p, slots) {
     const caption = clean(p.caption,300);
     if (!caption && !cards.some(c=>c.kicker||c.title||c.body||c.badge||c.items.some(Boolean))) throw Error("empty cards");
     return {caption,cards};
+}
+
+function slotBody(p, slot, ctx, warnings, basisCount, tpl) {
+    const allowed=new Set(ctx.data.gallery.map(x=>x.id));
+    const body=blocks(p.blocks||[],{basisCount,textFormat:ctx.textFormat,warnings}).filter(b=>{
+        if(b.type==='image'&&!allowed.has(b.image_id)){warnings.push('已丢弃勾选图库范围以外的图片');return false;}
+        return true;
+    });
+    let card;
+    if(ctx.doc.type==='moments'&&/^card:[0-8]$/.test(slot)&&p.card){
+        card=momentsPayload({cards:[p.card]},[{tpl:tpl??(momentsCardTemplates.includes(p.card.tpl)?p.card.tpl:'cover')}]).cards[0];
+        if(!body.length){
+            if(card.title)body.push({type:'heading',level:2,text:card.title});
+            for(const value of [card.kicker,card.body,card.badge])if(value)body.push({type:'paragraph',text:value});
+            if(card.items.length)body.push({type:'list',items:card.items,ordered:false});
+        }
+    }
+    if(!body.length)throw Error('empty slot');
+    return {blocks:body,...(card?{card}:{})};
+}
+
+function draftPayload(p, ctx, warnings, basisCount) {
+    const requested=ctx.public.slots,used=new Set();
+    const candidates=list(p.sections,'sections',30);
+    const sections=requested.map((s,i)=>{
+        let at=candidates.findIndex((x,n)=>!used.has(n)&&(x.slot===s.slot||x.section_key===s.key));
+        if(at<0)at=candidates.findIndex((x,n)=>!used.has(n)&&contentSlot(ctx.doc.type,x.slot,x.title,n,x.section_key)===s.slot);
+        let raw=at>=0?candidates[at]:null;
+        if(!raw&&s.slot==='caption'&&p.caption!==undefined)raw={title:s.title,blocks:[{type:'paragraph',text:plain(privateSafe(asText(p.caption)),2000)}]};
+        if(!raw)throw Error('incomplete draft');
+        used.add(at);
+        const part=slotBody(raw,s.slot,ctx,warnings,basisCount,s.tpl);
+        return {section_key:s.key,slot:s.slot,title:plain(raw.title||s.title,200),...part};
+    });
+    return privateSafe({...(p.title_suggestion?{title_suggestion:plain(asText(p.title_suggestion).slice(0,80),80)}:{}),sections,
+        ...(p.caption!==undefined?{caption:plain(asText(p.caption).slice(0,2000),2000)}:{})});
+}
+
+function slottedText(payload) {
+    const cardText=c=>c?[c.kicker,c.title,c.body,c.badge,...(c.items||[])].filter(Boolean).join('\n'):'';
+    if(payload.sections)return [payload.title_suggestion,payload.caption,...payload.sections.flatMap(s=>[s.title,...s.blocks.map(blockText),cardText(s.card)])].filter(Boolean).join('\n');
+    return [suggestionText(payload),cardText(payload.card)].filter(Boolean).join('\n');
 }
 
 function basisFor(raw, ctx, warnings) {
@@ -374,7 +430,7 @@ function variants(raws, ctx, warnings) {
 }
 
 export async function filterAi(parsed, ctx, r) {
-    const warnings = [], safe = ctx.tool === 'content' && ctx.action !== 'moments-cards' ? parsed : stripScores(parsed, warnings);
+    const warnings = [], safe = ctx.tool === 'content' && !['moments-cards','draft'].includes(ctx.action) && !(ctx.action==='section'&&ctx.doc.type==='moments') ? parsed : stripScores(parsed, warnings);
     let kind, items = [];
     if (ctx.tool === "plan") {
         kind = ctx.action === "stage-courses" || ctx.action === "adjust" && ctx.input.page === "courses" ? "plan.stage_courses" : ctx.action === "fill-from-consult" ? "plan.fields" : "plan.text";
@@ -409,27 +465,37 @@ export async function filterAi(parsed, ctx, r) {
                 let payload;
                 if (ctx.action === "moments-cards") {
                     payload = momentsPayload(p,ctx.public.slots);
+                } else if(ctx.action === "draft") {
+                    payload=draftPayload(p,ctx,warnings,Array.isArray(raw.basis)?raw.basis.length:0);
                 } else if (ctx.action === "outline") {
                     const defs = contentScene(ctx), required = [...new Set([...(defs?.required || []), ...(ctx.public.channel?.sections || [])])];
                     payload = {
-                        sections: list(p.sections, "sections", 30).map(s => ({
+                        sections: list(p.sections, "sections", 30).map((s,i) => ({
                             key: text(s.key, "key", 100, false),
+                            slot: contentSlot(ctx.doc.type,s.slot,s.title,i,s.key),
                             title: plain(s.title, 200),
                             required: !!s.required,
                             points: list(s.points ?? [], "points", 30).map(x => plain(x, 1e3))
                         }))
                     };
                     if (!payload.sections.length || new Set(payload.sections.map(x => x.key)).size !== payload.sections.length) throw Error("sections");
-                    for (const title of required) if (!payload.sections.some(s => s.title === title)) payload.sections.push({
-                        key: "required_" + payload.sections.length,
+                    for(const section of payload.sections)if(required.includes(section.title))section.required=true;
+                    for (const title of required) if (!payload.sections.some(s => s.title === title)) {
+                        let key="required_"+payload.sections.length;while(payload.sections.some(s=>s.key===key))key+="_";
+                        payload.sections.push({
+                        key,
+                        slot: contentSlot(ctx.doc.type,null,title,payload.sections.length),
                         title: title,
                         required: true,
                         points: []
-                    });
+                    });}
+                    if(p.title_suggestion)payload.title_suggestion=plain(asText(p.title_suggestion).slice(0,80),80);
+                    if(payload.sections.length>30){const essential=payload.sections.filter(s=>required.includes(s.title));payload.sections=[...essential,...payload.sections.filter(s=>!required.includes(s.title)).slice(0,30-essential.length)];}
+                    payload=privateSafe(payload);
                 } else if (ctx.action === "section" || ctx.action === "rewrite") {
                     payload = {
                         ...ctx.action === "section" ? {
-                            section_key: ctx.target.section_key
+                            section_key: ctx.target.section_key,slot:ctx.target.slot
                         } : {
                             mode: ctx.input.mode
                         },
@@ -445,6 +511,7 @@ export async function filterAi(parsed, ctx, r) {
                         }
                         return true;
                     });
+                    if(ctx.action==='section')payload=privateSafe({...payload,...slotBody({...p,blocks:payload.blocks},ctx.target.slot,ctx,warnings,Array.isArray(raw.basis)?raw.basis.length:0,ctx.public.tpl)});
                 } else if (ctx.action === "versions") {
                     object(p.versions, "versions");
                     payload = {
@@ -519,7 +586,8 @@ export async function filterAi(parsed, ctx, r) {
             basis = basis.filter(x=>x.type !== 'unsupported');
             ownWarnings.length=0;
             if(item.payload.blocks)for(const b of item.payload.blocks)delete b.basis;
-            const value=suggestionText(item.payload);
+            let value=ctx.action==='draft'||item.payload.card?slottedText(item.payload):suggestionText(item.payload);
+            if(ctx.action==='draft'&&ctx.textFormat==='inline_v1')value=inlinePlain(value);
             if(unsafeContent(value)){warnings.push('已丢弃不安全的内容建议');continue;}
             const facts=await r.contentFlagFacts(value);
             flags=contentFlags(value,{...ctx.flagFacts,...facts});
@@ -537,7 +605,7 @@ export async function filterAi(parsed, ctx, r) {
                 target_versions: item.target_versions
             } : {}
         };
-        suggestions.push(ctx.tool === "content" && ctx.action === "moments-cards" ? privateSafe(suggestion) : suggestion);
+        suggestions.push(ctx.tool === "content" && ['moments-cards','draft','section','outline'].includes(ctx.action) ? privateSafe(suggestion) : suggestion);
         warnings.push(...ownWarnings);
     }
     if (!suggestions.length && !warnings.length) warnings.push("未找到符合本次条件的建议，请调整资料后再试");

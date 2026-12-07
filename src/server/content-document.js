@@ -164,12 +164,12 @@ export function prepareContent(d, old, style, warnings=[]) {
         article: articleMetadata(d.article === undefined ? old?.article ?? null : d.article),
         subject: subject,
         scene: scene === null ? null : text(scene, "scene", 100),
-        title: text(d.title ?? old?.title ?? "未命名内容", "title", 200, false),
+        title: text(typeof d.title === "string" && !d.title.trim() ? old?.title || "未命名内容" : d.title ?? old?.title ?? "未命名内容", "title", 200, false),
         style: style,
         brief: text(d.brief ?? old?.brief ?? "", "brief", 1e4),
         sources: sources(d.sources ?? old?.sources ?? {}),
         blocks: blocks(d.blocks ?? old?.blocks ?? [],{textFormat,warnings}),
-        applied_suggestion_ids: ids(d.applied_suggestion_ids ?? old?.applied_suggestion_ids ?? [], "applied_suggestion_ids", 30)
+        applied_suggestion_ids: ids(d.applied_suggestion_ids ?? old?.applied_suggestion_ids ?? [], "applied_suggestion_ids", 200)
     };
 }
 

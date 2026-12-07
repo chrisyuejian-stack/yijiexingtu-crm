@@ -1,10 +1,11 @@
 import {HttpError} from './core.js';
 // Server-only bounded deadlines and safe failure labels. Never persist model text.
 export function aiTimeoutMs(tool, action, tier,docVersion=1) {
-  const long = tool==='plan'&&(docVersion===2||action==='brief') || tool === 'content' && ['section','versions','rewrite','moments-cards'].includes(action) || tool === 'plan' && ['fill-from-consult','adjust'].includes(action);
+  const long = tool==='plan'&&(docVersion===2||action==='brief') || tool === 'content' && ['section','versions','rewrite','moments-cards','draft'].includes(action) || tool === 'plan' && ['fill-from-consult','adjust'].includes(action);
   return long ? (tier === 'fast' ? 120000 : 150000) : (tier === 'fast' ? 45000 : 90000);
 }
 export function aiMaxTokens(tool, action, tier,docVersion=1) {
+  if(tool==='content'&&action==='draft')return 6144;
   if(tool==='content'&&action==='moments-cards')return 8192;
   if(tool==='plan'&&docVersion===2)return 8192;
   return tool === 'content' && action === 'section' ? 4096 : tool === 'content' && action === 'versions' ? 6144 : tier === 'fast' ? 4096 : 8192;
