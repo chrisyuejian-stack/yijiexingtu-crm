@@ -15,7 +15,7 @@ export function checkV2(doc,ctx,manifest,sources,terms){
     if(computed.issues.discount_invalid)blocking.push(item('discount_invalid','优惠不能超过方案费用','fees'));
     if(computed.installment_status==='unbalanced')blocking.push(item('installment_unbalanced','分期合计与方案总额不一致','fees'));
     if(doc.modules.courses.lines.some(x=>x.pricing_source==='manual'))warnings.push(item('manual_pricing','有非价目表课程，请确认单价及另议标记','courses'));
-    for(const id of new Set([...v2Images(doc,true),...(planContactVisible(doc,ctx)&&ctx.brand?.qr_image_id?[ctx.brand.qr_image_id]:[])])){const image=sources.images?.find(x=>x.id===id);if(!image){blocking.push(item('invalid_image','有图片已经不可用，请重新选择','photos'));continue;}let tags=[];try{tags=JSON.parse(image.tags_json||'[]');}catch{}if(tags.some(t=>/学员|学生|录取通知/.test(t))&&!image.consent)blocking.push(item('media_consent_required','学员图片须取得展示同意后才能对外发送','photos'));}
+    for(const id of new Set([...v2Images(doc,true),...(ctx.brand?.qr_image_id?[ctx.brand.qr_image_id]:[])])){const image=sources.images?.find(x=>x.id===id);if(!image){blocking.push(item('invalid_image','有图片已经不可用，请重新选择','photos'));continue;}let tags=[];try{tags=JSON.parse(image.tags_json||'[]');}catch{}if(tags.some(t=>/学员|学生|录取通知/.test(t))&&!image.consent)blocking.push(item('media_consent_required','学员图片须取得展示同意后才能对外发送','photos'));}
     const ordered=doc.modules.path.stages.filter(s=>s.start_month&&s.end_month).slice().sort((a,b)=>a.start_month.localeCompare(b.start_month));for(let i=1;i<ordered.length;i++)if(ordered[i].start_month<=ordered[i-1].end_month)warnings.push(item('stage_overlap','部分阶段日期重叠，请确认安排','path'));
     const texts=[doc.title];
     const collect=(value,key='')=>{if(typeof value==='string'&&['text','name','name_en','title','label','note','introduction','frequency_text','pending_note','direction','cover_eyebrow','cover_subtitle','tier','role','goals','tags'].includes(key))texts.push(value);else if(Array.isArray(value))value.forEach(x=>collect(x,key));else if(value&&typeof value==='object')for(const [k,x] of Object.entries(value))if(!['snapshot','stage_snapshot'].includes(k))collect(x,k);};
@@ -28,7 +28,7 @@ export function checkV2(doc,ctx,manifest,sources,terms){
         if(!c||c.deleted_at||!c.active)warnings.push(item('course_inactive','课程已停用，保留原报价：'+l.name,'courses'));
         else if(c.price_cents!==l.snapshot.pricing.amount_cents||data.pricing?.mode!==l.billing_mode)warnings.push(item('price_outdated','价目表与原报价不同，可选择重新报价','courses'));
     }
-    if(doc.modules.basic.visible&&doc.modules.basic.cover_visible&&doc.style.cover_image_id&&doc.style.text_mode_resolved!=='panel')warnings.push(item('cover_contrast','请预览封面照片上的文字对比度','basic'));
+    if(doc.modules.basic.visible&&doc.modules.basic.cover_visible&&doc.style.cover_image_id&&(doc.style.text_mode_resolved||doc.style.text_mode)!=='panel')warnings.push(item('cover_contrast','请预览封面照片上的文字对比度','basic'));
     return {blocking,warnings,passed};
 }
 export function planContactVisible(doc,context){
@@ -57,7 +57,8 @@ export function renderV2(row,revision,context,mediaBase,opts={}){
     const student=context.student||{},mask=planStudentMask(student,[source.modules.basic.student_name]),name=opts.preserveIdentity===true?(source.modules.basic.student_name||student.name||''):student.parent_consent_media?source.modules.basic.student_name:mask.safeName;
     out.student={nickname:opts.preserveIdentity===true||student.parent_consent_media?(student.nickname||''):(mask.rawNick&&!mask.leaksLegal?mask.rawNick:(mask.rawNick?mask.safeName:'')),display_name:name};if(m.basic.visible)m.basic.student_name=name;
     out.brand={name:context.brand.name,logo:context.brand.logo,primary_color:context.brand.primary_color};
-    if(planContactVisible(source,context)){if(context.brand.qr_image_id)out.brand.qr_url=media(context.brand.qr_image_id);if(context.consultant)out.consultant={name:context.consultant.name,...context.consultant.phone!==undefined?{phone:context.consultant.phone}: {},...context.consultant.address!==undefined?{address:context.consultant.address}: {}};}
+    if(context.brand.qr_image_id)out.brand.qr_url=media(context.brand.qr_image_id);
+    if(planContactVisible(source,context)){if(context.consultant)out.consultant={name:context.consultant.name,...context.consultant.phone!==undefined?{phone:context.consultant.phone}: {},...context.consultant.address!==undefined?{address:context.consultant.address}: {}};}
     const assetExtras=mediaBase.endsWith('/gallery')?{asset_base:mediaBase.slice(0,-8)+'/styles/'+encodeURIComponent(source.style.pack_id)+'/versions/'+encodeURIComponent(source.style.pack_version)+'/assets/'}:{};
     if(opts.preserveIdentity!==true&&!student.parent_consent_media)return {render_data:mask.redactValue(out),manifest:JSON.parse(revision.manifest_json),...assetExtras,warnings:[]};
     return {render_data:out,manifest:JSON.parse(revision.manifest_json),...assetExtras,warnings:[]};

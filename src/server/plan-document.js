@@ -389,10 +389,10 @@ export function preparePlan(d, old, sources, elements, style) {
 }
 
 export function planImages(doc, context, visibleOnly = false) {
-    if(doc.doc_version===2)return [...new Set([...v2Images(doc,visibleOnly),...(doc.style.show_consultant&&context?.brand?.qr_image_id?[context.brand.qr_image_id]:[])])];
+    if(doc.doc_version===2)return [...new Set([...v2Images(doc,visibleOnly),...(context?.brand?.qr_image_id?[context.brand.qr_image_id]:[])])];
     const ids = [];
     if (!visibleOnly || doc.modules.cover.visible) if (doc.style.cover_image_id) ids.push(doc.style.cover_image_id);
     if (!visibleOnly || doc.modules.about.visible) ids.push(...doc.modules.about.image_ids);
-    if (doc.style.show_consultant && context.brand.qr_image_id) ids.push(context.brand.qr_image_id);
+    if (context.brand.qr_image_id) ids.push(context.brand.qr_image_id);
     return [ ...new Set(ids) ];
 }

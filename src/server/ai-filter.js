@@ -9,7 +9,7 @@ import { computedResponse } from "./plan-math.js";
 import { blocks, text, list, object, blockText } from "./content-document.js";
 
 import { validateSettingProposal } from "./tool-settings.js";
-import { privateSafe, contentSlot } from "./ai-context.js";
+import { privateSafe, contentSafe, contentSlot } from "./ai-context.js";
 import { momentsCardTemplates } from "./content-document.js";
 
 export function contentScene(ctx) {
@@ -105,9 +105,9 @@ function plain(v, max = 2e3) {
     return text(v ?? "", "AI文字", max);
 }
 
-function momentsPayload(p, slots) {
+function momentsPayload(p, slots, ctx = {}) {
     const clean = (value,max) => {
-        let s = privateSafe(asText(value)).trim().slice(0,max);
+        let s = contentSafe(asText(value),ctx).trim().slice(0,max);
         if (/[\uD800-\uDBFF]$/.test(s)) s = s.slice(0,-1);
         return plain(s,max);
     };
@@ -130,7 +130,7 @@ function slotBody(p, slot, ctx, warnings, basisCount, tpl) {
     });
     let card;
     if(ctx.doc.type==='moments'&&/^card:[0-8]$/.test(slot)&&p.card){
-        card=momentsPayload({cards:[p.card]},[{tpl:tpl??(momentsCardTemplates.includes(p.card.tpl)?p.card.tpl:'cover')}]).cards[0];
+        card=momentsPayload({cards:[p.card]},[{tpl:tpl??(momentsCardTemplates.includes(p.card.tpl)?p.card.tpl:'cover')}],ctx).cards[0];
         if(!body.length){
             if(card.title)body.push({type:'heading',level:2,text:card.title});
             for(const value of [card.kicker,card.body,card.badge])if(value)body.push({type:'paragraph',text:value});
@@ -148,14 +148,14 @@ function draftPayload(p, ctx, warnings, basisCount) {
         let at=candidates.findIndex((x,n)=>!used.has(n)&&(x.slot===s.slot||x.section_key===s.key));
         if(at<0)at=candidates.findIndex((x,n)=>!used.has(n)&&contentSlot(ctx.doc.type,x.slot,x.title,n,x.section_key)===s.slot);
         let raw=at>=0?candidates[at]:null;
-        if(!raw&&s.slot==='caption'&&p.caption!==undefined)raw={title:s.title,blocks:[{type:'paragraph',text:plain(privateSafe(asText(p.caption)),2000)}]};
+        if(!raw&&s.slot==='caption'&&p.caption!==undefined)raw={title:s.title,blocks:[{type:'paragraph',text:plain(contentSafe(asText(p.caption),ctx),2000)}]};
         if(!raw)throw Error('incomplete draft');
         used.add(at);
         const part=slotBody(raw,s.slot,ctx,warnings,basisCount,s.tpl);
         return {section_key:s.key,slot:s.slot,title:plain(raw.title||s.title,200),...part};
     });
-    return privateSafe({...(p.title_suggestion?{title_suggestion:plain(asText(p.title_suggestion).slice(0,80),80)}:{}),sections,
-        ...(p.caption!==undefined?{caption:plain(asText(p.caption).slice(0,2000),2000)}:{})});
+    return contentSafe({...(p.title_suggestion?{title_suggestion:plain(asText(p.title_suggestion).slice(0,80),80)}:{}),sections,
+        ...(p.caption!==undefined?{caption:plain(asText(p.caption).slice(0,2000),2000)}:{})},ctx);
 }
 
 function slottedText(payload) {
@@ -464,7 +464,7 @@ export async function filterAi(parsed, ctx, r) {
                 const p = normalizeContentPayload(ctx.action, object(raw.payload, "payload"), Array.isArray(raw.basis) ? raw.basis.length : 0,ctx.textFormat);
                 let payload;
                 if (ctx.action === "moments-cards") {
-                    payload = momentsPayload(p,ctx.public.slots);
+                    payload = momentsPayload(p,ctx.public.slots,ctx);
                 } else if(ctx.action === "draft") {
                     payload=draftPayload(p,ctx,warnings,Array.isArray(raw.basis)?raw.basis.length:0);
                 } else if (ctx.action === "outline") {
@@ -491,7 +491,7 @@ export async function filterAi(parsed, ctx, r) {
                     });}
                     if(p.title_suggestion)payload.title_suggestion=plain(asText(p.title_suggestion).slice(0,80),80);
                     if(payload.sections.length>30){const essential=payload.sections.filter(s=>required.includes(s.title));payload.sections=[...essential,...payload.sections.filter(s=>!required.includes(s.title)).slice(0,30-essential.length)];}
-                    payload=privateSafe(payload);
+                    payload=contentSafe(payload,ctx);
                 } else if (ctx.action === "section" || ctx.action === "rewrite") {
                     payload = {
                         ...ctx.action === "section" ? {
@@ -511,7 +511,7 @@ export async function filterAi(parsed, ctx, r) {
                         }
                         return true;
                     });
-                    if(ctx.action==='section')payload=privateSafe({...payload,...slotBody({...p,blocks:payload.blocks},ctx.target.slot,ctx,warnings,Array.isArray(raw.basis)?raw.basis.length:0,ctx.public.tpl)});
+                    if(ctx.action==='section')payload=contentSafe({...payload,...slotBody({...p,blocks:payload.blocks},ctx.target.slot,ctx,warnings,Array.isArray(raw.basis)?raw.basis.length:0,ctx.public.tpl)},ctx);
                 } else if (ctx.action === "versions") {
                     object(p.versions, "versions");
                     payload = {
@@ -605,7 +605,7 @@ export async function filterAi(parsed, ctx, r) {
                 target_versions: item.target_versions
             } : {}
         };
-        suggestions.push(ctx.tool === "content" && ['moments-cards','draft','section','outline'].includes(ctx.action) ? privateSafe(suggestion) : suggestion);
+        suggestions.push(ctx.tool === "content" ? contentSafe(suggestion,{...ctx,privateNames:[...(ctx.privateNames||[]),...(suggestion.flags||[]).filter(x=>x.kind==='privacy').map(x=>x.quote)]}) : suggestion);
         warnings.push(...ownWarnings);
     }
     if (!suggestions.length && !warnings.length) warnings.push("未找到符合本次条件的建议，请调整资料后再试");

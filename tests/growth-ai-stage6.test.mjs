@@ -175,7 +175,7 @@ test("YX6AI 批量部分模型失败只计成功者、全部失败502且释放�
     });
     const key = crypto.randomUUID(), input = {
         batch_id: b.batch.id,
-        student_ids: s.students
+        student_ids: s.students, fresh:true
     };
     ok(await ai(s, "report/batch-draft", input, key), 502);
     assert.equal(s.f.db.raw.prepare("SELECT COUNT(*) n FROM ai_quota_holds WHERE tenant_id=? AND status='held'").get(s.t.id).n, 0);
@@ -422,7 +422,7 @@ test("YX6AI 生成中停用或关模块不计次、恢复会话后可重试", ()
             } ]
         };
     });
-    assert.equal(ok(await ai(s, "report/batch-draft", input), 404).code, "not_found");
+    assert.equal(ok(await ai(s, "report/batch-draft", {...input,fresh:true}), 404).code, "not_found");
     assert.equal(s.f.db.raw.prepare("SELECT used FROM ai_quota_daily WHERE tenant_id=? AND tier='fast'").get(s.t.id).used, 2);
 }));
 

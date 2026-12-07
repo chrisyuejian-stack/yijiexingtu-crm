@@ -2,7 +2,7 @@ import {v2Text} from './plan-v2-text.js';
 import {fail,randomId,now} from './core.js';
 import {planText} from './plan-document.js';
 import {convertV1,v2Modules} from './plan-v2-convert.js';
-import {readBrief,versionConflict} from './plan-v2-operations.js';
+import {readBrief,versionConflict,currentSafe,planContextQuotes} from './plan-v2-operations.js';
 import {readProspect} from './plan-prospects.js';
 import {structuralReferences} from './plan-v2-references.js';
 import {cardFields,cardBefore,applyCard} from './plan-v2-cards.js';
@@ -13,12 +13,6 @@ const plain=v=>String(v??'').replace(/\*\*|==|\[\[|\]\]/g,'');
 const stripMoney=value=>{if(Array.isArray(value))return value.map(stripMoney);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!['snapshot','stage_snapshot','legacy_range','computed','amount','amount_cents','manual_unit_price','unit_price','quoted_unit_price','pricing','price_cents','price_tbd','budget_cap','discount','ratio_bps'].includes(k)).map(([k,x])=>[k,stripMoney(x)]));return value;};
 const moneyWords=value=>typeof value==='string'&&/(?:[¥￥$€£]\s*[0-9零〇一二两三四五六七八九十百千万]|(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+)\s*(?:万?元|千元|万美元|美元|英镑|欧元|块钱|人民币)|(?:预算|费用|总价|单价|优惠|收费|价格)\s*(?:(?:约|为|是|不超过|上限|控制在|人民币|[:：])\s*)*[0-9零〇一二两三四五六七八九十百千万]+)/u.test(value.normalize('NFKC'))||Array.isArray(value)&&value.some(moneyWords)||value&&typeof value==='object'&&Object.values(value).some(moneyWords);
 const labels={basic:'基本信息',assessment:'学员测评',strategy:'学习策略',path:'阶段安排',timeline:'关键节点',courses:'课程安排',teachers:'师资说明',fees:'费用说明',goals:'学习目标',photos:'照片页说明',about:'机构介绍'};
-function currentSafe(value,names){
- if(Array.isArray(value))return value.map(x=>currentSafe(x,names));
- if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!/(?:phone|parent_name|secret|token|contact|source_lead|student_id|student_name|consultant_id|photo_image|cover_image)/i.test(k)&&!['computed','style','applied_suggestion_ids','snapshot','stage_snapshot'].includes(k)).map(([k,x])=>[k,currentSafe(x,names)]));
- if(typeof value==='string'){let out=value;for(const name of names.filter(x=>x&&x.length>1))out=out.replaceAll(name,'同学');return out.replace(/(?:\+?86[- ]?)?1[3-9]\d{9}/g,'[电话已隐去]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,'[邮箱已隐去]').replace(/(?:就读于|就读|学校是|目前在)[\p{Script=Han}A-Za-z0-9·（）()]{2,30}(?:小学|中学|高中|学校|学院|大学)/gu,'[就读学校已隐去]');}
- return value;
-}
 export async function planV2AiContext(r,action,input,user,env,tenant){
  const id=v2Text(input.plan_id,'plan_id',100,false),row=await r.planGet(id);if(!row)fail(404,'不存在','not_found');
  if(row.signed_revision_id||['signed','archived'].includes(row.status))fail(409,'请复制成新方案后生成修改建议','invalid_state');
@@ -30,11 +24,12 @@ export async function planV2AiContext(r,action,input,user,env,tenant){
  if(brief&&input.brief_version!==brief.version)versionConflict(brief);
  const original=action==='brief'?brief.text:action==='fill-from-consult'?v2Text(input.consult??'','consult',20000,true):brief?.text||'';
  if(action==='brief'&&!original.trim()&&!instruction.trim())fail(422,'请先描述学员情况或修改要求','validation_failed');
- const catalog=await r.aiCatalog(row.student_id,row.source_lead_id),workspace=await r.planWorkspace({courses:catalog.courses.map(x=>x.id),stages:catalog.stages.map(x=>x.id),teachers:doc.modules.teachers.groups.flatMap(x=>x.members.map(t=>t.teacher_id)).filter(Boolean)}),elements=await r.planElements(row.id),registry=await r.planV2Elements(row.id),prospect=await readProspect(env,tenant,row),names=[context.student?.name,doc.modules.basic.student_name,prospect?.name,prospect?.parent_name];
+ const facts=await r.planAiFacts(row.student_id,row.source_lead_id);const catalog=await r.aiCatalog(row.student_id,row.source_lead_id),workspace=await r.planWorkspace({courses:catalog.courses.map(x=>x.id),stages:catalog.stages.map(x=>x.id),teachers:[...new Set([...doc.modules.teachers.groups.flatMap(x=>x.members.map(t=>t.teacher_id)).filter(Boolean),...facts.teachers.map(x=>x.id)])]}),elements=await r.planElements(row.id),registry=await r.planV2Elements(row.id),prospect=await readProspect(env,tenant,row),names=[catalog.student?.name,catalog.lead?.name,context.student?.name,doc.modules.basic.student_name,prospect?.name,prospect?.parent_name];
+ const contextQuotes=await planContextQuotes(r,row,env,tenant,{catalog,prospect,facts});
  const started=now(),references=await structuralReferences(r,{...doc,id:row.id});
  const promptPlan=currentSafe(doc,names);promptPlan.modules.photos={visible:false,pages:[]};
  for(const line of promptPlan.modules.courses.lines){const original=doc.modules.courses.lines.find(x=>x.line_id===line.line_id);line.quoted_unit_price=original?.snapshot?.pricing?.amount_cents==null?null:original.snapshot.pricing.amount_cents/100;}
- return {v2:true,tool:'plan',action,input,row,doc,context,catalog,workspace,elements,registry,scope,original,instruction,rawSources:{brief:original,instruction,plan:JSON.stringify(doc.modules)},target:{plan_id:id,doc_version:2,base_version:row.version,...brief?{brief_version:brief.version}:{},scope},refs:{},warnings:[],reference_audit:{hashes:references.audit,summary_version:1,count:references.audit.length,duration_ms:now()-started},public:{plan:promptPlan,brief:currentSafe(original,names),instruction:currentSafe(instruction,names),scope,action,courses:catalog.courses.filter(x=>x.active).map(x=>({id:x.id,...JSON.parse(x.doc_json),price_cents:x.price_cents})),stage_types:catalog.stages.filter(x=>x.active).map(x=>({id:x.id,...JSON.parse(x.doc_json)})),structural_references:references.structural_references}};
+ return {v2:true,tool:'plan',action,input,row,doc,context,catalog,teacherLibrary:facts.teachers,workspace,elements,registry,scope,original,instruction,rawSources:{brief:original,instruction,plan:JSON.stringify(doc.modules)},target:{plan_id:id,doc_version:2,base_version:row.version,...brief?{brief_version:brief.version}:{},scope},refs:{},warnings:[],reference_audit:{hashes:references.audit,summary_version:1,count:references.audit.length,duration_ms:now()-started},public:{context_quotes:contextQuotes,lead:currentSafe(catalog.lead,names),student:currentSafe(catalog.student?{...catalog.student,age:catalog.student.birth_year?Number(doc.meta.start_month.slice(0,4))-catalog.student.birth_year:null}:null,names),prospect:currentSafe(prospect?{notes:prospect.notes}:null,names),followups:currentSafe(facts.followups,names),calendar:currentSafe(catalog.settings.calendar||{items:[]},names),stage_rules:currentSafe(catalog.settings.stage_rules||{rules:{}},names),teachers:currentSafe(facts.teachers,names),plan:promptPlan,brief:currentSafe(original,names),instruction:currentSafe(instruction,names),scope,action,courses:catalog.courses.filter(x=>x.active).map(x=>({id:x.id,...JSON.parse(x.doc_json),price_cents:x.price_cents})),stage_types:catalog.stages.filter(x=>x.active).map(x=>({id:x.id,...JSON.parse(x.doc_json)})),structural_references:references.structural_references}};
 }
 export function planV2Protocol(ctx){
  return '仅返回JSON对象 {"suggestions":[{"payload":{"intent":"fill|adjust|mixed","variant":"A","cards":[]}}]}。每组最多60卡，最多3组互斥配课方案。仅给建议，不写业务。'+
@@ -83,14 +78,14 @@ export async function filterPlanV2(parsed,ctx){
     if(card.after.some(score=>score.value!==null&&!existing.some(old=>old.id===score.id&&old.label===score.label&&old.value===score.value&&old.max===score.max)&&(!verified||!quote.includes(score.label)||!numberQuoted(quote,score.value)||!numberQuoted(quote,score.max))))continue;
    }
    if(card.entity_type==='teacher'){
-    const available=JSON.stringify(ctx.doc.modules.teachers.groups)+'\n'+ctx.original+'\n'+ctx.instruction+'\n'+JSON.stringify(ctx.context.teachers||[]);
+    const available=JSON.stringify(ctx.doc.modules.teachers.groups)+'\n'+ctx.original+'\n'+ctx.instruction+'\n'+JSON.stringify([...(ctx.context.teachers||[]),...(ctx.teacherLibrary||[])]);
     const after=card.op==='add'?card.after:{[card.field]:card.after};
     if(['name','title'].some(k=>after[k]&&typeof after[k]==='string'&&!available.includes(after[k])))continue;
     const claims=String(after.introduction||'').match(/\d+\s*(?:年|届|次|项|位|名)|博士|硕士|教授|副教授|国家级|金奖|银奖|冠军|一等奖|二等奖/g)||[];
     if(claims.some(value=>!available.includes(value)))continue;
    }
-   if(card.entity_type==='teacher'&&!verified&&card.op==='update'&&['name','title'].includes(card.field)&&JSON.stringify(card.after)!==JSON.stringify(card.before)&&!ctx.context.teachers?.some(x=>x.name===card.after))continue;
-   if(card.entity_type==='teacher'&&!verified&&['add'].includes(card.op)){card.after.name='';card.after.title='';card.after.introduction='';card.after.proposed=true;}
+   if(card.entity_type==='teacher'&&!verified&&card.op==='update'&&['name','title'].includes(card.field)&&JSON.stringify(card.after)!==JSON.stringify(card.before)&&![...(ctx.context.teachers||[]),...(ctx.teacherLibrary||[])].some(x=>x.name===card.after||x.title===card.after))continue;
+   if(card.entity_type==='teacher'&&!verified&&['add'].includes(card.op)&&!ctx.teacherLibrary?.some(x=>x.name===card.after.name)){card.after.name='';card.after.title='';card.after.introduction='';card.after.proposed=true;}
    const next=structuredClone(candidate);applyCard(next,card);prepareV2(next,ctx.doc,ctx.workspace,ctx.elements,ctx.registry,ctx.doc.style,true);candidate=next;cards.push(card);ids.add(card.card_id);changes.add(change);
   }catch{continue;}}
   const keptModelCards=cards.length;if(keptModelCards<p.cards.length)warnings.push('部分修改仍需手工处理，已保留本次可用建议。');
@@ -104,7 +99,8 @@ export async function filterPlanV2(parsed,ctx){
   if(!cards.length)continue;
   try{
    const normalized=prepareV2(candidate,ctx.doc,ctx.workspace,ctx.elements,ctx.registry,ctx.doc.style,true),check=checkV2(normalized.doc,ctx.context,JSON.parse(ctx.row.manifest_json),ctx.workspace,ctx.terms||[]);
-   if(check.blocking.some(x=>['ad_law_terms','over_budget'].includes(x.code))){warnings.push('部分建议未通过内容或预算检查，已保留其他可用建议。');continue;}
+   if(check.blocking.some(x=>x.code==='ad_law_terms')){warnings.push('部分建议未通过内容或预算检查，已保留其他可用建议。');continue;}
+   if([...check.blocking,...check.warnings].some(x=>x.code==='over_budget'))warnings.push('建议配课总价超出设定预算，采用后可微调课时数');
    const modules=new Set(cards.map(c=>c.module)),completion={text:['basic','assessment','strategy','goals','timeline'].some(x=>modules.has(x))?'complete':'not_requested',path:modules.has('path')?'complete':p.cards.some(c=>c?.module==='path')||ctx.scope==='auto'&&ctx.action==='brief'?'partial':'not_requested',courses:modules.has('courses')?(cards.some(c=>c.entity_type==='course_line'&&c.op==='add'&&(!c.after.frequency_text||Object.values(c.after.qty||{}).some(v=>v===null)))?'partial':'complete'):p.cards.some(c=>c?.module==='courses')||ctx.scope==='auto'&&ctx.action==='brief'?'partial':'not_requested'};
    if(completion.path==='partial'||completion.courses==='partial')warnings.push('阶段或课程建议尚未完整生成，可补充情况后再试。');
    if(normalized.doc.computed.issues.unpriced)warnings.push('有自由课程需要填写单价，或由顾问明确选择价格另议。');

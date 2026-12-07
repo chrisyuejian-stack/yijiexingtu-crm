@@ -198,7 +198,7 @@ export async function growthAiBatch(req, env, resolved, u, p, config, provider) 
     if (!requested.length) invalid("请选择学生", "student_ids");
     const batch = await r.growthBatch(text(d.batch_id, "batch_id", 100, false));
     if (!batch) fail(404, "不存在", "not_found");
-    const reports = await r.growthBatchReports(batch.id), selected = requested.map(id => reports.find(x => x.student_id === id));
+    const reports = await r.growthBatchReports(batch.id,true), selected = requested.map(id => reports.find(x => x.student_id === id));
     if (selected.some(x => !x || u.roles.includes("teacher") && x.teacher_id !== u.teacher_id)) fail(404, "不存在", "not_found");
     for (const row of selected) permission(u, p, {
         tool: "report",
@@ -211,7 +211,10 @@ export async function growthAiBatch(req, env, resolved, u, p, config, provider) 
     if (old && (old.request_hash !== hash || old.path !== path)) fail(422, "幂等键内容不同", "idempotency_mismatch");
     if (old?.status === "done") return json(await r.aiReplay(old));
     if (old?.status === "pending" && old.deadline_at > now()) fail(409, "请求仍在处理", "in_progress");
-    const eligible = selected.filter(x => x.progress === "not_started"), skipped = selected.filter(x => x.progress !== "not_started").map(x => ({
+    if(d.fresh!==undefined&&typeof d.fresh!=='boolean')invalid('fresh须为布尔值','fresh');
+    const canDraft=x=>x.progress==='not_started'||x.status==='draft'&&['progress','focus','home_practice','teacher_note'].every(k=>{const v=JSON.parse(x.doc_json).texts?.[k];return Array.isArray(v)?!v.some(t=>String(t).trim()):!String(v||'').trim();});
+    const cached=selected.filter(x=>canDraft(x)&&x.pending_suggestion&&d.fresh!==true);
+    const eligible = selected.filter(x => canDraft(x)&&!cached.includes(x)), skipped = selected.filter(x => !canDraft(x)).map(x => ({
         student_id: x.student_id,
         report_id: x.id,
         reason: "already_started"
@@ -219,6 +222,8 @@ export async function growthAiBatch(req, env, resolved, u, p, config, provider) 
         timeZone: "Asia/Shanghai"
     }), limit = config[tier + "_limit"], model = config[tier + "_model"];
     if (eligible.length && (!model || !env.DEEPSEEK_API_KEY && typeof env.AI_PROVIDER !== "function")) fail(503, "请先配置AI", "configuration_missing");
+    const reused=cached.map(x=>({student_id:x.student_id,report_id:x.id,suggestion_ids:[x.pending_suggestion.id],replayed:true}));
+    if(cached.length&&!eligible.length)return json({suggestions:cached.map(x=>x.pending_suggestion),processed:reused,skipped,warnings:[],usage:{tier,used_today:await r.aiDayUsed(date,tier),limit}});
     const parent = {
         id: old?.id || randomId("air"),
         user_id: u.id,
@@ -323,7 +328,8 @@ export async function growthAiBatch(req, env, resolved, u, p, config, provider) 
                             if (!parsed || !Array.isArray(parsed.suggestions) || parsed.suggestions.length > 20 || parsed.suggestions.some(x => !x || !x.payload || typeof x.payload !== "object" || Array.isArray(x.payload))) throw Error("format");
                             break;
                         } catch {
-                            if (attempt === 1 || parent.deadline_at-now()<30000) throw Error("AI_PROTOCOL_INVALID");
+                            if (attempt === 1 || parent.deadline_at-now()<12000) throw Error("AI_PROTOCOL_INVALID");
+                            messages.push({role:'assistant',content:String(result.content||'').slice(0,4000)});
                             messages.push({
                                 role: "user",
                                 content: "请严格返回指定JSON"
@@ -357,7 +363,7 @@ export async function growthAiBatch(req, env, resolved, u, p, config, provider) 
             await r.growthAiAbort(parent, reserved.records, model, now());
             fail(live.status !== "active" || live.expires_at && Date.parse(live.expires_at + "T23:59:59+08:00") <= now() ? 403 : 404, "机构不可用", live.status !== "active" || live.expires_at && Date.parse(live.expires_at + "T23:59:59+08:00") <= now() ? "tenant_expired" : "not_found");
         }
-        const suggestions = [], processed = [], warnings = [];
+        const suggestions = cached.map(x=>x.pending_suggestion), processed = [...reused], warnings = [];
         for (const item of outcomes) {
             const row = eligible.find(x => x.student_id === item.record.student_id);
             if (item.error) skipped.push({
