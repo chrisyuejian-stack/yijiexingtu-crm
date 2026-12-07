@@ -104,8 +104,11 @@ test("#141：PWA 四枚官方图标 PNG 尺寸与魔数合法，三端 HTML Favi
     assert.ok(m, `${htmlPath} 包含 SVG favicon link`);
     const uri = m[1];
     assert.ok(uri.startsWith("data:image/svg+xml,"), htmlPath);
-    assert.ok(uri.length < 2850, `${htmlPath} favicon URI 长度受控 (${uri.length})`);
-    const decoded = decodeURIComponent(uri.slice("data:image/svg+xml,".length));
+    assert.doesNotMatch(uri, /#/, `${htmlPath} data:image/svg+xml URI 严禁含裸 #（会被浏览器作为 URL hash 截断）`);
+    assert.equal(new URL(uri).hash, "", `${htmlPath} favicon URI 不得产生 URL hash`);
+    assert.ok(uri.length < 2900, `${htmlPath} favicon URI 长度受控 (${uri.length})`);
+    const decoded = decodeURIComponent(new URL(uri).pathname.slice("image/svg+xml,".length));
+    assert.ok(decoded.endsWith("</svg>"), `${htmlPath} 解码后必须以 </svg> 完整闭合`);
     assert.match(decoded, /#11478F/i, htmlPath);
     assert.match(decoded, /#738ABE/i, htmlPath);
     assert.match(decoded, /#8B9191/i, htmlPath);
@@ -121,6 +124,9 @@ test("#141：PWA 四枚官方图标 PNG 尺寸与魔数合法，三端 HTML Favi
       /%23f4a85b|M16 6l2\.4 7\.6/i,
       `${f} 不应残留旧版 #2e2640/#f4a85b 四角星占位图标`,
     );
+    for (const m of text.matchAll(/data:image\/svg\+xml,[^"'\s)]+/g)) {
+      assert.doesNotMatch(m[0], /#/, `${f} 中的 data:image/svg+xml URI 严禁出现裸 #`);
+    }
   }
 });
 
@@ -186,6 +192,9 @@ test("#141：平台根登录显示官方星轨徽标，租户校区登录、家�
   const rootBrand = ctx.yxPlatformBrand(true);
   assert.equal(rootBrand.is_platform, true);
   assert.ok(rootBrand.logo?.startsWith("data:image/svg+xml,"));
+  assert.doesNotMatch(rootBrand.logo, /#/, "yxOfficialLogo() 严禁包含未编码的裸 #");
+  assert.equal(new URL(rootBrand.logo).hash, "");
+  assert.ok(decodeURIComponent(new URL(rootBrand.logo).pathname).endsWith("</svg>"));
   assert.match(decodeURIComponent(rootBrand.logo), /#11478F/i);
   assert.doesNotMatch(decodeURIComponent(rootBrand.logo), /<style|style=/i);
 
@@ -237,7 +246,11 @@ test("#141：平台控制台登录页与侧边栏品牌徽标、推广中心单�
 
   // 1) 控制台官方徽标与样式
   const loginBody = consoleJs.slice(consoleJs.indexOf("function login()"), consoleJs.indexOf("function setup("));
-  assert.match(consoleJs, /const CX_OFFICIAL_LOGO = "data:image\/svg\+xml,/);
+  const cxLogoMatch = consoleJs.match(/const CX_OFFICIAL_LOGO = "(data:image\/svg\+xml,[^"]+)"/);
+  assert.ok(cxLogoMatch, "CX_OFFICIAL_LOGO 定义存在");
+  assert.doesNotMatch(cxLogoMatch[1], /#/, "CX_OFFICIAL_LOGO 严禁含未编码的裸 #");
+  assert.equal(new URL(cxLogoMatch[1]).hash, "");
+  assert.ok(decodeURIComponent(new URL(cxLogoMatch[1]).pathname).endsWith("</svg>"));
   assert.match(consoleJs, /function cxLogoMark\(/);
   assert.match(loginBody, /cxLogoMark\("is-lg"\)/);
   assert.match(loginBody, /el\("h1", "平台控制台"\)/);

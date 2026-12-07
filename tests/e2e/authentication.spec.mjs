@@ -45,7 +45,18 @@ test('SCN-009 五类账号真实登录、首次改密、错误恢复和退出会
       expect(await h.actors.teacher.context.cookies()).toEqual([]);
       await teacher.goto('/login');
       await expect(teacher.locator('.yx-login.yx-login--root')).toBeVisible();
-      await expect(teacher.locator('.yx-login-logo img[src^="data:image/svg+xml,"]')).toBeVisible();
+      const logoImg = teacher.locator('.yx-login-logo img[src^="data:image/svg+xml,"]');
+      await expect(logoImg).toBeVisible();
+      await expect.poll(() => logoImg.evaluate((img) => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0)).toBe(true);
+      const faviconDecoded = await teacher.evaluate(() => new Promise((resolve) => {
+        const href = document.querySelector('link[rel="icon"]')?.getAttribute('href') || '';
+        if (!href || href.includes('#')) return resolve(false);
+        const im = new Image();
+        im.onload = () => resolve(im.naturalWidth > 0 && im.naturalHeight > 0);
+        im.onerror = () => resolve(false);
+        im.src = href;
+      }));
+      expect(faviconDecoded).toBe(true);
       await expect(teacher.locator('.loading')).toHaveCount(0);
       const r = await submitLogin('teacher','WrongLogin8Z');
       await h.acceptRejection('teacher',r,{statuses:[401],message:/手机号或密码不正确/,why:'专用虚构账号主动输入一次错误密码'});
