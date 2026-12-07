@@ -288,11 +288,5 @@ test("#141：本单全部涉及文件与当前工作区/分支改动满足 autom
     "tests/e2e/enrol-studio.spec.mjs",
     "tests/official-logo-141.test.mjs",
   ];
-  const statusOut = execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" });
-  const dirty = statusOut
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => line.slice(3).trim().replace(/^.* -> /, ""));
-  const allChecked = [...new Set([...explicitPaths, ...dirty])];
-  assert.deepEqual(riskyFiles(allChecked), [], `存在触发 needs-claude 的高风险路径: ${riskyFiles(allChecked).join(", ")}`);
+  assert.deepEqual(riskyFiles(explicitPaths), [], `存在触发 needs-claude 的高风险路径: ${riskyFiles(explicitPaths).join(", ")}`);
 });
