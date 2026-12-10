@@ -7201,3 +7201,191 @@ html .v-channel-portal .personal-content .v-lead-pill {
     background: color-mix(in srgb, var(--ui-page) 55%, var(--ui-panel));
   }
 }
+
+/* ==========================================================================
+   #164 · 暖纸磨砂一级/二级页面精细视觉对齐
+   原则：承接 #162 暖纸磨砂底座，所有强调色派生自机构白标 --theme，动效仅用位移与透明度。
+   ========================================================================== */
+
+/* 1. 今天页：暖纸磨砂指标卡与工坊入口层次 */
+.v-frame .v-metric {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 253, 249, 0.78);
+  border: 1px solid rgba(171, 151, 128, 0.28);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(42, 31, 62, 0.04), 0 8px 22px rgba(42, 31, 62, 0.05);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.v-frame .v-metric::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--theme, var(--ui-primary)) 45%, transparent);
+}
+.v-frame .v-metric.v-tone-bad::before { background: var(--ui-error); }
+.v-frame .v-metric.v-tone-warn::before { background: var(--ui-warning); }
+.v-frame .v-metric.v-tone-money::before { background: var(--theme, var(--ui-primary)); }
+.v-frame .v-metric-value strong {
+  font-family: var(--yx-serif, Georgia, serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+@media (hover: hover) {
+  .v-frame button.v-metric:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--theme, var(--ui-primary)) 40%, #dcd3c6);
+    box-shadow: 0 4px 12px rgba(42, 31, 62, 0.07), 0 12px 28px rgba(42, 31, 62, 0.07);
+  }
+}
+.v-frame .v-td-row {
+  border-radius: 10px;
+}
+@media (hover: hover) {
+  .v-frame .v-td-row:hover {
+    background: color-mix(in srgb, var(--theme, var(--ui-primary)) 5%, #fffdf9);
+  }
+}
+
+/* 2. 课表页：6 组柔和低饱和课程卡片色与暖纸网格层次 */
+.v-frame .v-c0 { --v-cat: #6a35b8; --v-cat-soft: #efe7f8; --v-cat-text: #4c2389; }
+.v-frame .v-c1 { --v-cat: #237a74; --v-cat-soft: #e1f1ef; --v-cat-text: #185854; }
+.v-frame .v-c2 { --v-cat: #8e2f8c; --v-cat-soft: #f6e6f4; --v-cat-text: #681f66; }
+.v-frame .v-c3 { --v-cat: #b86a12; --v-cat-soft: #fcefdc; --v-cat-text: #854b09; }
+.v-frame .v-c4 { --v-cat: #2f6390; --v-cat-soft: #e3edf6; --v-cat-text: #1f4566; }
+.v-frame .v-c5 { --v-cat: #3d7a3a; --v-cat-soft: #e6f2e3; --v-cat-text: #295727; }
+.ui-root.v-cal-pop {
+  background: rgba(255, 253, 249, 0.96);
+  border-color: rgba(171, 151, 128, 0.34);
+  box-shadow: 0 12px 32px rgba(42, 31, 62, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* 3. 学员与教师一二级页：左栏选中 3px 主题竖条、胶囊筛选与右侧头卡 3px 主题顶边 */
+.v-frame .v-split > .v-list {
+  background: rgba(255, 253, 249, 0.76);
+  border: 1px solid rgba(171, 151, 128, 0.25);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(42, 31, 62, 0.04), 0 8px 24px rgba(42, 31, 62, 0.05);
+}
+.v-frame .v-filter-chips > .v-filter-chip {
+  border-radius: 999px;
+  background: #f3ede4;
+  border: 1px solid rgba(171, 151, 128, 0.24);
+  color: var(--ui-secondary);
+}
+.v-frame .v-filter-chips > .v-filter-chip.is-on {
+  background: var(--theme, var(--ui-primary));
+  border-color: var(--theme, var(--ui-primary));
+  color: #fff;
+}
+.v-frame .v-list-row {
+  border-radius: 10px;
+}
+.v-frame .v-list-row.is-on {
+  background: color-mix(in srgb, var(--theme, var(--ui-primary)) 10%, #fffdf9);
+  box-shadow: inset 3px 0 0 var(--theme, var(--ui-primary));
+}
+.v-frame .v-detail-head {
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--theme, var(--ui-primary));
+}
+.v-frame .v-kpis .v-kpi strong {
+  font-family: var(--yx-serif, Georgia, serif);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. 招生线索：看板半透明暖纸列底与逾期 3px 红边高亮 */
+.v-frame .v-lead-col {
+  background: rgba(255, 253, 249, 0.56);
+  border: 1px solid rgba(171, 151, 128, 0.26);
+  border-radius: 16px;
+}
+.v-frame .v-lead-card {
+  background: #fffdf9;
+  border: 1px solid rgba(171, 151, 128, 0.28);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(42, 31, 62, 0.04);
+}
+.v-frame .v-lead-card.is-late,
+.v-frame .v-lead-card.is-overdue {
+  border-color: #efc8c1;
+  box-shadow: inset 3px 0 0 var(--ui-error);
+}
+.v-frame .v-lead-pill.is-on {
+  background: var(--theme, var(--ui-primary));
+  border-color: var(--theme, var(--ui-primary));
+  color: #fff;
+}
+
+/* 5. 财务月度四步结账概览条（#164） */
+.v-fin-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.v-fin-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(171, 151, 128, 0.28);
+  background: rgba(255, 253, 249, 0.78);
+  color: var(--ui-text);
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+  transition: transform 140ms ease;
+}
+button.v-fin-step { cursor: pointer; }
+.v-fin-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--theme, var(--ui-primary)) 12%, #fffdf9);
+  color: var(--theme, var(--ui-primary));
+}
+.v-fin-step.is-ok .v-fin-step-num { background: var(--ui-success-bg); color: var(--ui-success); }
+.v-fin-step.is-warn .v-fin-step-num { background: var(--ui-warning-bg); color: var(--ui-warning); }
+.v-fin-step-title { font-size: 12px; color: var(--ui-muted); }
+.v-fin-step-status { font-size: 14px; font-weight: 700; color: var(--ui-text); font-variant-numeric: tabular-nums; }
+.v-fin-step.is-ok .v-fin-step-status { color: var(--ui-success); }
+.v-fin-step.is-warn .v-fin-step-status { color: var(--ui-warning); }
+@media (hover: hover) {
+  button.v-fin-step:hover {
+    background: #fffdf9;
+    border-color: color-mix(in srgb, var(--theme, var(--ui-primary)) 45%, #dcd3c6);
+    transform: translateY(-1px);
+  }
+}
+@media (max-width: 860px) {
+  .v-fin-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 6. 机构设置左侧导航卡片化（保持 .c3-settings > nav 与 .is-hoisted 契约） */
+.v-frame .c3-settings > nav {
+  background: rgba(255, 253, 249, 0.76);
+  border: 1px solid rgba(171, 151, 128, 0.25);
+  border-radius: 14px;
+  padding: 8px;
+}
+.v-frame .c3-settings > nav > .ui-button[aria-current="page"] > .ui-button-face {
+  background: color-mix(in srgb, var(--theme, var(--ui-primary)) 11%, #fffdf9);
+  color: var(--theme, var(--ui-primary));
+  box-shadow: inset 3px 0 0 var(--theme, var(--ui-primary));
+  border-radius: 9px;
+}
+

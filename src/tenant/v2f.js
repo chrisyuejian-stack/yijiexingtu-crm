@@ -862,6 +862,27 @@
       );
       c.append(sumStrip);
     }
+    const steps = n("section", null, { class: "v-fin-steps", "aria-label": "月度结账进度" });
+    const stepItems = [
+      ["1", "课表销课", Number(data.pending_count || 0) === 0 ? "已清零" : "待销 " + data.pending_count + " 节", Number(data.pending_count || 0) === 0 ? "ok" : "warn", enabled("attendance") ? "todo-unchecked" : null],
+      ["2", "收款核对", "查看收款台账", "info", enabled("tuition") ? "finance-income" : null],
+      ["3", "教师课酬", money(data.teacher_pay_amount || 0), "info", enabled("teacher_pay") ? "finance-pay" : null],
+      ["4", "月结锁定", data.locked ? "已锁定" : "待锁定", data.locked ? "ok" : "warn", enabled("teacher_pay") ? "finance-pay" : null],
+    ];
+    for (const [num, title, status, tone, hash] of stepItems) {
+      const card = n(hash ? "button" : "div", null, {
+        class: "v-fin-step is-" + tone,
+        ...(hash ? { type: "button" } : {}),
+      });
+      card.append(
+        n("span", num, { class: "v-fin-step-num" }),
+        n("span", title, { class: "v-fin-step-title" }),
+        n("strong", status, { class: "v-fin-step-status" }),
+      );
+      if (hash) card.addEventListener("click", () => { location.hash = hash; });
+      steps.append(card);
+    }
+    c.append(steps);
     const ops = n("div", null, { class: "v-fin-ops" });
     for (const [label, v, hint] of [
       ["已发生课次", data.lesson_count, "已销课及计费缺勤"],
