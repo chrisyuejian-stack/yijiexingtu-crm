@@ -1372,3 +1372,17 @@ textarea.ui-control {
 .ui-field.ui-inner-pick {
   gap: 0;
 }
+
+/* Shared drawer skin: retain the existing flex sheet, scroll body and fixed footer. */
+.ui-overlay--drawer > .ui-sheet { background: #fffdf9; color: var(--ui-text); }
+.ui-overlay--drawer .ui-sheet-header { background: #fffdf9; border-bottom-color: #e4dccf; padding: 18px 24px; }
+.ui-overlay--drawer .ui-sheet-body { flex: 1; background: #f4efe8; }
+.ui-overlay--drawer .ui-sheet-body :is(.ui-panel, .ui-form-section, .v-fgroup, .fq-drawer-list) { background: #fffdf9; border: 1px solid #e4dccf; border-radius: 12px; padding: 16px; }
+.ui-overlay--drawer .ui-sheet-footer { background: #f3eee6; border-top-color: #e4dccf; padding: 16px 24px; }
+.ui-overlay--drawer .fq-drawer-list { display: grid; gap: 6px; }
+.ui-overlay--drawer .fq-drawer-row { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 9px; min-width: 0; }
+.ui-overlay--drawer .fq-drawer-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--theme, var(--ui-primary)) 7%, #fffdf9); }
+@media (max-width: 600px) {
+  .ui-overlay--drawer :is(.ui-sheet-header, .ui-sheet-body, .ui-sheet-footer) { padding: 16px; }
+  .ui-overlay--drawer .fq-drawer-row { flex-wrap: wrap; }
+}

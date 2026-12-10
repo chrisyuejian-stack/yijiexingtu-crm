@@ -15,6 +15,7 @@ export const creditTables = Object.fromEntries(
   }]),
 );
 export const backupTables = {
+  todo_snoozes:{tenant:true,pk:['tenant_id','user_id','item_key'],columns:['tenant_id','user_id','item_key','source_version','until_at','version','updated_at']},
   plan_prospects:{pk:['tenant_id','id'],columns:['tenant_id','id','data_enc','phone_last4','created_at','created_by'],tenant:true},
   ...creditTables,
   tenants: {

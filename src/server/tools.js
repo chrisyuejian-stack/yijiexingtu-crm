@@ -1,3 +1,4 @@
+import {todoApi} from './todo.js';
 import { withStudentSearchKeys } from "./student-search.js";
 import { VIEW_DEFAULTS } from "../shared/view.js";
 import { repo } from "./repo.js";
@@ -229,6 +230,7 @@ export async function toolsApi(req, env, t, user, policy, path, url, readBody) {
   )
     fail(403, "功能未开放");
   const r = repo(env, t.id);
+  if (['/api/todo/inbox','/api/todo/snooze'].includes(path)) return todoApi(req,r,user,policy,path,url,readBody,renewalSettings(policy.settings));
   if (!path.startsWith("/api/system-messages")) staff(user);
   if (path === "/api/followup-assignees" && req.method === "GET") {
     requireCan(user, policy, "followup", "read");
