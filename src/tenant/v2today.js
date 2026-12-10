@@ -34,14 +34,19 @@
     }
   };
   const snooze = (key) => {
+    const until = dateShift(todayBJ(), 1);
     try {
       const all = JSON.parse(localStorage.getItem(SNOOZE) || "{}"),
         day = todayBJ();
       for (const [k, d] of Object.entries(all)) if (d <= day) delete all[k];
-      all[key] = dateShift(day, 1);
+      all[key] = until;
       localStorage.setItem(SNOOZE, JSON.stringify(all));
     } catch {
       /* 浏览器不让存时，本次刷新前隐藏 */
+    }
+    // #162/#164：同步写入后端持久化稍后提醒（若当前键属于收件箱格式则静默同步，不阻塞本地隐藏）
+    if (typeof api === "function" && /^[a-z_]+:.+/.test(String(key || ""))) {
+      api("todo/snooze", "POST", { item_key: String(key), until }).catch(() => {});
     }
   };
   const ago = (iso) => {
