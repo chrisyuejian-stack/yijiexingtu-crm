@@ -885,6 +885,15 @@ function shell() {
       });
       list.append(b);
     }
+    if (globalThis.ChannelPwa?.canOfferManual?.()) {
+      const installBtn = el("button", null, { type: "button", class: "v-more-item v-more-pwa" });
+      installBtn.append(UI.icon("download"), el("span", "安装到桌面"));
+      installBtn.addEventListener("click", async () => {
+        await sheet.close();
+        globalThis.ChannelPwa.openGuide();
+      });
+      list.append(installBtn);
+    }
     sheet.body.append(list);
   });
   tabbar.append(moreTab);
@@ -1997,6 +2006,7 @@ function applyTheme(color) {
         remember(fresh);
         if (fresh?.theme_color !== saved.theme_color) applyTheme(fresh.theme_color);
         Object.assign(brand, fresh);
+        if (fresh?.display_name) globalThis.ChannelPwa?.setName?.(fresh.display_name);
       }, () => {});
     } else {
       brand = await brandRequest;
@@ -2013,6 +2023,11 @@ function applyTheme(color) {
       if (!brand?.display_name && me.brand?.name) {
         brand = { ...(brand || {}), display_name: me.brand.name };
       }
+      const pwaSlug = base.replace(/^\/|\/$/g, "") || me.tenant_slug || "root";
+      globalThis.ChannelPwa?.mount?.({
+        slug: pwaSlug,
+        name: brand?.display_name || "艺界星途",
+      });
       if (me.user.roles.includes("parent") && typeof yxParentShell === "function") return yxParentShell();
       scheduleView = me.policy?.settings?.default_schedule_view || "calendar";
       shell();
@@ -8137,5 +8152,511 @@ if (
       notice("网络已恢复", "success");
     });
   }
+
+  // 顶部 PWA 安装提示栏（Issue #170）：按终端精准适配 iPhone/iPad、Android、微信/企业微信与桌面端。
+  (() => {
+    const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+    const DISMISS_PREFIX = "yjxt_pwa_dismiss:";
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    let deferredPrompt = null;
+    let installedNow = false;
+    let mounted = false;
+    let currentSlug = base.replace(/^\/|\/$/g, "") || "root";
+    let currentName = base === "/" ? "艺界星途" : "艺界星途";
+    let androidFallbackReady = false;
+    let androidTimer = null;
+
+    const svgEl = (tag, attrs = {}) => {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      return node;
+    };
+
+    const iosShareIcon = () => {
+      const svg = svgEl("svg", {
+        viewBox: "0 0 24 24",
+        width: "18",
+        height: "18",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "2",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        class: "v-pwa-svg",
+        "aria-hidden": "true",
+      });
+      svg.append(
+        svgEl("path", { d: "M12 3v12" }),
+        svgEl("path", { d: "M7.5 7.5 12 3l4.5 4.5" }),
+        svgEl("path", { d: "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" }),
+      );
+      return svg;
+    };
+
+    const iosAddHomeIcon = () => {
+      const svg = svgEl("svg", {
+        viewBox: "0 0 24 24",
+        width: "18",
+        height: "18",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "2",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        class: "v-pwa-svg",
+        "aria-hidden": "true",
+      });
+      svg.append(
+        svgEl("rect", { x: "3", y: "3", width: "18", height: "18", rx: "4" }),
+        svgEl("path", { d: "M12 8v8" }),
+        svgEl("path", { d: "M8 12h8" }),
+      );
+      return svg;
+    };
+
+    const isStandalone = () => {
+      try {
+        if (navigator.standalone === true) return true;
+        if (
+          typeof window.matchMedia === "function" &&
+          window.matchMedia(
+            "(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)",
+          ).matches
+        )
+          return true;
+      } catch {
+        // 忽略旧环境 matchMedia 异常
+      }
+      return false;
+    };
+
+    const isEligiblePage = () =>
+      typeof document !== "undefined" &&
+      !!document.body &&
+      /\/app(?:\/|$)/.test(location.pathname || "") &&
+      !/^\/(?:s|share)(?:\/|$)/.test(location.pathname || "") &&
+      !!document.querySelector('link[rel="manifest"]');
+
+    const dismissKey = () => DISMISS_PREFIX + (currentSlug || "root");
+
+    const isDismissed = () => {
+      try {
+        const raw = localStorage.getItem(dismissKey());
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.at !== "number") return false;
+        if (Date.now() - parsed.at < DISMISS_TTL_MS) return true;
+        localStorage.removeItem(dismissKey());
+      } catch {
+        // 禁用存储时按未关闭处理
+      }
+      return false;
+    };
+
+    const markDismissed = () => {
+      try {
+        localStorage.setItem(dismissKey(), JSON.stringify({ at: Date.now() }));
+      } catch {
+        // 忽略存储异常
+      }
+    };
+
+    const readEnvInfo = () => {
+      const ua = String(navigator?.userAgent || "");
+      const isWeChat = /MicroMessenger|WXWork|wxwork/i.test(ua);
+      const isInApp = !isWeChat && /QQ\/|Weibo|ByteLocale|Aweme|DingTalk/i.test(ua);
+      const isIpad =
+        /iPad/i.test(ua) ||
+        (/Macintosh/i.test(ua) && Number(navigator?.maxTouchPoints || 0) > 1);
+      const isIos = /iPhone|iPod/i.test(ua) || isIpad;
+      const isIosOther =
+        isIos && /CriOS|FxiOS|EdgiOS|OPiOS|UCBrowser|Quark|baiduboxapp/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      const isDesktop = !isIos && !isAndroid && window.innerWidth > 760;
+      return { ua, isWeChat, isInApp, isIpad, isIos, isIosOther, isAndroid, isDesktop };
+    };
+
+    const detectEnv = () => {
+      const info = readEnvInfo();
+      if (info.isWeChat) return "wechat";
+      if (info.isInApp) return "inapp";
+      if (info.isIos) return info.isIosOther ? "ios-other" : "ios-safari";
+      if (deferredPrompt) return "native";
+      if (info.isAndroid && androidFallbackReady) return "android-manual";
+      return null;
+    };
+
+    const labelName = () => {
+      if (base === "/") return "艺界星途";
+      return currentName || "艺界星途";
+    };
+
+    const copyCurrentUrl = async () => {
+      const url = location.href;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+          notice("链接已复制，请粘贴到系统浏览器打开", "success");
+          return true;
+        }
+      } catch {
+        // 回退到选区复制
+      }
+      try {
+        const tmp = el("textarea", url, {
+          class: "v-pwa-copy-tmp",
+          readonly: "",
+          "aria-hidden": "true",
+        });
+        document.body.append(tmp);
+        tmp.focus();
+        tmp.select();
+        const ok = document.execCommand?.("copy");
+        tmp.remove();
+        if (ok) {
+          notice("链接已复制，请粘贴到系统浏览器打开", "success");
+          return true;
+        }
+      } catch {
+        // 忽略回退失败
+      }
+      notice("请点击右上角菜单选择「在浏览器打开」");
+      return false;
+    };
+
+    const removeBanner = () => {
+      document.querySelectorAll("[data-pwa-banner]").forEach((node) => node.remove());
+    };
+
+    const clearAndroidTimer = () => {
+      if (androidTimer) {
+        clearTimeout(androidTimer);
+        androidTimer = null;
+      }
+    };
+
+    const triggerNativeInstall = async () => {
+      const promptEvent = deferredPrompt;
+      const invokePrompt = promptEvent && promptEvent["prompt"];
+      if (!promptEvent || typeof invokePrompt !== "function") {
+        openGuide("android-manual");
+        return;
+      }
+      deferredPrompt = null;
+      try {
+        await invokePrompt.call(promptEvent);
+        const choice = await promptEvent.userChoice;
+        if (choice?.outcome === "accepted") {
+          installedNow = true;
+          removeBanner();
+          notice("正在将「" + labelName() + "」安装到桌面…", "success");
+          return;
+        }
+      } catch {
+        // 用户取消或浏览器拒绝时静默降级
+      }
+      render();
+    };
+
+    const stepItem = (num, titleText, descText, badgeNode) => {
+      const row = el("div", null, { class: "v-pwa-step" });
+      const idx = el("span", String(num), { class: "v-pwa-step-num", "aria-hidden": "true" });
+      const body = el("div", null, { class: "v-pwa-step-body" });
+      const head = el("div", null, { class: "v-pwa-step-head" });
+      head.append(el("strong", titleText));
+      if (badgeNode) head.append(badgeNode);
+      body.append(head, el("p", descText));
+      row.append(idx, body);
+      return row;
+    };
+
+    const openGuide = (forceEnv) => {
+      const info = readEnvInfo();
+      const env = forceEnv || detectEnv() || (info.isIos ? "ios-safari" : info.isAndroid ? "android-manual" : "desktop-info");
+      if (env === "native" && deferredPrompt) {
+        void triggerNativeInstall();
+        return;
+      }
+      const name = labelName();
+      const isWechatLike = env === "wechat" || env === "inapp";
+      const sheet = UI.overlay({
+        title: isWechatLike ? "在系统浏览器打开并安装" : "将「" + name + "」添加到桌面",
+        kind: "modal",
+      });
+      sheet.element.classList.add("v-pwa-sheet");
+      const wrap = el("div", null, { class: "v-pwa-guide", "data-pwa-guide": env });
+
+      if (isWechatLike) {
+        wrap.append(
+          el("p", "当前处于内置浏览器，暂不支持直接添加到桌面。请按以下步骤切到系统浏览器：", {
+            class: "v-pwa-guide-lead",
+          }),
+          stepItem(
+            1,
+            "轻点右上角「···」菜单",
+            "在当前页面最右上角打开更多操作菜单。",
+            el("span", "···", { class: "v-pwa-badge" }),
+          ),
+          stepItem(
+            2,
+            "选择在系统浏览器打开",
+            info.isIos
+              ? "iPhone / iPad 请选择「在默认浏览器打开（Safari）」。"
+              : "安卓手机请选择「在浏览器打开」。",
+          ),
+          stepItem(
+            3,
+            "一键或分步安装到桌面",
+            "切到系统浏览器后，点击顶部提示即可把「" + name + "」放进手机桌面。",
+          ),
+        );
+        const actions = el("div", null, { class: "v-pwa-guide-actions" });
+        actions.append(
+          button("复制当前链接", () => void copyCurrentUrl(), "primary"),
+          button("我知道了", () => void sheet.close()),
+        );
+        wrap.append(actions);
+      } else if (env === "ios-safari") {
+        const shareBadge = el("span", null, { class: "v-pwa-badge v-pwa-badge-icon" });
+        shareBadge.append(iosShareIcon(), el("span", "分享"));
+        const addBadge = el("span", null, { class: "v-pwa-badge v-pwa-badge-icon" });
+        addBadge.append(iosAddHomeIcon(), el("span", "添加到主屏幕"));
+        wrap.append(
+          el("p", "只需 3 步，即可像原生 App 一样从主屏幕全屏秒开：", {
+            class: "v-pwa-guide-lead",
+          }),
+          stepItem(
+            1,
+            info.isIpad ? "轻点右上角地址栏旁的分享按钮" : "轻点底部工具栏的分享按钮",
+            info.isIpad
+              ? "在 iPad Safari 顶栏找到方框带向上箭头的分享图标。"
+              : "在 iPhone Safari 底部正中找到方框带向上箭头的分享图标。",
+            shareBadge,
+          ),
+          stepItem(
+            2,
+            "向下轻滑，点击「添加到主屏幕」",
+            "在弹出菜单中向上滑动一点即可看到带加号的方框图标。",
+            addBadge,
+          ),
+          stepItem(
+            3,
+            "点击右上角「添加」完成",
+            "桌面立即生成「" + name + "」图标，下次点击直接全屏进入。",
+            el("span", "添加", { class: "v-pwa-badge" }),
+          ),
+        );
+        const actions = el("div", null, { class: "v-pwa-guide-actions" });
+        actions.append(button("我知道了", () => void sheet.close(), "primary"));
+        wrap.append(actions);
+      } else if (env === "ios-other") {
+        const shareBadge = el("span", null, { class: "v-pwa-badge v-pwa-badge-icon" });
+        shareBadge.append(iosShareIcon(), el("span", "分享"));
+        wrap.append(
+          el("p", "在 iPhone / iPad 上推荐使用 Safari 添加到主屏幕，体验最稳定：", {
+            class: "v-pwa-guide-lead",
+          }),
+          stepItem(
+            1,
+            "尝试直接点地址栏分享按钮",
+            "iOS 16.4 及以上版本在当前浏览器地址栏右侧点分享 →「添加到主屏幕」。",
+            shareBadge,
+          ),
+          stepItem(
+            2,
+            "若未看到该选项，用 Safari 打开",
+            "点击下方按钮复制当前网址，粘贴到 Safari 打开后再点「分享 → 添加到主屏幕」。",
+          ),
+        );
+        const actions = el("div", null, { class: "v-pwa-guide-actions" });
+        actions.append(
+          button("复制当前链接", () => void copyCurrentUrl(), "primary"),
+          button("我知道了", () => void sheet.close()),
+        );
+        wrap.append(actions);
+      } else if (env === "android-manual") {
+        wrap.append(
+          el("p", "按以下 3 步将「" + name + "」安装到手机桌面，全屏运行更流畅：", {
+            class: "v-pwa-guide-lead",
+          }),
+          stepItem(
+            1,
+            "打开浏览器菜单",
+            "轻点浏览器右上角或底部的「⋮」或「≡」菜单按钮。",
+            el("span", "⋮ / ≡", { class: "v-pwa-badge" }),
+          ),
+          stepItem(
+            2,
+            "选择「安装应用」或「添加到主屏幕」",
+            "若未找到该选项，建议复制链接到 Chrome 或 Edge 浏览器打开。",
+          ),
+          stepItem(
+            3,
+            "确认安装",
+            "点击「安装 / 添加」后，桌面即会出现「" + name + "」快捷应用图标。",
+          ),
+        );
+        const actions = el("div", null, { class: "v-pwa-guide-actions" });
+        actions.append(
+          button("我知道了", () => void sheet.close(), "primary"),
+          button("复制链接", () => void copyCurrentUrl()),
+        );
+        wrap.append(actions);
+      } else {
+        wrap.append(
+          el("p", "在桌面 Chrome 或 Edge 浏览器中，点击地址栏右侧的「安装」图标即可将「" + name + "」安装为独立桌面应用。", {
+            class: "v-pwa-guide-lead",
+          }),
+        );
+        const actions = el("div", null, { class: "v-pwa-guide-actions" });
+        actions.append(button("我知道了", () => void sheet.close(), "primary"));
+        wrap.append(actions);
+      }
+      sheet.body.append(wrap);
+    };
+
+    const render = () => {
+      if (!mounted || installedNow || isStandalone() || !isEligiblePage() || isDismissed()) {
+        removeBanner();
+        return;
+      }
+      const env = detectEnv();
+      if (!env) {
+        removeBanner();
+        return;
+      }
+      const info = readEnvInfo();
+      const name = labelName();
+      let text = "";
+      let primaryLabel = "安装步骤";
+      let showCopy = false;
+      if (env === "wechat" || env === "inapp") {
+        text = "用系统浏览器打开，可将「" + name + "」装到手机桌面";
+        primaryLabel = "打开步骤";
+        showCopy = true;
+      } else if (env === "ios-safari") {
+        text = "将「" + name + "」添加到主屏幕，像 App 一样全屏秒开";
+        primaryLabel = "安装步骤";
+      } else if (env === "ios-other") {
+        text = "添加到主屏幕，随时全屏查课表与招生";
+        primaryLabel = "查看步骤";
+      } else if (env === "native") {
+        text = info.isDesktop
+          ? "将「" + name + "」安装为桌面应用，独立窗口更专注"
+          : "一键安装「" + name + "」到手机桌面，秒开更顺手";
+        primaryLabel = info.isDesktop ? "安装应用" : "一键安装";
+      } else {
+        text = "把「" + name + "」添加到手机桌面，打开更快";
+        primaryLabel = "安装步骤";
+      }
+
+      const bar = el("aside", null, {
+        class: "v-pwa-bar",
+        "data-pwa-banner": "",
+        "data-pwa-env": env,
+        role: "region",
+        "aria-label": "安装应用提示",
+      });
+      const inner = el("div", null, { class: "v-pwa-inner" });
+      const lead = el("div", null, { class: "v-pwa-lead" });
+      const iconBox = el("span", null, { class: "v-pwa-icon", "aria-hidden": "true" });
+      iconBox.append(UI.icon("download"));
+      lead.append(iconBox, el("span", text, { class: "v-pwa-text" }));
+
+      const actions = el("div", null, { class: "v-pwa-actions" });
+      if (showCopy) {
+        const copyBtn = el("button", "复制链接", {
+          type: "button",
+          class: "v-pwa-btn v-pwa-btn-ghost",
+        });
+        copyBtn.addEventListener("click", () => void copyCurrentUrl());
+        actions.append(copyBtn);
+      }
+      const primaryBtn = el("button", primaryLabel, {
+        type: "button",
+        class: "v-pwa-btn v-pwa-btn-primary",
+      });
+      primaryBtn.addEventListener("click", () => {
+        if (env === "native") void triggerNativeInstall();
+        else openGuide(env);
+      });
+      actions.append(primaryBtn);
+
+      const closeBtn = el("button", null, {
+        type: "button",
+        class: "v-pwa-close",
+        "aria-label": "关闭安装提示",
+        title: "14 天内不再提示",
+      });
+      closeBtn.append(UI.icon("close"));
+      closeBtn.addEventListener("click", () => {
+        markDismissed();
+        removeBanner();
+      });
+      actions.append(closeBtn);
+
+      inner.append(lead, actions);
+      bar.append(inner);
+
+      const existing = document.querySelector("[data-pwa-banner]");
+      if (existing) existing.replaceWith(bar);
+      else document.body.insertBefore(bar, document.body.firstChild);
+    };
+
+    const mount = (opts = {}) => {
+      mounted = true;
+      if (opts.slug) currentSlug = String(opts.slug);
+      if (opts.name) currentName = String(opts.name);
+      const info = readEnvInfo();
+      if (info.isAndroid && !info.isWeChat && !info.isInApp && !deferredPrompt && !androidFallbackReady) {
+        clearAndroidTimer();
+        androidTimer = setTimeout(() => {
+          androidTimer = null;
+          androidFallbackReady = true;
+          render();
+        }, 1500);
+      }
+      render();
+    };
+
+    const setName = (nextName) => {
+      if (!nextName || nextName === currentName) return;
+      currentName = String(nextName);
+      if (mounted) render();
+    };
+
+    const canOfferManual = () => {
+      if (installedNow || isStandalone() || !isEligiblePage()) return false;
+      const info = readEnvInfo();
+      return info.isIos || info.isAndroid || info.isWeChat || info.isInApp || !!deferredPrompt;
+    };
+
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        clearAndroidTimer();
+        render();
+      });
+      window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        installedNow = true;
+        clearAndroidTimer();
+        removeBanner();
+        notice("已安装到桌面，下次可直接点击图标打开", "success");
+      });
+    }
+
+    globalThis.ChannelPwa = {
+      mount,
+      setName,
+      refresh: render,
+      openGuide,
+      canOfferManual,
+      isStandalone,
+      detectEnv,
+    };
+  })();
 }
+
 
