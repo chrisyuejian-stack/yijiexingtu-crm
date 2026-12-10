@@ -25,12 +25,13 @@ test('#40 首次只登记0001–0028，旧表数据/结构不变，重复运行�
   await run(s);assert.deepEqual(s.writes,['bootstrap-0028']);assert.equal(s.backups,1);
  }finally{s.db.close();}
 });
-test('#40 按顺序仅执行新增DDL；真实0029/0030升级，哈希登记与重跑幂等',async()=>{
+test('#40 按顺序仅执行新增DDL；真实0029–0031升级，哈希登记与重跑幂等',async()=>{
  const s=fixture();try{
-  await run(s);const result=await run(s,all);assert.deepEqual(result.applied,[29,30]);assert.deepEqual(s.writes,['bootstrap-0028','migration-0029','migration-0030']);
+  await run(s);const result=await run(s,all);assert.deepEqual(result.applied,all.filter(m=>m.number>28).map(m=>m.number));assert.deepEqual(s.writes,['bootstrap-0028',...all.filter(m=>m.number>28).map(m=>'migration-'+String(m.number).padStart(4,'0'))]);
   assert.ok(s.db.prepare('PRAGMA table_info(lessons)').all().some(r=>r.name==='unit_minutes'));
   assert.ok(s.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='channels'").get());
-  await run(s,all);assert.equal(s.writes.length,3);
+  assert.ok(s.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='todo_snoozes'").get());
+  await run(s,all);assert.equal(s.writes.length,1+all.filter(m=>m.number>28).length);
  }finally{s.db.close();}
 });
 test('#40 临时测试迁移顺序执行，篡改已登记文件立即失败且无备份/写入',async()=>{
