@@ -1,3 +1,4 @@
+import {trialTenant} from './trial.js';
 import {rightsMatrix} from './role-rights.js';
 import {styleAssetPath,styleAssetsApi} from './style-assets.js';
 import {growthPath,growthApi} from './growth.js';
@@ -424,7 +425,7 @@ async function consoleApi(req, env, url) {
   return neutral404();
 }
 const tenantAuthenticatedApi = (path) =>
-    channelPath(path) || identityPath(path) || toolSettingsPath(path) || planPath(path) || contentPath(path) || aiPath(path) || growthPath(path) || styleAssetPath(path) ||
+    /^\/api\/trial\/(onboarding|demo(?:\/clear)?)$/.test(path) || channelPath(path) || identityPath(path) || toolSettingsPath(path) || planPath(path) || contentPath(path) || aiPath(path) || growthPath(path) || styleAssetPath(path) ||
     ["/api/read-batch", "/api/schedule-templates"].includes(path) ||
     /^\/api\/c[23]\//.test(path) ||
     /^\/api\/students\/[^/]+\/fixed-rules$/.test(path) ||
@@ -505,6 +506,7 @@ const tenantAuthenticatedApi = (path) =>
 const tenantHtmlRoutes = new Set([
       "/",
       "/login",
+      "/trial",
       "/app",
       "/app/",
       "/app/accounts",
@@ -580,6 +582,7 @@ async function tenantApi(req, env, resolved, url, context) {
   const channelResult = await channelsTenant(req, env, t, user, policy, path, url, body);
   if (channelResult !== undefined)
     return channelResult instanceof Response ? channelResult : json(channelResult);
+  const trialResult=await trialTenant(req,env,resolved,user,url);if(trialResult!==undefined)return trialResult;
   const identityResult = await identityTenant(req, env, resolved, user, policy, url);
   if (identityResult !== undefined) return identityResult;
   const styleAssetResult=await styleAssetsApi(req,env,resolved,user,policy,url);

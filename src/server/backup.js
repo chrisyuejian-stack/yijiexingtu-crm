@@ -248,8 +248,10 @@ export async function cleanupPromoUploads(env, at = now()) {
 }
 const worker = {
   async scheduled(controller, env, ctx) {
-    if (controller.cron === "0 19 * * *")
+    if (controller.cron === "0 19 * * *") {
+      try { await repo(env,null).trialPauseExpired(controller.scheduledTime); } catch { console.error("trial_expiry_failed"); }
       await startBackup(env, controller.scheduledTime);
+    }
     try {
       if (controller.cron === "*/5 * * * *") {
         await cleanupPromoUploads(env, controller.scheduledTime);

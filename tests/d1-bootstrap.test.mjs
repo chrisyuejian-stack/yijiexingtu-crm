@@ -60,12 +60,12 @@ test('#40 裁决：台账存在时不调用初始化探针，仍检查哈希与�
  }
  const empty=fixture();try{empty.db.exec(ledgerDDL);await assert.rejects(run(empty),/台账为空/);assert.equal(empty.queries.some(sql=>migrationProbes.some(p=>p.sql===sql)),false);assert.deepEqual(empty.writes,[]);}finally{empty.db.close();}
 });
-test('#109：0029基线可正常执行纯DDL迁移0030–0031',async()=>{
+test('#109：0029基线可正常执行纯DDL迁移0030–0032',async()=>{
  const s=fixture(29);try{
   const result=await migrate({store:s,files,log:()=>{}});
   assert.deepEqual(result.applied,files.filter(m=>m.number>29).map(m=>m.number));
   assert.deepEqual(s.writes,['bootstrap-0029',...files.filter(m=>m.number>29).map(m=>'migration-'+String(m.number).padStart(4,'0'))]);
-  const rows=ledger(s);assert.equal(rows.length,files.length);assert.equal(rows[29].source,'ci');assert.equal(rows.at(-1).number,31);
+  const rows=ledger(s);assert.equal(rows.length,files.length);assert.equal(rows[29].source,'ci');assert.equal(rows.at(-1).number,32);
   assert.ok(s.db.prepare('PRAGMA table_info(leads)').all().some(r=>r.name==='channel_id'));
   assert.ok(s.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='channels'").get());
   assert.ok(s.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='channel_messages'").get());
