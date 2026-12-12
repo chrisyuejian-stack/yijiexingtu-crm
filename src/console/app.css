@@ -905,3 +905,15 @@ label.yxo-radio input[type="radio"], label.yxo-check input[type="checkbox"] { mi
 .yxo-warn { color: #8a5413; background: #fdf3e2; padding: 8px 10px; border-radius: 6px; }
 .yxo-previews { grid-template-columns: repeat(4, 1fr); }
 .yxo-prev-page svg, .yxo-thumb svg { width: 100%; height: 100%; display: block; }
+
+/* Invite administration uses the existing console drawer and navigation. */
+.cx-trial-invites .cx-trial-table, .drawer .cx-trial-table { overflow-x: auto; max-width: 100%; }
+.cx-trial-table table { width: 100%; border-collapse: collapse; }
+.cx-trial-table td, .cx-trial-table th { padding: 12px; text-align: left; vertical-align: top; border-bottom: 1px solid #e2ddd5; }
+.cx-trial-invites button, .cx-trial-form button, .cx-trial-qr button { min-height: 44px; min-width: 44px; }
+.cx-trial-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cx-trial-form { display: grid; gap: 12px; }
+.cx-trial-form input, .cx-trial-form textarea { font-size: 16px; min-height: 44px; box-sizing: border-box; }
+.cx-trial-form input[type="checkbox"] { min-height: 24px; width: 24px; }
+.cx-trial-qr canvas { display: block; width: min(100%, 360px); height: auto; margin: 12px auto; }
+.cx-trial-url { overflow-wrap: anywhere; }

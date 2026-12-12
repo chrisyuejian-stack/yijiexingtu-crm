@@ -255,6 +255,7 @@ function shell() {
     ...(owner
       ? [
           ["tenants", "机构管理", (c) => tenants(c), true],
+          ["trial-invites", "邀请码", (c) => trialInvitesPage(c), false],
           ["subject-packs", "学科模板包", (c) => yxSubjectPacksPage(c), false],
           ["style-packs", "模板与风格包", (c) => yxStylePacksPage(c), false],
           ["ai", "AI 用量与每日上限", (c) => yxAiUsagePage(c), false],
@@ -2940,6 +2941,95 @@ async function yxAiUsagePage(c) {
   grid.append(left, right);
   c.append(grid);
 }
+
+// QR byte mode, error correction M. Versions 1–10 cover normal invitation URLs.
+// Reed–Solomon is generated locally; neither rendering nor downloading uses a service.
+function trialQrMatrix(value) {
+  const bytes=Array.from(new TextEncoder().encode(value)),specs=[null,[[1,26,16]],[[1,44,28]],[[1,70,44]],[[2,50,32]],[[2,67,43]],[[4,43,27]],[[4,49,31]],[[2,60,38],[2,61,39]],[[3,58,36],[2,59,37]],[[4,69,43],[1,70,44]]];
+  let version=1;
+  for(;version<=10;version++){const capacity=specs[version].reduce((s,[n,,d])=>s+n*d,0);if(4+(version<10?8:16)+bytes.length*8<=capacity*8)break;}
+  if(version>10)throw Error("注册链接过长，无法生成二维码，请复制链接");
+  const blocks=specs[version].flatMap(([n,t,d])=>Array.from({length:n},()=>({total:t,data:d}))),capacity=blocks.reduce((s,b)=>s+b.data,0),bits=[];
+  const put=(n,length)=>{for(let i=length-1;i>=0;i--)bits.push((n>>>i)&1);};
+  put(4,4);put(bytes.length,version<10?8:16);for(const b of bytes)put(b,8);
+  put(0,Math.min(4,capacity*8-bits.length));while(bits.length%8)bits.push(0);
+  const data=[];for(let i=0;i<bits.length;i+=8)data.push(bits.slice(i,i+8).reduce((a,b)=>a*2+b,0));
+  for(let i=0;data.length<capacity;i++)data.push(i%2?0x11:0xec);
+  const exp=new Array(512),log=new Array(256);let x=1;
+  for(let i=0;i<255;i++){exp[i]=x;log[x]=i;x<<=1;if(x&256)x^=0x11d;}for(let i=255;i<512;i++)exp[i]=exp[i-255];
+  const mul=(a,b)=>a&&b?exp[log[a]+log[b]]:0;let offset=0;
+  for(const b of blocks){b.words=data.slice(offset,offset+b.data);offset+=b.data;const count=b.total-b.data;let gen=[1];
+    for(let i=0;i<count;i++){const next=new Array(gen.length+1).fill(0);for(let j=0;j<gen.length;j++){next[j]^=gen[j];next[j+1]^=mul(gen[j],exp[i]);}gen=next;}
+    b.ecc=new Array(count).fill(0);for(const word of b.words){const factor=word^b.ecc.shift();b.ecc.push(0);for(let j=0;j<count;j++)b.ecc[j]^=mul(gen[j+1],factor);}
+  }
+  const stream=[];for(let i=0;i<Math.max(...blocks.map(b=>b.data));i++)for(const b of blocks)if(i<b.data)stream.push(b.words[i]);
+  for(let i=0;i<blocks[0].ecc.length;i++)for(const b of blocks)stream.push(b.ecc[i]);
+  const size=version*4+17,m=Array.from({length:size},()=>new Array(size).fill(null)),set=(x,y,v)=>m[y][x]=!!v;
+  for(const [cx,cy] of [[3,3],[size-4,3],[3,size-4]])for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const x=cx+dx,y=cy+dy,d=Math.max(Math.abs(dx),Math.abs(dy));if(x>=0&&y>=0&&x<size&&y<size)set(x,y,d!==2&&d!==4);}
+  const positions=[[],[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]][version];
+  for(const cy of positions)for(const cx of positions){if(m[cy][cx]!==null)continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);}
+  for(let i=8;i<size-8;i++){if(m[6][i]===null)set(i,6,i%2===0);if(m[i][6]===null)set(6,i,i%2===0);}
+  // M = format level 00, mask 0; BCH(15,5), then the mandated XOR mask.
+  const format=0x5412,bit=i=>(format>>>i)&1;
+  for(let i=0;i<=5;i++)set(8,i,bit(i));set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));for(let i=9;i<15;i++)set(14-i,8,bit(i));
+  for(let i=0;i<8;i++)set(size-1-i,8,bit(i));for(let i=8;i<15;i++)set(8,size-15+i,bit(i));set(8,size-8,true);
+  if(version>=7){let rem=version;for(let i=0;i<12;i++)rem=(rem<<1)^((rem>>>11)*0x1f25);const value=(version<<12)|rem;for(let i=0;i<18;i++){const a=size-11+i%3,b=Math.floor(i/3);set(a,b,(value>>>i)&1);set(b,a,(value>>>i)&1);}}
+  let index=0,up=true;for(let right=size-1;right>=1;right-=2){if(right===6)right=5;for(let row=0;row<size;row++){const y=up?size-1-row:row;for(let k=0;k<2;k++){const x=right-k;if(m[y][x]!==null)continue;const b=index<stream.length*8?(stream[index>>>3]>>>(7-(index&7)))&1:0;set(x,y,b^((x+y)%2===0));index++;}}up=!up;}
+  return m;
+}
+function trialQrCanvas(url) {
+  const matrix=trialQrMatrix(url),canvas=el("canvas",null,{width:"1024",height:"1024","aria-label":"邀请码二维码",role:"img"}),ctx=canvas.getContext("2d"),total=matrix.length+8,unit=Math.floor(1024/total),origin=Math.floor((1024-unit*total)/2)+4*unit;
+  ctx.fillStyle="#ffffff";ctx.fillRect(0,0,1024,1024);ctx.fillStyle="#1b1528";
+  matrix.forEach((row,y)=>row.forEach((dark,x)=>{if(dark)ctx.fillRect(origin+x*unit,origin+y*unit,unit,unit);}));return canvas;
+}
+async function trialInvitesPage(c,offset=0) {
+  if(admin.role!=="owner")return;
+  const data=await api("ops/trial-invites?offset="+offset);
+  cxTop("邀请码",[],[button("新建邀请码",()=>trialInviteEditor(c))]);
+  c.replaceChildren();c.classList.add("cx-trial-invites");
+  c.append(el("p","停用邀请码只阻止新的开通，已开通机构不受影响。"));
+  const table=el("table"),head=el("tr");for(const label of ["邀请码","试用 / 用量","到期日","状态","备注","操作"])head.append(el("th",label));table.append(head);
+  for(const row of data.items){const tr=el("tr"),ops=el("td",null,{class:"cx-trial-actions"});
+    for(const value of [row.code,row.trial_months+" 个月 · "+row.used_count+" / "+row.use_limit,row.code_expires_at,row.enabled?"启用":"停用",row.note])tr.append(el("td",value));
+    ops.append(button("编辑",()=>trialInviteEditor(c,row)),button(row.enabled?"停用":"启用",async()=>{
+      try{await api("ops/trial-invites/"+row.id,"PATCH",{version:row.version,enabled:!row.enabled});await trialInvitesPage(c,offset);}
+      catch(e){if(e.code==="version_conflict"){notice("记录已修改，请刷新");if(e.details?.latest)trialInviteEditor(c,e.details.latest);else await trialInvitesPage(c,offset);}else throw e;}
+    }),button("已开通机构",()=>trialInviteTenants(c,row)),button("二维码",()=>trialInviteQr(row)));
+    tr.append(ops);table.append(tr);
+  }
+  if(!data.items.length)c.append(el("p","还没有邀请码"));else{const scroll=el("div",null,{class:"cx-trial-table"});scroll.append(table);c.append(scroll);}
+  const pages=el("div",null,{class:"cx-trial-actions"});if(offset>0)pages.append(button("上一页",()=>trialInvitesPage(c,Math.max(0,offset-50))));if(offset+50<data.total)pages.append(button("下一页",()=>trialInvitesPage(c,offset+50)));c.append(pages);
+}
+function trialInviteEditor(c,row) {
+  const {panel,close}=drawer(row?"编辑邀请码":"新建邀请码"),form=el("form",null,{class:"cx-trial-form"});
+  if(row)form.append(el("p","邀请码："+row.code));
+  const ranges={trial_months:["试用月数",1,1,3],use_limit:["开通上限",100,1,5000],fast_budget:["快速终身次数",30,1,100],deep_budget:["深度终身次数",8,0,20],fast_daily:["快速每日次数",10,1,20],deep_daily:["深度每日次数",3,0,5],staff_seat_limit:["员工席位",5,1,20],student_seat_limit:["学员席位",50,0,200]};
+  for(const [key,[label,value,min,max]] of Object.entries(ranges)){const input=field(form,label,key,row?.[key]??value,"number");input.min=min;input.max=max;input.step=1;}
+  const bj=at=>new Date(at+8*3600000).toISOString().slice(0,10),expiry=field(form,"邀请码到期日","code_expires_at",row?.code_expires_at||bj(Date.now()+30*86400000),"date");expiry.max=bj(Date.now()+366*86400000);
+  const note=field(form,"备注（仅控制台显示）","note",row?.note||"","textarea",false);note.maxLength=200;
+  const enabled=field(form,"启用","enabled","","checkbox",false);enabled.checked=row?!!row.enabled:true;
+  submit(form,"保存邀请码",async d=>{
+    const payload={note:d.note,code_expires_at:d.code_expires_at,enabled:enabled.checked};for(const key of Object.keys(ranges))payload[key]=Number(d[key]);if(row)payload.version=row.version;
+    try{const saved=await api("ops/trial-invites"+(row?"/"+row.id:""),row?"PATCH":"POST",payload);close();await trialInvitesPage(c);if(!row)trialInviteQr(saved);}
+    catch(e){if(e.code==="version_conflict"){close();notice("记录已修改，请刷新");if(e.details?.latest)trialInviteEditor(c,e.details.latest);else await trialInvitesPage(c);}else throw e;}
+  });panel.append(form);
+}
+function trialInviteQr(row) {
+  const {panel}=drawer("邀请码 "+row.code);
+  if(!row.url){panel.append(el("p","注册链接尚不可用"));return;}
+  const canvas=trialQrCanvas(row.url);panel.classList.add("cx-trial-qr");panel.append(canvas,el("p",row.url,{class:"cx-trial-url"}),button("复制链接",async()=>{await navigator.clipboard.writeText(row.url);notice("已复制");}),button("下载 PNG",()=>{
+    const a=el("a",null,{download:"邀请码-"+row.code+".png",href:canvas.toDataURL("image/png")});a.click();
+  }));
+}
+async function trialInviteTenants(c,row,offset=0) {
+  const data=await api("ops/trial-invites/"+row.id+"/tenants?offset="+offset),{panel,close}=drawer("已开通机构 · "+row.code),table=el("table"),head=el("tr");
+  for(const label of ["机构","代号","状态","试用到期","手机尾号","开通时间","引导进度"])head.append(el("th",label));table.append(head);
+  const steps={brand:"确认品牌",enrol:"看示例",material:"试一次 AI",done:"完成"};
+  for(const item of data.items){const tr=el("tr");for(const value of [item.name,item.slug,item.status,item.expires_at,String(item.phone_last4||"").slice(-4),bjt(item.created_at),steps[item.step]||"—"])tr.append(el("td",value));table.append(tr);}
+  const scroll=el("div",null,{class:"cx-trial-table"});scroll.append(table);panel.append(scroll);if(!data.items.length)panel.append(el("p","尚未开通机构"));
+  if(offset>0)panel.append(button("上一页",()=>{close();return trialInviteTenants(c,row,Math.max(0,offset-50));}));if(data.next_offset!==null&&data.next_offset!==undefined)panel.append(button("下一页",()=>{close();return trialInviteTenants(c,row,data.next_offset);}));
+}
+
 
 // 推广中心改版（控制台）：内容列表、合作课跟进、发布向导、控制台账号。
 // 只调用既有推广与账号接口；金额为整数元；时间按北京时间显示。
