@@ -10,6 +10,7 @@ test('SCN-009 五类账号真实登录、首次改密、错误恢复和退出会
   const submitLogin = async (role, password = m.loginAccounts[role === 'teacherPeer' ? 'teacher' : role].password) => {
     const p = h.actors[role].page;
     await p.goto(`/${m.slug}/login`);
+    await expect(p.locator(".yx-login-form").getByText("第一次登录请使用机构发给你的初始密码，登录后需要修改。忘记密码请联系机构老师。",{exact:true})).toBeVisible();
     await p.getByLabel('手机号',{exact:true}).fill(m.loginAccounts[role === 'teacherPeer' ? 'teacher' : role].phone);
     await p.getByLabel('密码',{exact:true}).fill(password);
     const [r] = await Promise.all([
@@ -45,6 +46,8 @@ test('SCN-009 五类账号真实登录、首次改密、错误恢复和退出会
       expect(await h.actors.teacher.context.cookies()).toEqual([]);
       await teacher.goto('/login');
       await expect(teacher.locator('.yx-login.yx-login--root')).toBeVisible();
+      await expect(teacher.locator('.yx-login-form').getByText('忘记密码？请联系机构主管在“账号与权限”里重置。',{exact:true})).toBeVisible();
+      await expect(teacher.locator('script[src*="challenges.cloudflare.com"],.challenge,.yx-challenge')).toHaveCount(0);
       const logoImg = teacher.locator('.yx-login-logo img[src^="data:image/svg+xml,"]');
       await expect(logoImg).toBeVisible();
       await expect.poll(() => logoImg.evaluate((img) => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0)).toBe(true);
