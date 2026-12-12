@@ -490,6 +490,7 @@
   async function trialGuide(c) {
     if (!me.user.roles.includes("supervisor")) return;
     const host=n("section",null,{class:"v-trial-guide","data-trial-guide":""});
+    host.hidden=true;
     c.prepend(host);
     const slug=base.split("/").filter(Boolean)[0]||"root",key="yjxt_onboarding:"+slug,clearKey="yjxt_trial_cleared:"+slug;
     const names={brand:"确认品牌",enrol:"看示例",material:"试一次 AI",done:"完成"};
@@ -517,7 +518,7 @@
       }
     };
     function render(){
-      host.replaceChildren();if(!state?.is_trial)return;
+      host.replaceChildren();if(!state?.is_trial)return;host.hidden=false;
       if(state.step==="done"&&state.completed_at&&!showDone){host.remove();return;}
       host.dataset.trialStep=state.step;host.setAttribute("aria-busy",String(working));
       const top=n("div",null,{class:"v-trial-guide-top"}),progressList=n("ol",null,{class:"v-trial-progress","aria-label":"体验进度"});

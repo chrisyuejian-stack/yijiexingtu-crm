@@ -103,6 +103,10 @@ test('SCN-172 跨设备同步、409最新进度、学员稿投影与缺少示例
     await q.route('**/api/trial/onboarding',r=>r.fulfill({json:{...state,step:'material',demo_ids:{students:'s',lessons:'l',plans:'p',growth_reports:'g'}}}));await q.reload();await expect(guide(q).getByRole('button',{name:'打开成长报告',exact:true})).toBeVisible();await expect(guide(q).getByRole('button',{name:'打开示例文案',exact:true})).toHaveCount(0);
     await q.route('**/api/trial/onboarding',r=>r.fulfill({json:{...state,step:'enrol',has_demo:false,demo_ids:{}}}));await q.reload();await expect(guide(q).getByRole('button',{name:'重新准备示例',exact:true})).toBeVisible();expect(h.calls.filter(c=>c.path.endsWith('/trial/demo')&&c.method==='POST')).toHaveLength(0);
     await q.evaluate(slug=>sessionStorage.setItem('yjxt_trial_cleared:'+slug,'1'),out.slug);await q.reload();await expect(guide(q).getByText('未改过的示例已清空。改过的内容会留下来。',{exact:true})).toBeVisible();await expect(guide(q).getByRole('button',{name:'重新准备示例',exact:true})).toHaveCount(0);
+    let release;const pending=new Promise(resolve=>release=resolve);await q.route('**/api/trial/onboarding',async r=>{await pending;await r.fulfill({json:{is_trial:false}});});await q.reload();await expect(q.locator('.v-content')).toHaveAttribute('aria-busy','false');
+    try{await expect(guide(q)).toBeHidden();}finally{release();}await expect(guide(q)).toHaveCount(0);
+    await q.route('**/api/trial/onboarding',r=>r.fulfill({status:403,json:{error:'没有权限',code:'forbidden'}}));await q.reload();await expect(q.locator('.v-content')).toHaveAttribute('aria-busy','false');await expect(guide(q)).toHaveCount(0);
+
   }finally{await h.close();}
 });
 
