@@ -1,3 +1,4 @@
+import {trialPublic,trialOps} from './trial.js';
 import {subjectPacks} from './subject-packs.js';
 import {platformOps} from './platform-ops.js';
 import { aiOps } from './ai.js';
@@ -28,6 +29,7 @@ export async function identityRoot(req,env,url,authenticatedRoute) {
   if(url.hostname!==env.TENANT_HOST||!url.pathname.startsWith('/api/')) return null;
   env.__identityContract=true;
   const path=url.pathname,p=repo(env,null);
+  const trial=await trialPublic(req,env,url);if(trial!==undefined)return {response:trial};
   if(path==='/api/login') return {response:json({error:'not_found',message:'不存在'},404)};
   if(path==='/api/public/tenant-brand'&&req.method==='GET') {
     const row=await p.identityPublicBrand(url.searchParams.get('slug')||'');
@@ -180,6 +182,7 @@ export async function identityOps(req,env,url) {
   env.__identityContract=true;
   if(accessMode(env)==='on') await requireAccess(req,env);
   const admin=await authenticateAdmin(req,env);if(admin.role!=='owner') fail(403,'没有权限','forbidden');
+  const trial=await trialOps(req,env,url,admin);if(trial!==undefined)return trial;
   const aiResult=await aiOps(req,env,url,admin);if(aiResult!==undefined)return aiResult;
   const opsResult=await platformOps(req,env,url,admin);if(opsResult!==undefined)return opsResult;
   const path=url.pathname,p=repo(env,null),match=/^\/api\/ops\/tenants(?:\/([^/]+)(?:\/(suspend|resume|revoke-sessions))?)?$/.exec(path);

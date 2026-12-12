@@ -2,7 +2,7 @@ import { repo } from "./repo.js";
 import { tenantSessionHash } from "./auth.js";
 import { now, fail } from "./core.js";
 const reserved = new Set(
-  "console admin api app assets static login logout platform www help docs status health robots.txt favicon.ico".split(
+  "trial console admin api app assets static login logout platform www help docs status health robots.txt favicon.ico".split(
     " ",
   ),
 );
