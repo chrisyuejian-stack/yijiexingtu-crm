@@ -483,6 +483,77 @@
     return box;
   }
 
+  // The guide belongs to the Today document flow; it never covers app navigation.
+  let refreshTrialGuide = null;
+  window.addEventListener?.("focus", () => refreshTrialGuide?.());
+  document.addEventListener?.("visibilitychange", () => { if (!document.hidden) refreshTrialGuide?.(); });
+  async function trialGuide(c) {
+    if (!me.user.roles.includes("supervisor")) return;
+    const host=n("section",null,{class:"v-trial-guide","data-trial-guide":""});
+    c.prepend(host);
+    const slug=base.split("/").filter(Boolean)[0]||"root",key="yjxt_onboarding:"+slug,clearKey="yjxt_trial_cleared:"+slug;
+    const names={brand:"确认品牌",enrol:"看示例",material:"试一次 AI",done:"完成"};
+    let state,working=false,open=true,showDone=false,feedback="",brandRow;
+    const storage=(store,k,value)=>{try{if(value===undefined)return store.getItem(k);store.setItem(k,value);}catch{}return null;};
+    const cleared=()=>storage(sessionStorage,clearKey)==="1";
+    const remember=()=>storage(localStorage,key,JSON.stringify({step:state.step,version:state.version}));
+    try{const cached=JSON.parse(storage(localStorage,key)||"null");if(names[cached?.step])host.append(n("p","正在同步体验进度 · "+names[cached.step]));}catch{}
+    const read=async()=>{const fresh=await api("trial/onboarding");if(!host.isConnected)return;state=fresh;if(!state.is_trial){host.remove();return;}remember();render();};
+    const act=(label,fn,kind="")=>button(label,async()=>{if(working)return;working=true;render();try{await fn();}catch(e){if(e.status===409){if(e.details?.latest?.is_trial){state=e.details.latest;remember();}else await read();feedback="另一台设备刚更新了进度，已按最新的显示";}else feedback=e.status===422?"引导进度格式不正确":e.message||"暂时无法操作，请重试";}finally{working=false;if(host.isConnected)render();}},kind);
+    const progress=async(skip)=>{
+      const step=state.step,next={brand:"enrol",enrol:"material",material:"done"}[step];if(!next)return;
+      const updated=await api("trial/onboarding","PATCH",{version:state.version,step:next,steps:{...state.steps,[step]:!skip},skipped:skip?true:!!state.skipped});
+      state=updated;showDone=next==="done";remember();feedback="";
+    };
+    const links=(box,list)=>{for(const [entity,label,hash] of list)if(typeof state.demo_ids?.[entity]==="string"&&state.demo_ids[entity])box.append(button(label,()=>go(hash)));};
+    const finish=(body,ops)=>{
+      body.append(n("p",state.days_left>0?"试用还剩 "+state.days_left+" 天":"试用今天到期"));
+      const clear=act(state.has_demo?"清空示例":"当前没有可清空的示例",async()=>{
+        if(!await ask("只清空还没改过的示例。你改过名字、点过名或改过草稿的，会留下来。"))return;
+        const out=await api("trial/demo/clear","POST",{});storage(sessionStorage,clearKey,"1");state={...state,...out};feedback="未改过的示例已清空。改过的内容会留下来。"+(Array.isArray(out.kept)?"有 "+out.kept.length+" 项已改过，已保留。":"");
+      });clear.disabled=working||!state.has_demo;ops.append(clear);
+      if(typeof globalThis.ChannelPwa?.openGuide==="function"){
+        const installed=globalThis.ChannelPwa.isStandalone?.(),install=button(installed?"已在桌面中打开":"安装到桌面",()=>globalThis.ChannelPwa.openGuide());install.disabled=!!installed;ops.append(install);
+      }
+    };
+    function render(){
+      host.replaceChildren();if(!state?.is_trial)return;
+      if(state.step==="done"&&state.completed_at&&!showDone){host.remove();return;}
+      host.dataset.trialStep=state.step;host.setAttribute("aria-busy",String(working));
+      const top=n("div",null,{class:"v-trial-guide-top"}),progressList=n("ol",null,{class:"v-trial-progress","aria-label":"体验进度"});
+      for(const [step,name] of Object.entries(names)){const li=n("li",name);if(step===state.step)li.setAttribute("aria-current","step");progressList.append(li);}top.append(progressList);
+      if(state.step!=="done")top.append(button("继续体验",()=>{open=true;render();host.scrollIntoView({block:"start",behavior:"smooth"});}));
+      host.append(top);
+      if(feedback)host.append(n("p",feedback,{role:"status"}));if(!open)return;
+      const body=n("div",null,{class:"v-trial-guide-body"}),ops=n("div",null,{class:"v-trial-guide-actions"}),ids=state.demo_ids||{},student=["students","lessons","plans","growth_reports"].every(k=>typeof ids[k]==="string"&&ids[k]);
+      if(state.step==="brand"){
+        body.append(n("h2","先确认这是你的机构"),n("p","名称在注册时已经写好。主色会出现在登录页和课表上，可以现在改，也可以先下一步。"),n("strong",brand.display_name));
+        const color=n("input",null,{type:"text",value:brandRow?.primary_color||brand.theme_color||"#2b4c7e","aria-label":"引导主色",maxlength:"7",pattern:"#[0-9a-fA-F]{6}"});
+        body.append(color);ops.append(act("保存主色",async()=>{
+          if(!/^#[\da-f]{6}$/i.test(color.value)){feedback="请输入 # 加六位十六进制主色";return;}
+          const desired=color.value;brandRow=brandRow||await api("settings/brand");
+          try{brandRow=await api("settings/brand","PATCH",{version:brandRow.version,primary_color:desired});brand.theme_color=brandRow.primary_color;applyTheme(brandRow.primary_color);feedback="主色已保存";}
+          catch(e){if(e.status===409){brandRow=e.details?.latest||await api("settings/brand");feedback="品牌已在另一台设备修改，请确认最新主色后再保存";}else throw e;}
+        }),button("在机构设置里看",()=>go("settings-institution")));
+      }else if(state.step==="enrol"){
+        body.append(n("h2",student?"示例学员和示例课已经在":"示例线索和课程方案已经在"),n("p",student?"不用新建。打开看一眼即可。":"这是一条体验线索，以及挂在这条线索上的草稿方案。不用新建。"));
+        links(ops,student?[["students","打开示例学员","students"],["lessons","打开示例课","schedule-week"]]:[["leads","打开示例线索","enrol-leads"],["plans","打开示例方案","yx-plans"]]);
+      }else if(state.step==="material"){
+        body.append(n("h2",student?"用现成草稿点一次 AI":"看一眼示例文案和方案"),n("p",student?"方案助手在课程方案里，成长报告的 AI 起草在成长报告里。都不用先填学员或排课。":"朋友圈草稿和课程方案草稿已经写好。AI 在各自的编辑页里，这里不重复生成。"));
+        links(ops,student?[["plans","打开方案助手","yx-plans"],["growth_reports","打开成长报告","yx-reports"]]:[["content_items","打开示例文案","yx-content"],["plans","打开示例方案","yx-plans"]]);
+      }else{body.append(n("h2","可以开始用了"));finish(body,ops);}
+      if(["enrol","material"].includes(state.step)&&!student&&!["leads","plans","content_items"].every(k=>typeof ids[k]==="string"&&ids[k])){
+        body.append(n("p",cleared()?"未改过的示例已清空。改过的内容会留下来。":"示例还没准备好"));
+        if(!cleared())ops.append(act("重新准备示例",async()=>{try{await api("trial/demo","POST",{});await read();feedback="";}catch(e){if(e.status===409)feedback="示例正在创建，请重试";else throw e;}}));
+      }
+      if(state.step!=="done")ops.append(act("下一步",()=>progress(false),"primary"),act("跳过",()=>progress(true)));
+      for(const b of ops.querySelectorAll("button"))if(working)b.disabled=true;
+      body.append(ops);host.append(body);
+    }
+    try{await read();}catch{host.remove();}
+    refreshTrialGuide=()=>{if(host.isConnected&&!working)void read().catch(()=>{});};
+  }
+
   async function todayV(c, quick) {
     const ctx = quick && todayV.ctx ? todayV.ctx : await load();
     todayV.ctx = ctx;
@@ -600,6 +671,7 @@
     if (enabled("promo") && globalThis.ChannelV2Promo?.recommend) side.append(globalThis.ChannelV2Promo.recommend());
     grid.append(actionsPanel(c, items, reload), side);
     c.append(grid);
+    void trialGuide(c);
     if (ctx.msgs && typeof ctx.msgs.then === "function") void ctx.msgs.then(showMsgs);
     else showMsgs(ctx.msgs);
   }
