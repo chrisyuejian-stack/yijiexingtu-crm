@@ -132,3 +132,49 @@ test('SCN-172 控制台创建/编辑/启停、尾号机构表、离线高清二�
     h.f.db.raw.prepare("UPDATE platform_admins SET role='consultant'").run();await p.reload();await expect(p.getByRole('button',{name:'推广中心',exact:true}).first()).toBeVisible();await expect(p.getByRole('button',{name:'邀请码',exact:true})).toHaveCount(0);
   }finally{await h.close();}
 });
+
+const ROOT_RESET_NOTE='忘记密码？请联系机构主管在“账号与权限”里重置。';
+const SCHOOL_RESET_NOTE='第一次登录请使用机构发给你的初始密码，登录后需要修改。忘记密码请联系机构老师。';
+async function loginTrial(h,code,org){
+  const r=await h.f.request(ROOT+'/api/trial/redeem',{method:'POST',headers:{Origin:ROOT,'Content-Type':'application/json'},body:JSON.stringify({code,org_name:org,name:'登录体验主管',phone:'13987651234',password:'LoginSecure9Q',subject:'music_interest',idem_key:crypto.randomUUID()})});
+  expect(r.status).toBe(201);return r.json();
+}
+
+test('SCN-177 off 实际根/机构登录保留人工重置说明、无挑战和token，多机构仍须选择',async({browser},info)=>{
+  const h=await harness(browser,info);try{
+    const one=await loginTrial(h,(await h.invite()).code,'登录回归一号机构');await loginTrial(h,(await h.invite()).code,'登录回归二号机构');
+    for(const path of ['/login','/'+one.slug+'/login']){
+      const p=await h.page(),challengeRequests=[];p.on('request',r=>{if(r.url().includes('challenges.cloudflare.com'))challengeRequests.push(r.url());});await p.goto(ROOT+path);
+      const form=p.locator('.yx-login-form');await expect(form).toBeVisible();
+      const note=path==='/login'?ROOT_RESET_NOTE:SCHOOL_RESET_NOTE;await expect(form.getByText(note,{exact:true})).toBeVisible();
+      await expect(p.locator('.yx-challenge,.challenge,iframe,script[src*="challenges.cloudflare.com"]')).toHaveCount(0);await expect(form.getByText(/人机验证/)).toHaveCount(0);
+      await form.getByLabel('手机号',{exact:true}).fill('13987651234');await form.getByLabel('密码',{exact:true}).fill('WrongLogin8Q');
+      const failed=p.waitForResponse(r=>r.url().endsWith('/api/auth/login'));await form.getByRole('button',{name:'登录',exact:true}).click();expect((await failed).status()).toBe(401);
+      await expect(form.getByText(note,{exact:true})).toBeVisible();await expect(form.locator('.yx-login-error')).toContainText('手机号或密码不正确');
+      await form.getByLabel('密码',{exact:true}).fill('LoginSecure9Q');const accepted=p.waitForResponse(r=>r.url().endsWith('/api/auth/login'));await form.getByRole('button',{name:'登录',exact:true}).click();expect((await accepted).status()).toBe(200);
+      if(path==='/login'){
+        await expect(p.getByRole('heading',{name:'选择要进入的机构',exact:true})).toBeVisible();await expect(p.locator('.yx-choose-item')).toHaveCount(2);expect(new URL(p.url()).pathname).toBe('/login');
+        await p.locator('.yx-choose-item').filter({hasText:'登录回归一号机构'}).click();await p.waitForURL(ROOT+'/app/');
+      }else await p.waitForURL(ROOT+'/'+one.slug+'/app/');
+      expect(challengeRequests).toEqual([]);await p.close();
+    }
+    const logins=h.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/auth/login'));expect(logins).toHaveLength(4);for(const c of logins)expect(Object.keys(c.body).sort()).toEqual(['password','phone']);
+    const p=await h.page(),code=await h.invite(),challengeRequests=[];p.on('request',r=>{if(r.url().includes('challenges.cloudflare.com'))challengeRequests.push(r.url());});await p.goto(ROOT+'/trial?code='+code.code);
+    await fill(p,'13987651235');await expect(p.locator('.challenge,.yx-challenge,iframe,script[src*="challenges.cloudflare.com"]')).toHaveCount(0);await p.getByRole('button',{name:'开通试用',exact:true}).click();await p.waitForURL(/\/s[a-z0-9]{8}\/app\/$/);
+    const posted=h.calls.find(c=>c.path==='/api/trial/redeem');expect(posted.body).not.toHaveProperty('turnstile');expect(posted.response.slug).toBe(new URL(p.url()).pathname.split('/')[1]);expect(challengeRequests).toEqual([]);
+  }finally{await h.close();}
+});
+
+test('SCN-177 on 实际根/机构登录仍等待挑战token，保留人工重置说明与login动作',async({browser},info)=>{
+  const h=await harness(browser,info);try{
+    const one=await loginTrial(h,(await h.invite()).code,'验证开关回归机构');h.f.env.TURNSTILE_MODE='on';
+    for(const path of ['/login','/'+one.slug+'/login']){
+      const p=await h.page();await p.route('https://challenges.cloudflare.com/**',r=>r.fulfill({contentType:'text/javascript',body:'window.turnstile={ready:f=>f(),render:(node,o)=>{node.textContent="人机验证组件";window.__loginChallenge=o;return 1;},reset:()=>{}};'}));
+      await p.goto(ROOT+path);const form=p.locator('.yx-login-form');await expect(form.getByText(path==='/login'?ROOT_RESET_NOTE:SCHOOL_RESET_NOTE,{exact:true})).toBeVisible();await expect(form.locator('.yx-challenge')).toBeVisible();await expect.poll(()=>p.evaluate(()=>window.__loginChallenge?.action)).toBe('login');
+      await form.getByLabel('手机号',{exact:true}).fill('13987651234');await form.getByLabel('密码',{exact:true}).fill('LoginSecure9Q');const before=h.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/auth/login')).length;
+      await form.getByRole('button',{name:'登录',exact:true}).click();await expect(form.locator('.yx-login-error')).toHaveText('请先完成人机验证');expect(h.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/auth/login'))).toHaveLength(before);
+      await p.evaluate(()=>window.__loginChallenge.callback('fixture-valid'));await form.getByRole('button',{name:'登录',exact:true}).click();await p.waitForURL(path==='/login'?ROOT+'/app/':ROOT+'/'+one.slug+'/app/');
+      expect(h.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/auth/login')).at(-1).body.turnstile).toBe('fixture-valid');await p.close();
+    }
+  }finally{await h.close();}
+});
