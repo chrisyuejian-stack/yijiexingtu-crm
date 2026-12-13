@@ -268,6 +268,101 @@ async function flushBatch() {
     x.reject(e);
   });
 }
+// Public trial registration has no tenant session and must run before api("me").
+async function trialRegistration() {
+  document.title = "开通机构试用";
+  root.replaceChildren();
+  const page = el("main", null, { class: "v-trial-page", "data-trial-page": "" }),
+    card = el("section", null, { class: "v-trial-register" });
+  page.append(card); root.append(page);
+  const status = el("p", "", { role: "status", "aria-live": "polite" });
+  if (/MicroMessenger|WXWork/i.test(navigator.userAgent)) {
+    card.append(el("h1", "请用系统浏览器打开"), el("p", "微信里注册会把登录困在内置浏览器里。请点右上角「···」，选择在 Safari 或系统浏览器中打开。"), button("复制注册链接", async () => {
+      try { await navigator.clipboard.writeText(location.href); status.textContent = "注册链接已复制"; }
+      catch { status.textContent = "请长按下方链接复制"; }
+    }), el("p", location.href, { class: "v-trial-url" }), status);
+    return;
+  }
+  card.append(el("p", "艺界星途 · 机构试用", { class: "v-muted" }), el("h1", "把你的机构带进来"), el("p", "填好资料，即可开始体验。"));
+  const form = el("form"), preview = el("p", "请输入邀请码", { role: "status" });
+  const code = field(form, "邀请码", "code"); code.maxLength = 16; code.autocomplete = "off";
+  code.value = (new URLSearchParams(location.search).get("code") || "").slice(0,16);
+  form.append(preview);
+  const org = field(form, "机构名称", "org_name"); org.maxLength = 100; org.autocomplete = "organization";
+  const name = field(form, "你的姓名", "name"); name.maxLength = 100; name.autocomplete = "name";
+  const phone = field(form, "手机号", "phone", "tel"); phone.pattern = "1[3-9][0-9]{9}"; phone.maxLength = 11; phone.autocomplete = "tel";
+  const password = field(form, "密码", "password", "password"); password.minLength = 8; password.maxLength = 64; password.autocomplete = "new-password";
+  form.append(el("p", "密码须为 8–64 位，含字母和数字，不能使用弱密码或手机号片段", { class: "v-muted" }));
+  const subjectBox = el("fieldset"), subjects = el("div", null, { class: "v-trial-subjects" });
+  subjectBox.append(el("legend", "学科"), subjects); form.append(subjectBox);
+  const fallback = [{key:"music_interest",name:"音乐兴趣"},{key:"music_exam",name:"音乐艺考"},{key:"art_interest",name:"美术兴趣"},{key:"art_exam",name:"美术艺考"}];
+  let subject = fallback[0].key;
+  const renderSubjects = list => {
+    if (!list.some(x=>x.key===subject)) subject=list[0]?.key || "music_interest";
+    subjects.replaceChildren();
+    for (const s of list) {
+      const label=el("label"), input=el("input",null,{type:"radio",name:"subject",value:s.key});
+      input.checked=s.key===subject;input.addEventListener("change",()=>subject=s.key); label.append(input,document.createTextNode(s.name)); subjects.append(label);
+    }
+  }; renderSubjects(fallback);
+  const color=field(form,"机构主色","theme_color","text","#2b4c7e");color.pattern="#[0-9a-fA-F]{6}";color.maxLength=7;
+  const palette=el("div",null,{class:"v-trial-palette"});
+  for(const [hex,tone] of [["#2b4c7e","blue"],["#235e4e","green"],["#c84b61","coral"],["#6a35b8","purple"]]){const b=button(hex,()=>{color.value=hex;});b.classList.add("v-trial-color-"+tone);b.setAttribute("aria-label","选择主色 "+hex);palette.append(b);}form.append(palette);
+  let challenge="",widget,busy=false,previewSeq=0,timer;
+  const challengeNode=turnstileEnabled?el("div","正在加载人机验证…",{class:"challenge"}):null;
+  if(challengeNode)form.append(challengeNode);
+  const action=el("div",null,{class:"v-trial-submit"}), send=el("button","开通试用",{type:"submit",class:"ui-button ui-button-primary"});action.append(send);form.append(status,action);
+  card.append(form,el("a","已有账号，去登录",{href:"/login"}));
+  const previewCode=async()=>{
+    const seq=++previewSeq,value=code.value.trim();
+    if(!value){preview.textContent="请输入邀请码";return;}
+    if(!/^[a-z0-9]{4,16}$/i.test(value)){preview.textContent="邀请码暂不可用，请核对后再试";return;}
+    try {const p=await api("trial/preview?code="+encodeURIComponent(value));if(seq!==previewSeq)return;
+      preview.textContent=p.ok?"试用 "+p.trial_months+" 个月":"邀请码暂不可用，请核对后再试";
+      if(p.ok&&Array.isArray(p.subjects)&&p.subjects.length)renderSubjects(p.subjects.filter(s=>fallback.some(f=>f.key===s.key)));
+    } catch {if(seq===previewSeq)preview.textContent="预览暂时不可用，可核对资料后提交";}
+  };
+  code.addEventListener("input",()=>{++previewSeq;clearTimeout(timer);timer=setTimeout(previewCode,300);});void previewCode();
+  let memoryIdem;
+  const idemFor=mobile=>{
+    let saved=memoryIdem;try{saved=JSON.parse(sessionStorage.getItem("yjxt_trial_idem")||"null")||saved;}catch{}
+    if(!saved||saved.phone!==mobile||typeof saved.key!=="string"||saved.key.length<16||saved.key.length>200)saved={key:crypto.randomUUID(),phone:mobile};
+    memoryIdem=saved;try{sessionStorage.setItem("yjxt_trial_idem",JSON.stringify(saved));}catch{}return saved.key;
+  };
+  const weak=p=>{
+    const lower=p.toLowerCase();
+    if(["password1","password123","qwerty123","admin123","a123456789","12345678a","abc123456","123456abc","woaini520","iloveyou1","welcome123","password1234"].includes(lower))return true;
+    const match=/^(password|qwerty|admin|welcome|letmein|abc|abcdef|iloveyou|woaini|zxcvbn|asdfgh|qazwsx)(\d+)$/.exec(lower);
+    if(match&&String(Number(match[2]))===match[2]&&Number(match[2])<200)return true;
+    return /^(?:[a-z](?:12345678|123456789|1234567890|87654321|11111111|00000000|88888888|66666666)|(?:12345678|123456789|1234567890|87654321|11111111|00000000|88888888|66666666)[a-z])$/.test(lower);
+  };
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();if(busy)return;status.textContent="";
+    const mobile=phone.value.trim(),pass=password.value;
+    if(!form.reportValidity()||!org.value.trim()||!name.value.trim()||!/[a-z]/i.test(pass)||!/[0-9]/.test(pass)||weak(pass)||[...pass.matchAll(/\d{4,}/g)].some(m=>mobile.includes(m[0]))){status.textContent="请检查注册资料与密码格式";return;}
+    if(turnstileEnabled&&!challenge){status.textContent="请完成人机验证";return;}
+    busy=true;send.disabled=true;send.textContent="正在开通…";
+    try {
+      const out=await api("trial/redeem","POST",{code:code.value.trim(),org_name:org.value.trim(),name:name.value.trim(),phone:mobile,password:pass,subject,theme_color:color.value,...turnstileEnabled?{turnstile:challenge}:{},idem_key:idemFor(mobile)});
+      if(typeof out.next!=="string"||!out.next.startsWith("/")||out.next.startsWith("//")||new URL(out.next,location.origin).origin!==location.origin)throw Error("invalid next");
+      location.assign(out.next);
+    } catch(e) {
+      status.textContent=e.code==="trial_unavailable"?"暂时无法开通，请核对邀请码或稍后再试":e.code==="validation_failed"?"请检查注册资料与密码格式":e.code==="turnstile_failed"?"请完成人机验证":!e.status?"网络不稳定，请再点一次开通":"暂时无法开通，请核对邀请码或稍后再试";
+      challenge="";if(widget!==undefined)window.turnstile?.reset(widget);
+      busy=false;send.disabled=false;send.textContent="开通试用";
+    }
+  });
+  // Keep the focused input visible as a phone's software keyboard shrinks the viewport.
+  const viewport=window.visualViewport,viewportSheet=new CSSStyleSheet();
+  document.adoptedStyleSheets=[...document.adoptedStyleSheets,viewportSheet];
+  const fitKeyboard=()=>{const keyboard=innerWidth<=760&&viewport&&viewport.height<innerHeight-120;viewportSheet.replaceSync(".v-trial-page{--trial-keyboard:"+(keyboard?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0)+"px}");page.classList.toggle("v-trial-keyboard",!!keyboard);if(keyboard&&form.contains(document.activeElement))document.activeElement.scrollIntoView({block:"center",behavior:"smooth"});};
+  viewport?.addEventListener("resize",fitKeyboard);viewport?.addEventListener("scroll",fitKeyboard);form.addEventListener("focusin",fitKeyboard);
+  if(!turnstileEnabled)return;
+  const script=el("script",null,{src:"https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",async:""});
+  script.addEventListener("load",()=>window.turnstile.ready(()=>{challengeNode.replaceChildren();widget=window.turnstile.render(challengeNode,{sitekey:document.querySelector("meta[name=turnstile-key]").content,action:"trial",callback:t=>challenge=t,"expired-callback":()=>challenge="","error-callback":()=>{challenge="";challengeNode.textContent="人机验证暂时不可用，请刷新重试";}});}));
+  script.addEventListener("error",()=>challengeNode.textContent="人机验证暂时不可用，请刷新重试");document.head.append(script);
+}
+
 async function apiRequest(path, method = "GET", data) {
   // 艺界星途：家长查看某个孩子时自动带上 student_id（见 yx.js）。
   // 只单独运行 app.js（旧登录回归测试）时没有 yx.js，下面几处都先判断函数是否存在。
@@ -1976,6 +2071,7 @@ function applyTheme(color) {
     // 艺界星途：课程方案公开分享页 /s/{token} 复用本脚本，只渲染方案，不请求登录信息、不进入 CRM 外壳。
     if (/^\/s\/[^/]+$/.test(location.pathname) && typeof yxSharePage === "function") return yxSharePage();
     const isLogin = location.pathname.endsWith("/login");
+    if (location.pathname === "/trial") return trialRegistration();
     const rootBase = typeof yxIsRoot === "function" && yxIsRoot();
     const meRequest = isLogin ? null : api("me");
     meRequest?.catch(() => {});

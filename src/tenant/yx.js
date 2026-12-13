@@ -155,11 +155,15 @@ function yxLoginForm(card) {
   const error = el("p", "", { class: "yx-login-error", role: "alert", hidden: "" });
   const go = el("button", "登录", { type: "submit", class: "yx-btn yx-btn--primary yx-btn--block" });
   form.append(error, go);
-  if (isRoot)
+  if (isRoot) {
+    const trialRow = el("p", null, { class: "yx-login-note" });
+    trialRow.append(el("a", "有邀请码？开通机构试用", { href: "/trial" }));
     form.append(
       el("p", "老师和家长请使用机构发给你的专属地址登录，例如 " + location.host + "/你的机构代号", { class: "yx-login-tip" }),
       el("p", "忘记密码？请联系机构主管在“账号与权限”里重置。", { class: "yx-login-note" }),
+      trialRow,
     );
+  }
   else
     form.append(
       el("p", "第一次登录请使用机构发给你的初始密码，登录后需要修改。忘记密码请联系机构老师。", { class: "yx-login-note" }),
