@@ -1287,13 +1287,13 @@ const worker = {
       response.status === 200 &&
       (response.headers.get("content-type") || "").startsWith("text/html") &&
       url.hostname !== env.CONSOLE_HOST;
+    const isAuthEntry =
+      /\/login\/?$/.test(url.pathname) || url.pathname === "/trial";
     const secured = secureResponse(
       response,
-      isHtml200 &&
-        /\/login\/?$/.test(url.pathname) &&
-        turnstileMode(env) === "on",
+      isHtml200 && isAuthEntry && turnstileMode(env) === "on",
       response.status === 200 ? env.__cacheControl : undefined,
-      isHtml200 && !/\/login\/?$/.test(url.pathname),
+      isHtml200 && !isAuthEntry,
     );
     if (env.__shareShell) secured.headers.set("X-Robots-Tag", "noindex");
     else if (env.__planPublic) secured.headers.set("X-Robots-Tag", "noindex, nofollow");

@@ -77,11 +77,17 @@ test('#169 owner配置与版本冲突、月份和配额边界，不改变used_co
  ok(await ops(f,'trial-invites','POST',{trial_months:4}),400);ok(await ops(f,'trial-invites','POST',{code_expires_at:'2028-01-01'}),422);
 }));
 
-test('#169 同会场IP的100人可共用一码开通，坏码达到阈值后才锁失败IP',()=>run(async f=>{
+test('#169 同会场IP的100人可共用一码开通，422与有效码重复不误锁，坏码达到阈值后才锁失败IP',()=>run(async f=>{
  const c=await invite(f,{use_limit:150});for(let i=0;i<100;i++)ok((await redeem(f,c.code,'138'+String(70000000+i))).r,201);assert.equal((await repo(f.env,null).trialInvite(c.id)).used_count,100);
+ // 共享会场 IP 上多次 422 表单填写失误或同码同号重复提交不得误锁其他合法听众。
+ for(let i=0;i<12;i++)ok(await request(f,'/api/trial/redeem','POST',{...input(c.code,'13870000001'),password:'123456'},'', 'venue-ip'),422);
+ for(let i=0;i<12;i++)ok(await request(f,'/api/trial/redeem','POST',input(c.code,'13870000000'),'', 'venue-ip'),429);
+ ok(await request(f,'/api/trial/redeem','POST',input(c.code,'13972223333'),'', 'venue-ip'),201);
  for(let i=0;i<10;i++)ok(await request(f,'/api/trial/redeem','POST',input('BADCODE','13971112222'),'', 'bad-ip'),429);
  assert.equal(ok(await request(f,'/api/trial/redeem','POST',input(c.code,'13973334444'),'', 'bad-ip'),429).code,'trial_unavailable');
  ok(await request(f,'/api/trial/redeem','POST',input(c.code,'13973334444'),'', 'fresh-ip'),201);
+ const offPage=await f.request('https://'+f.env.TENANT_HOST+'/trial');assert.equal(offPage.status,200);assert.doesNotMatch(offPage.headers.get('content-security-policy')||'',/challenges\.cloudflare\.com/);
+ f.env.TURNSTILE_MODE='on';try{const onPage=await f.request('https://'+f.env.TENANT_HOST+'/trial');assert.equal(onPage.status,200);assert.match(onPage.headers.get('content-security-policy')||'',/script-src 'self' https:\/\/challenges\.cloudflare\.com/);assert.match(onPage.headers.get('content-security-policy')||'',/frame-src https:\/\/challenges\.cloudflare\.com/);}finally{f.env.TURNSTILE_MODE='off';}
 }));
 
 test('#169 开通事务后段失败全部回滚，原幂等键可安全重试',()=>run(async f=>{
