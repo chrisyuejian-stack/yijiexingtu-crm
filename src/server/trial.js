@@ -45,19 +45,22 @@ export async function trialPublic(req,env,url){
  if(url.pathname.endsWith('/preview')&&req.method==='GET'){const value=url.searchParams.get('code')||'',row=/^[a-z0-9]{4,16}$/i.test(value)?await p.trialInviteCode(value):null;return json(row&&row.enabled&&row.code_expires_at>=day(now())&&row.used_count<row.use_limit?{ok:true,trial_months:row.trial_months,note:row.note,subjects:subjects.map(key=>({key,name:subjectPacks[key].name}))}:{ok:false});}
  if(!url.pathname.endsWith('/redeem')||req.method!=='POST')fail(404,'不存在','not_found');
  if(await p.limit(key,900000,10,1800000,false))unavailable();
+ let countFail=false;
  try{
  const d=await body(req);let name,org,phone,idem;
  try{name=string(d.name,'姓名',100,1);org=string(d.org_name,'机构名称',100,1);phone=string(d.phone,'手机号',30,1);idem=string(d.idem_key,'幂等键',200,16);if(!name.trim()||!org.trim()||!idem.trim()||!/^1[3-9]\d{9}$/.test(phone)||!subjects.includes(d.subject))throw Error('format');validatePassword(d.password,phone);if(d.theme_color!==undefined&&!/^#[0-9a-f]{6}$/i.test(d.theme_color))throw Error('color');}catch{fail(422,'请检查注册资料与密码格式','validation_failed');}
  const hash=await sha(idem),phoneHash=await platformPhoneIndex(env,phone),replay=await p.trialReplay(hash);
- if(replay){if(replay.phone_hmac_platform!==phoneHash)unavailable();return await signTrial(req,env,replay,200,d.password);}
+ if(replay){countFail=true;if(replay.phone_hmac_platform!==phoneHash)unavailable();return await signTrial(req,env,replay,200,d.password);}
+ countFail=true;
  if(turnstileMode(env)!=='off'){let passed=false;try{const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:env.TURNSTILE_SECRET,response:String(d.turnstile||'').slice(0,4096),remoteip:info.ip}),signal:AbortSignal.timeout(10000)}),out=await response.json();passed=out.success===true&&out.action==='trial'&&out.hostname===env.TENANT_HOST;}catch{}if(!passed)fail(400,'请完成人机验证','turnstile_failed');}
  const code=typeof d.code==='string'&&/^[a-z0-9]{4,16}$/i.test(d.code)?await p.trialInviteCode(d.code):null;if(!code||!code.enabled||code.code_expires_at<day(now())||code.used_count>=code.use_limit)unavailable();
+ countFail=false;
  if(await p.limit('trial-ok-ip:'+info.ip,3600000,201,3600000))unavailable();
  const id=randomId('ten'),userId=randomId('usr');let slug;for(let i=0;i<5;i++){slug='s'+Array.from(bytes(8),x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');if(!await p.slugTaken(slug))break;if(i===4)unavailable();}
  const expires=trialExpiry(day(now()),code.trial_months),tenant={id,slug,name:org,type:{music_interest:'音乐培训',music_exam:'音乐艺考',art_exam:'美术艺考',art_interest:'其他'}[d.subject],theme_color:d.theme_color||'#2b4c7e',expires_at:expires},user={id:userId,name,phone_hmac:await phoneIndex(env,id,phone),phone_enc:await encrypt(env,phone,id+':phone'),phone_last4:phone.slice(-4),platform_phone_hmac:phoneHash,...await newPassword(env,d.password)},demo=await trialDemoPayload(repo(env,id),tenant,d.subject);
  try{await p.trialRedeem(code,tenant,user,{idem_hash:hash,phone_hmac_platform:phoneHash,ip:info.ip},d.subject,modules,demo);}catch(e){if(!/expected=actual|UNIQUE/.test(String(e)))throw e;const saved=await p.trialReplay(hash);if(saved&&saved.phone_hmac_platform===phoneHash)return await signTrial(req,env,saved,200,d.password);unavailable();}
  return await signTrial(req,env,{tenant_id:id,user_id:userId,phone_hmac_platform:phoneHash},201,d.password);
- }catch(e){if(e.status&&e.status<500)await p.limit(key,900000,10,1800000);throw e;}
+ }catch(e){if(countFail&&e.status&&e.status<500)await p.limit(key,900000,10,1800000);throw e;}
  });
 }
 export async function trialTenant(req,env,resolved,user,url){
