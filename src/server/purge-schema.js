@@ -1,5 +1,6 @@
 // FK children before parents. A migration test checks coverage against the actual schema.
 export const PURGE_TABLES = [
+  "trial_demo_refs", "trial_onboarding", "trial_profiles", "invite_redemptions",
   "todo_snoozes",
   "setting_template_refs","style_version_tenants",
   "growth_notifications","growth_report_revisions","growth_reports","growth_batches","growth_feedback_copies","growth_repertoire",

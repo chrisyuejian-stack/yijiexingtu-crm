@@ -25,7 +25,7 @@ test('#40 首次只登记0001–0028，旧表数据/结构不变，重复运行�
   await run(s);assert.deepEqual(s.writes,['bootstrap-0028']);assert.equal(s.backups,1);
  }finally{s.db.close();}
 });
-test('#40 按顺序仅执行新增DDL；真实0029–0031升级，哈希登记与重跑幂等',async()=>{
+test('#40 按顺序仅执行新增DDL；真实0029–0032升级，哈希登记与重跑幂等',async()=>{
  const s=fixture();try{
   await run(s);const result=await run(s,all);assert.deepEqual(result.applied,all.filter(m=>m.number>28).map(m=>m.number));assert.deepEqual(s.writes,['bootstrap-0028',...all.filter(m=>m.number>28).map(m=>'migration-'+String(m.number).padStart(4,'0'))]);
   assert.ok(s.db.prepare('PRAGMA table_info(lessons)').all().some(r=>r.name==='unit_minutes'));
