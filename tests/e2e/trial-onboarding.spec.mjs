@@ -82,8 +82,8 @@ test('SCN-172 弱网重试同一钥匙、换手机号换钥匙、统一429与Tur
     await p.getByLabel('手机号',{exact:true}).fill('13976543211');await send.click();await expect.poll(()=>bodies.length).toBe(3);expect(bodies[2].idem_key).not.toBe(bodies[1].idem_key);
     await p.reload();await expect(p.getByText('试用 1 个月',{exact:true})).toBeVisible();await fill(p,'13976543211');await send.click();await expect.poll(()=>bodies.length).toBe(4);expect(bodies[3].idem_key).toBe(bodies[2].idem_key);
     h.f.env.TURNSTILE_MODE='on';const blocked=await h.page();await blocked.goto(ROOT+'/trial?code='+code.code);await expect(blocked.getByText('人机验证暂时不可用，请刷新重试',{exact:true})).toBeVisible();
-    // PR #173 omits Turnstile from /trial CSP. Isolate the client contract only; keep real CSP coverage above.
-    const t=await h.page({bypassCSP:true});await t.route('https://challenges.cloudflare.com/**',r=>r.fulfill({contentType:'text/javascript',body:'window.turnstile={ready:f=>f(),render:(node,o)=>{window.__trialChallenge=o.action;o.callback("test-token");return 1;},reset:()=>{}};'}));
+    // /trial CSP now allows challenges.cloudflare.com when TURNSTILE_MODE=on; verify under real CSP without bypassCSP.
+    const t=await h.page();await t.route('https://challenges.cloudflare.com/**',r=>r.fulfill({contentType:'text/javascript',body:'window.turnstile={ready:f=>f(),render:(node,o)=>{window.__trialChallenge=o.action;o.callback("test-token");return 1;},reset:()=>{}};'}));
     await t.goto(ROOT+'/trial?code='+code.code);await expect.poll(()=>t.evaluate(()=>window.__trialChallenge)).toBe('trial');await expect(t.locator('form')).toBeVisible();
   }finally{await h.close();}
 });
