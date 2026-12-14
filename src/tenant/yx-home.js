@@ -1008,6 +1008,27 @@ async function yxPlansPage(c) {
     host.replaceChildren(box);
   }
   renderRows();
+  const pendingOpen = await globalThis.ChannelTrialCoach?.consumeOpen?.("yx-plans");
+  if (pendingOpen?.id && typeof yxPlanEditor === "function") {
+    st.status = "";
+    st.q = "";
+    st.party = "";
+    q.value = "";
+    who.value = "";
+    for (const btn of tabBtns) btn.setAttribute("aria-pressed", String(btn.dataset.status === ""));
+    renderRows();
+    let exists = allItems.some((p) => p.id === pendingOpen.id);
+    if (!exists) {
+      try {
+        const fetched = await api("plans/" + encodeURIComponent(pendingOpen.id));
+        exists = !!fetched?.id;
+      } catch {
+        exists = false;
+      }
+    }
+    if (exists) void yxPlanEditor(pendingOpen.id, () => yxPlansPage(c));
+    else globalThis.ChannelTrialCoach?.showMissing?.(c, "yx-plans");
+  }
 }
 
 // ---------- 日期输入（v0.4.1）----------

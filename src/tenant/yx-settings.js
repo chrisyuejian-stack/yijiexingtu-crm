@@ -1097,6 +1097,29 @@ async function yxsBrandEditor(body, again) {
   const color = field(form, "主色", "primary_color", "color", /^#[0-9a-f]{6}$/i.test(b.primary_color || "") ? b.primary_color : "#6A35B8", false);
   color.classList.add("yxs-color");
   color.disabled = !canWrite;
+  if (canWrite) {
+    const swatches = el("div", null, { class: "yxs-brand-swatches", role: "group", "aria-label": "推荐品牌主色" });
+    const palette = globalThis.ChannelTrialCoach?.SWATCHES || [
+      ["#2b4c7e", "深海蓝", "blue"],
+      ["#235e4e", "松石绿", "green"],
+      ["#c84b61", "珊瑚红", "coral"],
+      ["#6a35b8", "星途紫", "purple"],
+    ];
+    for (const [hex, label, tone] of palette) {
+      const sw = el("button", label, {
+        type: "button",
+        class: "yxs-swatch yxs-swatch-" + tone,
+        "aria-label": "选择主色 " + label + " " + hex,
+      });
+      sw.addEventListener("click", () => {
+        color.value = hex;
+        color.dispatchEvent(new Event("input", { bubbles: true }));
+        color.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      swatches.append(sw);
+    }
+    (color.closest(".field, .ui-field") || color.parentElement)?.append(swatches);
+  }
   const pickRow = el("div", null, { class: "yxs-qr" });
   const initialQr = b.qr_image_id || null;
   let qr = initialQr;
@@ -1139,14 +1162,25 @@ async function yxsBrandEditor(body, again) {
   form.append(qrField);
   if (canWrite) {
     submit(form, "保存", () =>
-      yxsSave(() => {
+      yxsSave(async () => {
         const patch = { version: b.version, primary_color: color.value.toUpperCase() };
         if (qr !== initialQr) patch.qr_image_id = qr;
-        return api("settings/brand", "PATCH", patch);
+        const saved = await api("settings/brand", "PATCH", patch);
+        if (saved?.primary_color && typeof applyTheme === "function") {
+          if (brand) brand.theme_color = saved.primary_color;
+          applyTheme(saved.primary_color);
+        }
+        globalThis.ChannelTrialCoach?.notify?.("brand-saved");
+        return saved;
       }, again),
     );
   }
   body.append(form);
+  if (canWrite) {
+    const saveBtn = form.querySelector('button[type="submit"]');
+    void globalThis.ChannelTrialCoach?.consumeOpen?.("settings-institution");
+    void globalThis.ChannelTrialCoach?.mountBrand?.(body, color, saveBtn);
+  }
 }
 
 // ---------- 修改卡片 ----------

@@ -52,12 +52,24 @@ for(const viewport of widths)test(`SCN-172 ${viewport.width}×${viewport.height}
     for(const b of await banner.getByRole('button').all()){const r=await b.boundingBox();expect(r.height).toBeGreaterThanOrEqual(44);expect(r.width).toBeGreaterThanOrEqual(44);}
     await banner.getByRole('button',{name:'关闭安装提示',exact:true}).click();if(viewport.width<=760)await hitTabs(p);
     await p.screenshot({path:info.outputPath(`trial-guide-${viewport.width}.png`),fullPage:true});
-    await guide(p).getByLabel('引导主色').fill('#235e4e');await guide(p).getByRole('button',{name:'保存主色',exact:true}).click();await expect(guide(p).getByText('主色已保存',{exact:true})).toBeVisible();
+    await expect(guide(p).getByLabel('引导主色')).toHaveCount(0);
+    await guide(p).getByRole('button',{name:'去选主色',exact:true}).click();await expect(p).toHaveURL(/#settings-institution$/);
+    await expect(p.locator('[data-trial-coach="brand"]')).toBeVisible();
+    await expect(p.getByLabel('主色',{exact:true})).toHaveAttribute('type','color');
+    await expect(p.locator('.yxs-brand-swatches button')).toHaveCount(4);
+    await p.getByRole('button',{name:/松石绿/}).click();
+    await p.locator('form').filter({has:p.getByLabel('主色',{exact:true})}).getByRole('button',{name:'保存',exact:true}).click();
+    await expect(p.locator('[data-trial-coach="brand"]').getByText('主色已保存生效！',{exact:true})).toBeVisible();
+    await p.goto(ROOT+out.next+'#today');await expect(guide(p)).toHaveAttribute('data-trial-step','brand');
     await guide(p).getByRole('button',{name:'下一步',exact:true}).click();await expect(guide(p)).toHaveAttribute('data-trial-step','enrol');
     await expect(guide(p).getByRole('button',{name:'打开示例学员',exact:true})).toHaveCount(0);
     await guide(p).getByRole('button',{name:'打开示例线索',exact:true}).click();await expect(p).toHaveURL(/#enrol-leads$/);
+    await expect(p.locator('.v-ld')).toBeVisible();
+    await expect(p.locator('.v-ld').getByText(/示例咨询/).first()).toBeVisible();
+    await expect(p.locator('[data-trial-coach="lead"]')).toBeVisible();
     await p.goto(ROOT+out.next+'#today');await expect(guide(p)).toHaveAttribute('data-trial-step','enrol');
-    await guide(p).getByRole('button',{name:'继续体验',exact:true}).click();await guide(p).getByRole('button',{name:'跳过',exact:true}).click();await expect(guide(p)).toHaveAttribute('data-trial-step','material');
+    await guide(p).getByRole('button',{name:'继续体验',exact:true}).click();await expect(p).toHaveURL(/#enrol-leads$/);await expect(p.locator('.v-ld')).toBeVisible();
+    await p.goto(ROOT+out.next+'#today');await guide(p).getByRole('button',{name:'跳过',exact:true}).click();await expect(guide(p)).toHaveAttribute('data-trial-step','material');
     await expect(guide(p).getByRole('button',{name:'打开示例文案',exact:true})).toBeVisible();
     await guide(p).getByRole('button',{name:'下一步',exact:true}).click();await expect(guide(p)).toHaveAttribute('data-trial-step','done');await expect(guide(p).getByText(/试用还剩 \d+ 天/)).toBeVisible();
     await p.evaluate(()=>{globalThis.__trialInstall=0;globalThis.ChannelPwa.openGuide=()=>globalThis.__trialInstall++;});await guide(p).getByRole('button',{name:'安装到桌面',exact:true}).click();expect(await p.evaluate(()=>globalThis.__trialInstall)).toBe(1);
@@ -65,6 +77,81 @@ for(const viewport of widths)test(`SCN-172 ${viewport.width}×${viewport.height}
     await expect(guide(p).getByRole('button',{name:'当前没有可清空的示例',exact:true})).toBeDisabled();expect(h.calls.filter(c=>c.path.endsWith('/trial/demo')&&c.method==='POST')).toHaveLength(0);
     expect(h.calls.filter(c=>c.path.includes('/api/ai/'))).toHaveLength(0);expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     await p.screenshot({path:info.outputPath(`trial-done-${viewport.width}.png`),fullPage:true});
+  }finally{await h.close();}
+});
+
+test('SCN-182 跨页教练条串联、全屏编辑器不遮保存、键盘自动收起与删示例安全回退',async({browser},info)=>{
+  const h=await harness(browser,info);try{
+    const code=await h.invite(),d={code:code.code,org_name:'引导二期机构',name:'体验老板',phone:'13976543219',password:'StageSecure9Z',subject:'music_interest',idem_key:crypto.randomUUID()};
+    const res=await h.f.request(ROOT+'/api/trial/redeem',{method:'POST',headers:{Origin:ROOT,'Content-Type':'application/json'},body:JSON.stringify(d)});expect(res.status).toBe(201);
+    const out=await res.json(),cookie=res.headers.get('set-cookie').split(';')[0];
+    const sessionCookie=c=>({name:'channel_session',value:c.slice(c.indexOf('=')+1),domain:'school.test',path:'/'+out.slug+'/',secure:true,httpOnly:true});
+    const p=await h.page({viewport:{width:390,height:844}});
+    await p.addInitScript(()=>{const v=new EventTarget();v.height=innerHeight;v.offsetTop=0;Object.defineProperty(window,'visualViewport',{value:v});window.__trialViewport=v;});
+    await p.context().addCookies([sessionCookie(cookie)]);
+    await p.goto(ROOT+out.next);
+    await expect(guide(p)).toHaveAttribute('data-trial-step','brand');
+    await guide(p).getByRole('button',{name:'去选主色',exact:true}).click();
+    await p.getByRole('button',{name:/深海蓝/}).click();
+    await p.locator('form').filter({has:p.getByLabel('主色',{exact:true})}).getByRole('button',{name:'保存',exact:true}).click();
+    await expect(p.locator('[data-trial-coach="brand"]').getByRole('button',{name:'下一步，看示例线索',exact:true})).toBeVisible();
+    await p.locator('[data-trial-coach="brand"]').getByRole('button',{name:'下一步，看示例线索',exact:true}).click();
+    await expect(p).toHaveURL(/#enrol-leads$/);
+    await expect(p.locator('.v-ld')).toBeVisible();
+    await expect(p.locator('[data-trial-coach="lead"]')).toContainText('改为跟进中');
+    await p.locator('.v-ld').getByRole('button',{name:'改为跟进中',exact:true}).click();
+    await expect(p.locator('[data-trial-coach="lead"]')).toContainText('阶段已更新');
+    await p.locator('[data-trial-coach="lead"]').getByRole('button',{name:'打开示例方案',exact:true}).click();
+    await expect(p).toHaveURL(/#yx-plans$/);
+    const planCoach=p.locator('[data-trial-coach="editor"]');
+    await expect(p.locator('.yxp-editor')).toBeVisible();
+    await expect(planCoach).toBeVisible();
+    const checkBarAndSave=async(rootSel)=>{
+      const barBox=await p.locator(rootSel+' .yxv-bar').boundingBox();
+      const coachBox=await planCoach.boundingBox();
+      expect(coachBox.y).toBeGreaterThanOrEqual(barBox.y+barBox.height-2);
+      expect(coachBox.height).toBeLessThanOrEqual(88);
+      const saveHits=await p.locator(rootSel+' .yxv-bar').getByRole('button',{name:'保存',exact:true}).evaluate(btn=>{
+        const r=btn.getBoundingClientRect();
+        const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        return btn===hit||btn.contains(hit);
+      });
+      expect(saveHits).toBeTruthy();
+    };
+    await checkBarAndSave('.yxp-editor');
+    await p.screenshot({path:info.outputPath('trial-plan-coach-390.png')});
+    await p.locator('.yxp-editor input').first().fill('体验学习方案 · 少儿钢琴');
+    await p.locator('.yxp-editor .yxv-bar').getByRole('button',{name:'保存',exact:true}).click();
+    await expect(planCoach).toContainText('方案已保存');
+    await planCoach.getByRole('button',{name:'下一步，看营销物料',exact:true}).click();
+    await expect(p).toHaveURL(/#yx-content$/);
+    await expect(p.locator('.yxc-editor')).toBeVisible();
+    await expect(planCoach).toBeVisible();
+    await checkBarAndSave('.yxc-editor');
+    await p.evaluate(()=>{window.__trialViewport.height=innerHeight-280;window.__trialViewport.dispatchEvent(new Event('resize'));});
+    await expect(planCoach).toHaveClass(/is-keyboard/);
+    await expect(planCoach).toBeHidden();
+    await p.evaluate(()=>{window.__trialViewport.height=innerHeight;window.__trialViewport.dispatchEvent(new Event('resize'));});
+    await expect(planCoach).toBeVisible();
+    await p.screenshot({path:info.outputPath('trial-content-coach-390.png')});
+    await p.locator('.yxc-editor .yxv-bar').getByRole('button',{name:/返回/}).click();
+    await expect(p.locator('.yxc-editor')).toHaveCount(0);
+    // Missing demo safe fallback: deleting demo content via API lands on list without auto POST /trial/demo.
+    const stateRes=await h.f.request(ROOT+'/'+out.slug+'/api/trial/onboarding',{headers:{Cookie:cookie}});
+    const st=await stateRes.json();
+    await p.goto(ROOT+out.next+'#today');
+    await expect(guide(p)).toHaveAttribute('data-trial-step','material');
+    await hitTabs(p);
+    const docRes=await h.f.request(ROOT+'/'+out.slug+'/api/content/'+encodeURIComponent(st.demo_ids.content_items),{headers:{Cookie:cookie}});
+    const doc=await docRes.json();
+    const delRes=await h.f.request(ROOT+'/'+out.slug+'/api/content/'+encodeURIComponent(st.demo_ids.content_items),{method:'DELETE',headers:{Origin:ROOT,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({version:doc.version})});
+    expect(delRes.status).toBe(200);
+    await guide(p).getByRole('button',{name:'打开示例文案',exact:true}).click();
+    await expect(p).toHaveURL(/#yx-content$/);
+    await expect(p.locator('[data-trial-coach="missing"]')).toBeVisible();
+    await expect(p.locator('[data-trial-coach="missing"]')).toContainText('这份示例已经不在了');
+    await expect(p.locator('[data-trial-coach="missing"]').getByRole('button',{name:'重新准备示例',exact:true})).toBeVisible();
+    expect(h.calls.filter(c=>c.path.endsWith('/trial/demo')&&c.method==='POST')).toHaveLength(0);
   }finally{await h.close();}
 });
 

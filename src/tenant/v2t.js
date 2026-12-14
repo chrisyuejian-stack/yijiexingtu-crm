@@ -425,7 +425,7 @@
       late = open.filter((r) => r.next_followup && r.next_followup < today).length;
     const sources = new Map();
     for (const r of rows.filter((x) => x.created_at >= monthStart)) sources.set(r.source || "未填来源", (sources.get(r.source || "未填来源") || 0) + 1);
-    const srcText = [...sources].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => k + " " + v).join(" · ");
+    const srcText = [...sources].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => leadSourceText(k) + " " + v).join(" · ");
     const allSources = new Map();
     for (const r of rows) {
       const key = r.source || "未填来源";
@@ -507,7 +507,7 @@
         if (lState.channel && lState.channel !== "none" && r.channel_id !== lState.channel) return false;
         if (!q) return true;
         const chName = r.channel_name || (r.channel_id ? chNameById.get(r.channel_id) : "") || "";
-        return [r.name, r.grade, r.direction, r.source, r.note, chName].some((v) => String(v || "").toLowerCase().includes(q));
+        return [r.name, r.grade, r.direction, r.source, leadSourceText(r.source), r.note, chName].some((v) => String(v || "").toLowerCase().includes(q));
       });
     };
 
@@ -529,7 +529,7 @@
       };
       pills.append(mkPill("全部来源", "", rows.length));
       for (const [k, cnt] of [...allSources].sort((a, b) => b[1] - a[1])) {
-        pills.append(mkPill(k, k, cnt));
+        pills.append(mkPill(leadSourceText(k), k, cnt));
       }
     };
 
@@ -555,7 +555,7 @@
             { key: "name", label: "姓名" },
             { key: "stage", label: "阶段", render: (r) => stageLabel(r.stage) },
             { key: "grade", label: "年级", render: (r) => r.grade || "—" },
-            { key: "source", label: "来源", render: (r) => r.source || "未填来源" },
+            { key: "source", label: "来源", render: (r) => leadSourceText(r.source) },
             {
               key: "channel_name",
               label: "外部渠道",
@@ -631,6 +631,29 @@
     });
     renderPills();
     renderBody();
+    const pendingOpen = await globalThis.ChannelTrialCoach?.consumeOpen?.("enrol-leads");
+    if (pendingOpen?.id) {
+      lState.source = "";
+      lState.q = "";
+      lState.channel = "";
+      searchInput.value = "";
+      renderPills();
+      renderBody();
+      let row = rows.find((r) => r.id === pendingOpen.id);
+      if (!row) {
+        try {
+          const fetched = await api("tools/leads/" + encodeURIComponent(pendingOpen.id));
+          if (fetched?.id) row = fetched;
+        } catch {
+          row = null;
+        }
+      }
+      if (row) leadDetailV(c, row);
+      else globalThis.ChannelTrialCoach?.showMissing?.(c, "enrol-leads");
+    }
+  }
+  function leadSourceText(src) {
+    return src === "trial_demo" ? "示例咨询" : src || "未填来源";
   }
   function leadCard(c, r, stage, setDrag, moveLead, adj = ["new", "contacted", "trial", "lost"], chNameById = null) {
     const today = todayBJ();
@@ -639,7 +662,7 @@
     top.append(n("strong", r.name), n("span", r.grade || "", { class: "v-muted" }));
     const tags = n("div", null, { class: "v-lead-tags" });
     if (r.direction) tags.append(chip(r.direction, "info"));
-    tags.append(chip(r.source || "未填来源", "muted"));
+    tags.append(chip(leadSourceText(r.source), "muted"));
     const chName = r.channel_name || (r.channel_id ? chNameById?.get(r.channel_id) : "");
     if (chName) tags.append(chip("渠道：" + chName, "ch"));
     if (r.channel_message_count > 0) tags.append(chip("留言 " + r.channel_message_count, "info"));
@@ -1406,9 +1429,21 @@
   const LEAD_STEPS = ["new", "contacted", "trial"];
   function leadDetailV(c, row) {
     const S = me.labels.lead_stages || {};
-    const view = UI.drawer({ title: row.name, subtitle: (S[row.stage] || "") + (row.source ? " · 来源 " + row.source : "") });
+    const view = UI.drawer({ title: row.name, subtitle: (S[row.stage] || "") + (row.source ? " · 来源 " + leadSourceText(row.source) : "") });
     view.element.classList.add("v-ld");
+    const onHashLeave = () => {
+      if (!view.element?.isConnected) {
+        window.removeEventListener?.("hashchange", onHashLeave);
+        return;
+      }
+      if (location.hash.replace(/^#/, "") !== "enrol-leads") {
+        window.removeEventListener?.("hashchange", onHashLeave);
+        void view.close();
+      }
+    };
+    window.addEventListener?.("hashchange", onHashLeave);
     const refresh = async () => {
+      window.removeEventListener?.("hashchange", onHashLeave);
       await view.close();
       if (c?.isConnected) await leads(c);
       else if (c) c.replaceChildren(n("span"));
@@ -1440,6 +1475,7 @@
         b.addEventListener("click", async () => {
           try {
             await patch({ stage: k });
+            globalThis.ChannelTrialCoach?.notify?.("lead-stage", row.id);
             notice("已改为" + (S[k] || k), "success");
             await refresh();
           } catch (e) {
@@ -1470,7 +1506,7 @@
         }),
       );
     pair("手机", phoneBox);
-    pair("来源", row.source);
+    pair("来源", row.source ? leadSourceText(row.source) : "");
     if (row.channel_id || row.channel_name) {
       pair("外部渠道", chip("渠道：" + (row.channel_name || "已绑定渠道"), "ch"));
     }
@@ -1614,6 +1650,7 @@
       if (items.length) ops.append(UI.actionMenu({ items }).element);
     }
     if (ops.children.length) view.footer.append(ops);
+    void globalThis.ChannelTrialCoach?.mountLeadDrawer?.(view, row);
   }
   if (globalThis.ChannelC3) globalThis.ChannelC3.leadDetail = leadDetailV;
 
