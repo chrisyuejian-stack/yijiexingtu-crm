@@ -1133,30 +1133,57 @@
     };
 
     const finish = (body, ops) => {
-      body.append(n("p", state.days_left > 0 ? "试用还剩 " + state.days_left + " 天" : "试用今天到期"));
-      const clear = act(state.has_demo ? "清空示例" : "当前没有可清空的示例", async () => {
-        if (
-          !(await ask(
-            "来源仍是示例、没有电话、没有转成学员、方案仍是草稿且没发出去的，会清掉。你改过的文字也会清掉。已转正、改了来源、填了电话、发出或分享过的方案会留下。",
-          ))
-        )
-          return;
-        const out = await api("trial/demo/clear", "POST", {});
-        trialCoach.markCleared();
-        state = { ...state, ...out };
-        trialCoach.rememberState(state);
-        feedback =
-          "未改过的示例已清空。改过的内容会留下来。" +
-          (Array.isArray(out.kept) && out.kept.length ? "有 " + out.kept.length + " 项已改过，已保留。" : "");
-      });
+      const daysText = state.days_left > 0 ? "当前试用还剩 " + state.days_left + " 天" : "试用今天到期";
+      const expireText = state.expires_at ? "（" + state.expires_at + " 到期）" : "";
+      body.append(
+        n(
+          "p",
+          daysText + expireText + "。刚刚体验过的示例线索、方案与物料草稿可一键彻底清空；已转正为真实学员或已发布的成果会自动保留。",
+          { class: "v-trial-lead-copy" },
+        ),
+      );
+      const clear = act(
+        state.has_demo ? "清空示例" : "当前没有可清空的示例",
+        async () => {
+          if (
+            !(await ask(
+              "来源仍是示例、没有电话、没有转成学员、方案仍是草稿且没发出去的，会清掉。你改过的文字也会清掉。已转正、改了来源、填了电话、发出或分享过的方案会留下。",
+            ))
+          )
+            return;
+          const out = await api("trial/demo/clear", "POST", {});
+          trialCoach.markCleared();
+          state = { ...state, ...out };
+          trialCoach.rememberState(state);
+          feedback =
+            "未改过的示例已清空。改过的内容会留下来。" +
+            (Array.isArray(out.kept) && out.kept.length ? "有 " + out.kept.length + " 项已改过，已保留。" : "");
+        },
+        state.has_demo ? "primary" : "",
+      );
       clear.disabled = working || !state.has_demo;
+      if (state.has_demo) clear.classList.add("v-trial-target");
       ops.append(clear);
       if (typeof globalThis.ChannelPwa?.openGuide === "function") {
         const installed = globalThis.ChannelPwa.isStandalone?.(),
           install = button(installed ? "已在桌面中打开" : "安装到桌面", () => globalThis.ChannelPwa.openGuide());
         install.disabled = !!installed;
+        if (!installed) install.classList.add("v-trial-btn-gold");
         ops.append(install);
       }
+    };
+
+    const jumpDone = async () => {
+      const updated = await api("trial/onboarding", "PATCH", {
+        version: state.version,
+        step: "done",
+        steps: { ...(state.steps || {}) },
+        skipped: true,
+      });
+      state = updated;
+      trialCoach.rememberState(updated);
+      showDone = true;
+      feedback = "";
     };
 
     function render() {
@@ -1172,70 +1199,146 @@
       const top = n("div", null, { class: "v-trial-guide-top" }),
         progressList = n("ol", null, { class: "v-trial-progress", "aria-label": "体验进度" });
       for (const [step, name] of Object.entries(TRIAL_NAMES)) {
-        const li = n("li", name);
+        const done = !!state.steps?.[step];
+        const li = n("li", (done ? "✓ " : "") + name);
         if (step === state.step) li.setAttribute("aria-current", "step");
-        if (state.steps?.[step]) li.classList.add("is-done");
+        if (done) li.classList.add("is-done");
         progressList.append(li);
       }
-      top.append(progressList);
+      const topRight = n("div", null, { class: "v-trial-guide-top-right" });
+      topRight.append(n("span", state.step === "done" ? "体验已完成" : "3 分钟实操引导", { class: "v-trial-coach-pill" }));
       if (state.step !== "done")
-        top.append(
+        topRight.append(
           button("继续体验", () => {
             trialCoach.launchStepFirst(state);
           }),
         );
+      top.append(progressList, topRight);
       host.append(top);
-      if (feedback) host.append(n("p", feedback, { role: "status" }));
+      if (feedback) host.append(n("p", feedback, { role: "status", class: "v-trial-status-banner" }));
       const body = n("div", null, { class: "v-trial-guide-body" }),
         ops = n("div", null, { class: "v-trial-guide-actions" }),
         ids = state.demo_ids || {},
         student = ["students", "lessons", "plans", "growth_reports"].every((k) => typeof ids[k] === "string" && ids[k]);
 
-      if (state.step === "brand") {
-        body.append(
-          n("h2", "先确认这是你的机构"),
-          n("p", "去机构设置点选品牌主色块，登录页、课程方案封面与海报会同步换色，也可以先跳过。"),
-          n("strong", brand.display_name),
-        );
-        ops.append(button("去选主色", () => trialCoach.launch("settings-institution")));
-      } else if (state.step === "enrol") {
-        body.append(
-          n("h2", student ? "示例学员和示例课已经在" : "示例线索和成品课程方案已就绪"),
-          n("p", student ? "不用新建。打开看一眼即可。" : "点下方按钮直接打开示例线索抽屉或三阶段课程方案编辑器，页内会继续高亮提示下一步。"),
-        );
-        if (student) {
+      if (state.step === "done") {
+        body.append(n("h2", "可以正式开始使用了"));
+        finish(body, ops);
+      } else if (student) {
+        if (state.step === "enrol") {
+          body.append(n("h2", "示例学员和示例课已经在"), n("p", "不用新建。打开看一眼即可。"));
           for (const [entity, label, hash] of [
             ["students", "打开示例学员", "students"],
             ["lessons", "打开示例课", "schedule-week"],
           ])
             if (typeof ids[entity] === "string" && ids[entity]) ops.append(button(label, () => go(hash)));
         } else {
-          deepLinks(ops, [
-            ["leads", "打开示例线索", "enrol-leads"],
-            ["plans", "打开示例方案", "yx-plans"],
-          ]);
-        }
-      } else if (state.step === "material") {
-        body.append(
-          n("h2", student ? "用现成草稿点一次 AI" : "直接打开成品招生物料"),
-          n("p", student ? "方案助手在课程方案里，成长报告的 AI 起草在成长报告里。都不用先填学员或排课。" : "已备好朋友圈九宫格与海报草稿，点开后可在编辑器里试 AI 改写或保存。"),
-        );
-        if (student) {
+          body.append(
+            n("h2", "用现成草稿点一次 AI"),
+            n("p", "方案助手在课程方案里，成长报告的 AI 起草在成长报告里。都不用先填学员或排课。"),
+          );
           for (const [entity, label, hash] of [
             ["plans", "打开方案助手", "yx-plans"],
             ["growth_reports", "打开成长报告", "yx-reports"],
           ])
             if (typeof ids[entity] === "string" && ids[entity]) ops.append(button(label, () => go(hash)));
-        } else {
+        }
+      } else {
+        const orgLabel = brand?.display_name ? "「" + brand.display_name + "」" : "本机构";
+        body.append(
+          n("h2", "手把手带您走完招生 → 方案 → 营销闭环"),
+          n("p", "已为" + orgLabel + "预置完整 4 件套成品示例（0 学员与财务假账）。点击下方卡片直接打开对应页面，页内持续高亮引导每一步：", {
+            class: "v-trial-lead-copy",
+          }),
+        );
+        const grid = n("div", null, { class: "v-trial-steps-grid" });
+        const mkStepCard = (stepKey, title, tagText, desc, onOpen) => {
+          const isDone = !!state.steps?.[stepKey];
+          const isCur = state.step === stepKey;
+          const card = n("button", null, {
+            type: "button",
+            class:
+              "v-trial-step-card" +
+              (isDone ? " is-done" : isCur ? " is-current v-trial-target" : ""),
+          });
+          const head = n("div", null, { class: "v-trial-step-head" });
+          head.append(
+            n("span", title),
+            n("span", isDone ? "✓ 已完成" : tagText, {
+              class: "v-trial-step-cta" + (isDone ? " is-done" : isCur ? " is-current" : ""),
+            }),
+          );
+          card.append(head, n("div", desc, { class: "v-trial-step-desc" }));
+          card.addEventListener("click", onOpen);
+          return card;
+        };
+        grid.append(
+          mkStepCard(
+            "brand",
+            "① 确认机构品牌主色",
+            "去选主色 →",
+            "点选可视化大色块，登录页与课程方案封面实时换色",
+            () => trialCoach.launch("settings-institution"),
+          ),
+          mkStepCard(
+            "enrol",
+            "② 线索跟进 → 成品课程方案",
+            "打开示例线索 →",
+            "直开示例线索抽屉与三阶段明细报价方案，体验阶段推进",
+            () => {
+              if (typeof ids.leads === "string" && ids.leads) trialCoach.launch("enrol-leads", ids.leads);
+              else if (typeof ids.plans === "string" && ids.plans) trialCoach.launch("yx-plans", ids.plans);
+              else go("enrol-leads");
+            },
+          ),
+          mkStepCard(
+            "material",
+            "③ 朋友圈九宫格 + 沙龙海报",
+            "打开示例文案 →",
+            "直开 9 张成品图文卡与沙龙海报，体验 AI 改写",
+            () => {
+              if (typeof ids.content_items === "string" && ids.content_items) trialCoach.launch("yx-content", ids.content_items);
+              else if (typeof ids.content_poster === "string" && ids.content_poster) trialCoach.launch("yx-content", ids.content_poster);
+              else go("yx-content");
+            },
+          ),
+          mkStepCard(
+            "done",
+            "④ 收尾：一键清空 & 装桌面",
+            "查看收尾 →",
+            "体验改过的草稿仍可一键彻底清净，零脏数据留存",
+            async () => {
+              if (working) return;
+              working = true;
+              render();
+              try {
+                await jumpDone();
+              } catch (e) {
+                if (e.status === 409) await read();
+                else feedback = e.message || "暂时无法切换，请重试";
+              } finally {
+                working = false;
+                if (host.isConnected) render();
+              }
+            },
+          ),
+        );
+        body.append(grid);
+
+        if (state.step === "brand") {
+          ops.append(button("去选主色", () => trialCoach.launch("settings-institution")));
+        } else if (state.step === "enrol") {
+          deepLinks(ops, [
+            ["leads", "打开示例线索", "enrol-leads"],
+            ["plans", "打开示例方案", "yx-plans"],
+          ]);
+        } else if (state.step === "material") {
           deepLinks(ops, [
             ["content_items", "打开示例文案", "yx-content"],
             ["content_poster", "打开示例海报", "yx-content"],
             ["plans", "打开示例方案", "yx-plans"],
           ]);
         }
-      } else {
-        body.append(n("h2", "可以开始用了"));
-        finish(body, ops);
       }
 
       if (["enrol", "material"].includes(state.step) && !student && !["leads", "plans", "content_items"].every((k) => typeof ids[k] === "string" && ids[k])) {
