@@ -1190,6 +1190,25 @@ async function yxContentPage(c) {
   }
   renderCards();
   c.append(box);
+  const pendingOpen = await globalThis.ChannelTrialCoach?.consumeOpen?.("yx-content");
+  if (pendingOpen?.id && typeof yxContentEditor === "function") {
+    st.type = "";
+    st.status = "";
+    st.author = "";
+    st.q = "";
+    renderCards();
+    let exists = items.some((x) => x.id === pendingOpen.id);
+    if (!exists) {
+      try {
+        const fetched = await api("content/" + encodeURIComponent(pendingOpen.id));
+        exists = !!fetched?.id;
+      } catch {
+        exists = false;
+      }
+    }
+    if (exists) void yxContentEditor(pendingOpen.id, () => yxContentPage(c));
+    else globalThis.ChannelTrialCoach?.showMissing?.(c, "yx-content");
+  }
 }
 
 // 今日 AI：快速 / 深度两条小进度条
@@ -2100,6 +2119,13 @@ function yxcRender(shell, st, close, rerender) {
   );
   yxcRefreshTopChecks(st, bar, shell, rerender);
   main.append(bar);
+  void globalThis.ChannelTrialCoach?.mountEditor?.(main, bar, {
+    kind: "content",
+    id: doc.id,
+    docType: doc.type,
+    saveBtn: save,
+    onClose: close,
+  });
 
   const canAiPane = !ro && enabled("ai", "use");
   st.mpane ||= "all";
@@ -9201,6 +9227,7 @@ async function yxcSave(st, opts = {}) {
         }
       }
       st.doc = saved;
+      globalThis.ChannelTrialCoach?.notify?.("content-saved", saved.id);
       if (!prevId && saved.id && st.photoLayout) yxcSavePhotoLayout(st);
       st.savedAt = saved.updated_at || st.savedAt;
       st.dirty = false;

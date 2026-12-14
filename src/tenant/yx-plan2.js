@@ -605,6 +605,12 @@ function yxp2Render(shell, st, close, rerender) {
     more,
   );
   main.append(bar);
+  void globalThis.ChannelTrialCoach?.mountEditor?.(main, bar, {
+    kind: "plan",
+    id: doc.id,
+    saveBtn,
+    onClose: close,
+  });
   yxpNextStepBanner(main, doc, st, shell, close, locked);
   const body = el("div", null, { class: "yxv-body" });
   body.dataset.zoom = String(st.zoom);
@@ -2933,6 +2939,7 @@ async function yxp2Save(st, rerender) {
     }
     yxp2Accept(st, r);
     st.dirty = false;
+    globalThis.ChannelTrialCoach?.notify?.("plan-saved", st.doc.id);
     st.applied = [];
     st.appliedCards = [];
     st.dateShift = null;
