@@ -91,8 +91,12 @@ test('SCN-182 跨页教练条串联、全屏编辑器不遮保存、键盘自动
     await p.context().addCookies([sessionCookie(cookie)]);
     await p.goto(ROOT+out.next);
     await expect(guide(p)).toHaveAttribute('data-trial-step','brand');
+    await expect(guide(p).locator('.v-trial-steps-grid .v-trial-step-card')).toHaveCount(4);
     await guide(p).getByRole('button',{name:'去选主色',exact:true}).click();
+    await expect(p.locator('.yxs-brand-preview')).toBeVisible();
     await p.getByRole('button',{name:/深海蓝/}).click();
+    await expect(p.locator('.yxs-brand-hex')).toHaveText('#2B4C7E');
+    await p.screenshot({path:info.outputPath('trial-brand-390.png')});
     await p.locator('form').filter({has:p.getByLabel('主色',{exact:true})}).getByRole('button',{name:'保存',exact:true}).click();
     await expect(p.locator('[data-trial-coach="brand"]').getByRole('button',{name:'下一步，看示例线索',exact:true})).toBeVisible();
     await p.locator('[data-trial-coach="brand"]').getByRole('button',{name:'下一步，看示例线索',exact:true}).click();

@@ -1092,9 +1092,21 @@ async function yxsBrandEditor(body, again) {
     body.append(errBox);
     return;
   }
-  const form = el("form", null, { class: "v-panel yxs-pad" });
+  const form = el("form", null, { class: "v-panel yxs-pad yxs-brand-form" });
   form.append(el("h3", "主色与咨询二维码"));
-  const color = field(form, "主色", "primary_color", "color", /^#[0-9a-f]{6}$/i.test(b.primary_color || "") ? b.primary_color : "#6A35B8", false);
+  const curHex = /^#[0-9a-f]{6}$/i.test(b.primary_color || "") ? b.primary_color.toUpperCase() : "#6A35B8";
+  const orgTitle = brand?.display_name || "本机构";
+  const previewCard = el("div", null, { class: "yxs-brand-preview" });
+  const previewMark = el("div", orgTitle.slice(0, 1), { class: "yxs-brand-mark", "aria-hidden": "true" });
+  const previewInfo = el("div", null, { class: "yxs-brand-meta" });
+  const hexCode = el("code", curHex, { class: "yxs-brand-hex" });
+  const hexLine = el("span", "当前主色：", { class: "v-muted" });
+  hexLine.append(hexCode);
+  previewInfo.append(el("strong", orgTitle), hexLine);
+  previewCard.append(previewMark, previewInfo);
+  form.append(previewCard);
+
+  const color = field(form, "主色", "primary_color", "color", curHex, false);
   color.classList.add("yxs-color");
   color.disabled = !canWrite;
   if (canWrite) {
@@ -1105,19 +1117,35 @@ async function yxsBrandEditor(body, again) {
       ["#c84b61", "珊瑚红", "coral"],
       ["#6a35b8", "星途紫", "purple"],
     ];
+    const swatchBtns = [];
+    const syncPreview = (hex) => {
+      const norm = String(hex || "").toUpperCase();
+      hexCode.textContent = norm;
+      for (const [btn, h] of swatchBtns) {
+        const on = h.toUpperCase() === norm;
+        btn.classList.toggle("is-on", on);
+        btn.setAttribute("aria-pressed", String(on));
+      }
+      if (/^#[0-9A-F]{6}$/.test(norm) && typeof applyTheme === "function") applyTheme(norm);
+    };
     for (const [hex, label, tone] of palette) {
       const sw = el("button", label, {
         type: "button",
         class: "yxs-swatch yxs-swatch-" + tone,
         "aria-label": "选择主色 " + label + " " + hex,
+        "aria-pressed": "false",
       });
       sw.addEventListener("click", () => {
         color.value = hex;
+        syncPreview(hex);
         color.dispatchEvent(new Event("input", { bubbles: true }));
         color.dispatchEvent(new Event("change", { bubbles: true }));
       });
+      swatchBtns.push([sw, hex]);
       swatches.append(sw);
     }
+    color.addEventListener("input", () => syncPreview(color.value));
+    syncPreview(curHex);
     (color.closest(".field, .ui-field") || color.parentElement)?.append(swatches);
   }
   const pickRow = el("div", null, { class: "yxs-qr" });

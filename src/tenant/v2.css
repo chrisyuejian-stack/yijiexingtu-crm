@@ -7856,8 +7856,120 @@ button.v-fin-step { cursor: pointer; }
 .v-trial-page .v-trial-color-purple { border-color: #6a35b8; }
 .v-trial-page .v-trial-color-purple .ui-button-face::before { background: #6a35b8; }
 
-/* ===== 老板新手引导 2.0：跨页文档流教练条、暖金聚光轮廓与品牌可视色块（Issue #182） ===== */
-.v-trial-progress li.is-done { color: #1b6543; font-weight: 600; }
+/* ===== 老板新手引导 2.0：4 步总览卡片、跨页教练条、暖金聚光轮廓与品牌预览色块 ===== */
+@keyframes vTrialGoldRing {
+  0%, 100% { box-shadow: 0 0 0 3px #b48b56, 0 0 0 8px rgba(180, 139, 86, 0.24); }
+  50% { box-shadow: 0 0 0 3px #b48b56, 0 0 0 11px rgba(180, 139, 86, 0.10); }
+}
+.v-trial-guide {
+  border-color: #e2c89f;
+  box-shadow: 0 6px 20px rgba(42, 31, 62, 0.06);
+  padding: 16px 18px;
+}
+.v-trial-guide-top {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f0e7d8;
+}
+.v-trial-guide-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.v-trial-progress {
+  gap: 14px;
+  font-size: 12.5px;
+}
+.v-trial-progress li.is-done {
+  color: #1b6543;
+  font-weight: 600;
+}
+.v-trial-lead-copy {
+  font-size: 13px;
+  color: #5a5266;
+  margin: 4px 0 12px;
+  line-height: 1.55;
+}
+.v-trial-status-banner {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: #e7f5ee;
+  border: 1px solid #b9decb;
+  color: #1b6543;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.v-trial-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.v-trial-step-card {
+  appearance: none;
+  text-align: left;
+  border: 1px solid #e4dcd0;
+  background: #fffdf8;
+  border-radius: 13px;
+  padding: 12px 13px;
+  min-height: 76px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font: inherit;
+  color: #241e2e;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.v-trial-step-card:active { transform: scale(0.99); }
+.v-trial-step-card.is-current {
+  background: #fffaf0;
+  border-color: #b48b56;
+}
+.v-trial-step-card.is-done {
+  border-color: #b9decb;
+  background: #f8fcf9;
+}
+.v-trial-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #241e2e;
+}
+.v-trial-step-cta {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4a2d7c;
+  white-space: nowrap;
+}
+.v-trial-step-cta.is-current { color: #694424; }
+.v-trial-step-cta.is-done { color: #1b6543; }
+.v-trial-step-desc {
+  font-size: 12px;
+  color: #5a5266;
+  line-height: 1.45;
+}
+.v-trial-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f0e7d8;
+}
+.v-trial-btn-gold,
+.v-trial-btn-gold .ui-button-face {
+  background: #f2c46d !important;
+  border-color: #dfae50 !important;
+  color: #221833 !important;
+  font-weight: 700;
+}
 .v-trial-coach {
   position: relative;
   display: flex;
@@ -7865,14 +7977,15 @@ button.v-fin-step { cursor: pointer; }
   align-items: center;
   justify-content: space-between;
   gap: 10px 14px;
-  max-width: 560px;
+  max-width: 620px;
   padding: 12px 14px;
   margin-bottom: 14px;
   border: 1px solid #e2c89f;
   border-left: 4px solid #b48b56;
   border-radius: 14px;
-  background: #fffaf0;
+  background: linear-gradient(135deg, #fffaf0 0%, #fffdf8 100%);
   color: #241e2e;
+  box-shadow: 0 2px 8px rgba(42, 31, 62, 0.05);
   box-sizing: border-box;
 }
 .v-trial-coach.is-keyboard { display: none !important; }
@@ -7948,8 +8061,49 @@ button.v-fin-step { cursor: pointer; }
   box-sizing: border-box;
 }
 .v-trial-target {
-  outline: 3px solid #b48b56;
-  outline-offset: 3px;
+  position: relative;
+  z-index: 2;
+  border-color: #b48b56 !important;
+  box-shadow: 0 0 0 3px #b48b56, 0 0 0 8px rgba(180, 139, 86, 0.22);
+  animation: vTrialGoldRing 1.9s ease-in-out infinite;
+}
+.yxs-brand-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #f8f4ed;
+  border: 1px solid #e4dcd0;
+}
+.yxs-brand-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--theme, #2b4c7e);
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.yxs-brand-meta strong {
+  display: block;
+  font-size: 15px;
+  color: #241e2e;
+}
+.yxs-brand-meta span {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.yxs-brand-hex {
+  font-weight: 700;
+  color: var(--theme, #2b4c7e);
 }
 .yxs-brand-swatches {
   display: flex;
@@ -7961,8 +8115,8 @@ button.v-fin-step { cursor: pointer; }
   appearance: none;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
+  padding: 0 13px;
+  border-radius: 11px;
   border: 1.5px solid #d8cec0;
   background: #fffdf8;
   color: #241e2e;
@@ -7971,14 +8125,18 @@ button.v-fin-step { cursor: pointer; }
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   cursor: pointer;
   transition: transform 0.14s ease, opacity 0.14s ease;
 }
+.yxs-swatch.is-on {
+  background: #fffaf0;
+  box-shadow: 0 0 0 2px rgba(180, 139, 86, 0.22);
+}
 .yxs-swatch::before {
   content: "";
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
   flex: none;
 }
@@ -7993,16 +8151,19 @@ button.v-fin-step { cursor: pointer; }
 .yxs-swatch-purple::before { background: #6a35b8; }
 @media (hover: hover) {
   .yxs-swatch:hover { opacity: 0.9; }
+  .v-trial-step-card:hover { background: #fffaf2; border-color: #e2c89f; }
 }
 @media (min-width: 1366px) {
   .v-trial-coach:not(.v-trial-coach-editor):not(.v-trial-coach-inline) { max-width: 720px; }
 }
 @media (max-width: 760px) {
+  .v-trial-steps-grid { grid-template-columns: 1fr; }
   .v-trial-coach { max-width: 100%; width: 100%; padding: 10px 12px; }
   .v-trial-coach-editor { padding: 6px 12px; gap: 4px 8px; }
   .v-trial-coach-editor .v-trial-coach-pill { font-size: 11px; padding: 1px 7px; }
   .v-trial-coach-editor .v-trial-coach-head { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .yxs-swatch { transition: none; }
+  .yxs-swatch, .v-trial-step-card { transition: none; }
+  .v-trial-target { animation: none; }
 }
