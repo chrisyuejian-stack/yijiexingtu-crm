@@ -339,7 +339,7 @@
     c.append(
       n(
         "p",
-        "共 " + live.length + " 个每周固定课 · " + students + " 位学员报名" + (ends.length ? " · 最早到期 " + ends[0] : "") + "。点卡片看报名学员、加学员或改时间；“生成未来课程”会先预览再写入。",
+        "共 " + live.length + " 个每周固定课 · " + students + " 位学员报名" + (ends.length ? " · 最早到期 " + ends[0] : ""),
         { class: "v-muted v-tp-sum" },
       ),
     );

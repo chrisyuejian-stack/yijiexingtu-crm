@@ -963,10 +963,7 @@
         }),
         n(
           "span",
-          "共 " +
-            rows.length +
-            " 节（本周已加载）" +
-            (canMove ? " · 点空白格子可直接排课；拖动卡片改时间" : ""),
+          "共 " + rows.length + " 节（本周已加载）",
           { class: "calendar-legend-note" },
         ),
       );

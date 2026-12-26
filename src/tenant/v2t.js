@@ -622,7 +622,7 @@
       const endStack = n("div", null, { class: "v-lead-end-col" });
       endStack.append(buildCol("enrolled"), buildCol("lost"));
       board.append(endStack);
-      contentHost.append(board, n("p", "拖动卡片或点击阶段切换按钮可在相邻阶段间移动；“已转正”需在已试听卡片上点“转为正式学员”。", { class: "v-muted v-lead-hint" }));
+      contentHost.append(board);
     };
 
     searchInput.addEventListener("input", () => {
@@ -932,13 +932,15 @@
       }
       if (stages.length) list.append(stageRow(stages));
     }
-    if (!list.querySelector(".v-fu-row"))
+    if (!list.querySelector(".v-fu-row")) {
+      wrap.classList.add("is-empty");
       list.prepend(UI.empty({ text: fState.source === "system" ? "没有系统提醒。" : "没有需要跟进的任务。" }));
+    }
     wrap.append(list, side);
     c.append(wrap);
     const picked = all.find((r) => r.id === fState.pick) || firstRow;
     if (picked && !phone()) await select(picked);
-    else if (!phone()) side.append(n("p", "点左侧任务查看详情。", { class: "v-muted v-pad" }));
+    else if (!phone() && !wrap.classList.contains("is-empty")) side.append(n("p", "点左侧任务查看详情。", { class: "v-muted v-pad" }));
   }
   async function saveTask(row, changes) {
     return api("tools/followup_tasks/" + row.id, "PATCH", {
