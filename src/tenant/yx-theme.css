@@ -9070,6 +9070,238 @@ html .yxc-mobile-save-item img {
   }
 }
 
+/* ===== #191 · Batch 3 招生营销保留丰富度降噪与三大全屏创作室去套娃精细化 ===== */
+:root {
+  --yx-violet: #2a1f3e;
+  --yx-violet-dark: #382a50;
+  --yx-violet-soft: #f2ebe1;
+}
+html .yxv-mid,
+html .yxc-editor .yxv-mid {
+  background: #ece6dd;
+}
+html .yxp-strip {
+  background: rgba(250, 246, 240, 0.94);
+  border-bottom-color: #e3dacd;
+}
+html .yxp-strip .yxp-thumb.is-on,
+html .yxp-thumb.is-on,
+html .yxp-strip .yxp-thumb[aria-current="true"],
+html .yxp-strip .yxp-thumb[aria-pressed="true"] {
+  background: #2a1f3e !important;
+  color: #fffdf9 !important;
+  border-color: #2a1f3e !important;
+  box-shadow: none;
+}
+html .yxp-strip .yxp-ai-toggle,
+html .yxp-ai-toggle {
+  border-color: #d8cebf;
+  color: #2a1f3e;
+  background: #fffdf9;
+}
+html .yxp2 .yxp2-pill-check.is-on {
+  background: #fbf2e1;
+  border-color: #d8b074;
+  color: #2a1f3e;
+  box-shadow: none;
+}
+html .yxp2 .yxp2-pill-check.is-on .yxp2-pill-dot {
+  background: #2a1f3e;
+}
+html .v-promo-hub-card {
+  background: linear-gradient(135deg, #fffdf9 0%, #f7f0e4 100%);
+  border: 1px solid #dfd2be;
+}
+html .yx-tpl-card {
+  background: #fffdf9;
+  border-color: #e3dacd;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 2px 8px rgba(34, 24, 56, 0.035);
+}
+@media (hover: hover) {
+  html .yx-tpl-card:hover {
+    border-color: #c8b69b;
+    box-shadow: 0 10px 24px rgba(34, 24, 56, 0.08);
+  }
+}
+html .yx-tpl-card:focus-visible {
+  outline-color: #2a1f3e;
+}
+
+/* 成长报告展示区：保留六维雷达与多维统计丰富度，褪去冷紫毛玻璃底色 */
+html .yxr-showcase {
+  background: #fffdf9;
+  border-color: #e3dacd;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 2px 10px rgba(34, 24, 56, 0.035);
+}
+html .yxr-showcase-visual {
+  background: linear-gradient(145deg, #faf6f0 0%, #f3ece1 100%);
+  border-color: #e3dacd;
+}
+html .yxr-showcase-radar .is-grid,
+html .yxr-showcase-radar .is-axis {
+  stroke: rgba(42, 31, 62, 0.14);
+}
+html .yxr-showcase-radar .is-val {
+  fill: rgba(42, 31, 62, 0.14);
+  stroke: #2a1f3e;
+}
+html .yxr-showcase-radar .is-dot {
+  fill: #d8b074;
+  stroke: #2a1f3e;
+}
+html .yxr-showcase-stats .yx-studio-kpi {
+  background: #faf6f0;
+  border-color: #e6ded2;
+}
+
+/* 三大全屏创作室左栏与手风琴：去冷紫霓虹外框、展平嵌套阴影 */
+html .yxv-left,
+html .yxp2 .yxv-left {
+  background: #faf6f0;
+  border-right-color: #e3dacd;
+}
+html .yxp2 .yxp-acc {
+  background: #fffdf9;
+  border-color: #e3dacd;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  html .yxp2 .yxp-acc:hover:not(.is-open) {
+    border-color: #cbbba4;
+    box-shadow: none;
+  }
+}
+html .yxp2 .yxp-acc.is-open {
+  border-color: #c2ae92;
+  box-shadow: 0 2px 10px rgba(34, 24, 56, 0.045);
+}
+html .yxp2 .yxp-acc.is-open > .yxp-acc-head {
+  border-bottom-color: #ede6dc;
+}
+html .yxp2 .yxp-acc-btn .yxp-acc-num {
+  background: #f2ebe0;
+  color: #5c5146;
+}
+html .yxp2 .yxp-acc.is-open .yxp-acc-btn .yxp-acc-num {
+  background: #2a1f3e;
+  color: #f3dfc1;
+}
+html .yxp2 .yxp-acc-sum {
+  background: #f4efe8;
+  border-color: #e3dacd;
+  color: #5f554b;
+}
+html .yxp2 .yxp-acc.is-open .yxp-acc-sum {
+  background: #fbf2e1;
+  border-color: #e4caa0;
+  color: #694424;
+}
+
+/* 朋友圈九宫格工作台内部去四重卡片投影叠套，突出主画布与九宫格作品 */
+html .yxc-mstudio-suites,
+html .yxc-moments-copycard,
+html .yxc-mstudio-stage-wrap,
+html .yxc-mstudio-strip-wrap {
+  box-shadow: none;
+  border-color: #e5ddd0;
+}
+
+/* 三大创作室右侧 AI 助手栏与报告顶部 AI 栏：暖纸深紫一体去霓虹紫 */
+html .yxv-ai {
+  background: #faf6f0;
+  border-left-color: #e3dacd;
+}
+html .yxv-ai-foot {
+  background: #f5efe6;
+  border-top-color: #e3dacd;
+}
+html .yxv-ai-logo {
+  background: #2a1f3e;
+  color: #e8c991;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+html .yxv-ai-tabs,
+html .yxc-ai-stepper {
+  background: #efe8dd;
+  border-color: #dfd5c6;
+}
+html .yxv-ai-tabs > button[aria-pressed="true"] {
+  color: #2a1f3e;
+}
+html .yxc-ai-step-pill.is-done {
+  color: #694424;
+}
+html .yxc-ai-step-pill.is-active {
+  background: #2a1f3e;
+  color: #fffdf9;
+  box-shadow: none;
+}
+html .yxv-brief input,
+html .yxv-ai-foot input,
+html .yxv-ai-body .yxv-row select,
+html .yxc-ai-step1-summary,
+html .yxc-ai-src-drawer,
+html .yxc-slot-edit-card,
+html .yxc-slot-row,
+html .yxc-slot-title-inp,
+html .yxc-slot-pts-inp,
+html .yxc-slot-tpl-sel,
+html .yxc-slot-miniop,
+html .yxc-step3-back {
+  border-color: #dfd5c7;
+}
+html .yxc-slot-pts-inp,
+html .yxc-slot-tpl-sel {
+  background: #faf6f0;
+}
+html .yxc-ai-src-body {
+  border-top-color: #e5ddd0;
+}
+html .yxc-ai-edit-setup {
+  background: #faf4ea;
+  border-color: #dfd2be;
+  color: #2a1f3e;
+}
+html .yxc-ai-src-toggle,
+html .yxc-ai-resume-link {
+  color: #2a1f3e;
+}
+html .yxc-step3-placeall {
+  background: #fdf8ef;
+  border: 1px solid #dcc192;
+  box-shadow: none;
+}
+html .yxc-step3-placeall-info strong {
+  color: #2a1f3e;
+}
+html .yxc-slot-row.is-running {
+  border-color: #2a1f3e;
+  background: #fffdf9;
+}
+html .yxc-slot-row.is-ready {
+  border-color: #cfb07c;
+  box-shadow: 0 2px 8px rgba(105, 68, 36, 0.06);
+}
+html .yxc-slot-loading {
+  background: #f5efe6;
+  color: #2a1f3e;
+}
+html .yxc-ai-flight-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #d8b074;
+  display: inline-block;
+  flex: none;
+}
+
 /* 分页测量态：锁定 210mm×266mm 安全净高，确保 A4 / Letter / 10mm边距全部零溢出 */
 html .yxp-doc.is-paginating .yxd-page,
 html .yxp-doc.is-paginating.yxd2 .yxd-page.yxd-inner {
@@ -9487,9 +9719,9 @@ html .ui-overlay--modal {
   --yx-sub: #5f576d;
   --yx-paper: #f4efe8;
   --yx-line: rgba(214, 203, 188, 0.72);
-  --yx-violet: #563a88;
-  --yx-violet-dark: #432b6d;
-  --yx-violet-soft: #f5f1fb;
+  --yx-violet: #2a1f3e;
+  --yx-violet-dark: #382a50;
+  --yx-violet-soft: #f2ebe1;
   --yx-amber: #f6a54a;
   --yx-brass: #d8b074;
   --ui-primary: #2a1f3e;

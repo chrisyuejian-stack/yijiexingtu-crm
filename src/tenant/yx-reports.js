@@ -137,7 +137,7 @@ async function yxrRunBatchDraft({ batchId, targets, sugs, progressHost, setAbort
     stopBtn.disabled = true;
     ac.abort();
   });
-  top.append(el("span", "✦", { class: "yxv-ai-logo", "aria-hidden": "true" }), txt, el("span", null, { class: "v-spacer" }), stopBtn);
+  top.append(el("span", "AI", { class: "yxv-ai-logo", "aria-hidden": "true" }), txt, el("span", null, { class: "v-spacer" }), stopBtn);
   const track = el("div", null, { class: "yxh-progress" }),
     fill = el("span");
   fill.style.setProperty("width", "0%");
@@ -294,11 +294,11 @@ async function yxReportsPage(c) {
   const sampleBadges = el("div", null, { class: "yxai-tags" });
   sampleBadges.append(
     el("span", "六维能力雷达", { class: "yx-badge is-slate" }),
-    el("span", "高清作品集", { class: "yx-badge is-amber" }),
-    el("span", "长图/链接分享", { class: "yx-badge is-green" }),
+    el("span", "高清作品集", { class: "yx-badge is-slate" }),
+    el("span", "长图/链接分享", { class: "yx-badge is-slate" }),
   );
   sample.append(
-    el("span", "家长端呈现预览", { class: "yx-badge is-purple" }),
+    el("span", "家长端呈现预览", { class: "yx-badge is-amber" }),
     el("strong", "阶段作品对比 · 导师寄语 · 续报规划"),
     el("p", "自动读取课表出勤与已确认课后反馈，顾问、教务与老师均可调整评分、图文与续报建议。", { class: "v-muted" }),
     sampleBadges,
@@ -321,15 +321,10 @@ async function yxReportsPage(c) {
     );
     statsGrid.append(kpi);
   }
-  copy.append(statsGrid);
-  if (yxrCanWrite()) {
-    const ctaRow = el("div", null, { class: "yxv-row" });
-    ctaRow.append(
-      button("＋ 新建报告批次", () => yxrBatchForm(() => yxReportsPage(c)), "primary"),
-      el("small", "可一键为全班或指定学员初始化阶段成长档案", { class: "v-muted" }),
-    );
-    copy.append(ctaRow);
-  }
+  copy.append(
+    statsGrid,
+    el("small", "右上角新建报告批次后，可按全班或指定学员一键初始化阶段成长档案。", { class: "v-muted" }),
+  );
   showcase.append(visual, copy);
   c.append(showcase);
 
@@ -1865,7 +1860,7 @@ function yxrForm(left, st, ctx, close, ro, mark, rerender) {
     const fbar = el("div", null, { class: "yxc-ai-flight-bar" });
     const stopBtn = el("button", "停止", { type: "button", class: "yxc-ai-abort-btn" });
     stopBtn.addEventListener("click", () => ac.abort());
-    fbar.append(el("span", "✦", { class: "yxc-ai-flight-dot", "aria-hidden": "true" }), el("span", label, { class: "yxc-ai-flight-text" }), stopBtn);
+    fbar.append(el("span", "", { class: "yxc-ai-flight-dot", "aria-hidden": "true" }), el("span", label, { class: "yxc-ai-flight-text" }), stopBtn);
     flightHost.replaceChildren(fbar);
     try {
       const res = await yxAi("report/draft", { report_id: doc.id, fields, ...(instruction ? { instruction } : {}) }, fresh, { signal: ac.signal });
@@ -1914,7 +1909,7 @@ function yxrForm(left, st, ctx, close, ro, mark, rerender) {
       }
     });
     bar.append(
-      el("span", "✦", { class: "yxv-ai-logo", "aria-hidden": "true" }),
+      el("span", "AI", { class: "yxv-ai-logo", "aria-hidden": "true" }),
       yxAiButton("起草四段文字", () => run(YXR_AI_FIELDS, null, false, "正在读取课后反馈起草四段文字…"), "primary"),
       ask,
       tweakBtn,
