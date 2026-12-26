@@ -109,14 +109,23 @@ function yxLoginPage() {
     const pitch = el("div", null, { class: "yx-login-pitch" });
     pitch.append(
       el("p", "面向音乐与艺术培训机构", { class: "yx-login-en" }),
-      el("h1", "让每一家艺术机构\n都有自己的 AI 运营团队"),
-      el("p", "招生文案、课程方案、学员成长报告，几分钟完成，始终带着你的机构品牌。", { class: "yx-login-lead" }),
+      el("h1", "让每一家艺术机构\n都有自己的数字化运营中枢"),
+      el("p", "教务排课、定制课程方案、多渠道招生物料与学员成长报告，始终带着你的机构品牌。", { class: "yx-login-lead" }),
     );
-    const tags = el("div", null, { class: "yx-login-tags" });
-    for (const [text, tone] of [["招生内容助手", "coral"], ["课程方案与报价", "violet"], ["学员成长报告", "teal"]])
-      tags.append(el("span", text, { class: "yx-tag yx-tag--" + tone }));
-    pitch.append(tags);
-    side.append(yxStarfield(), logo, pitch, el("p", "yijiexingtu.com", { class: "yx-login-foot" }));
+    const caps = el("div", null, { class: "yx-login-caps" });
+    for (const [num, title, desc] of [
+      ["01", "教务排课与课时财务", "周课表、考勤销课、课时包收款与教师课酬一站闭环"],
+      ["02", "定制化课程方案与成长报告", "带机构品牌的评测方案与六维雷达阶段报告，直发家长微信"],
+      ["03", "多渠道招生营销工作台", "朋友圈九宫格、小红书多页图卡、9:16 视觉海报与礼仪邀请函"],
+    ]) {
+      const row = el("div", null, { class: "yx-login-cap" });
+      const copy = el("div", null, { class: "yx-login-cap-copy" });
+      copy.append(el("strong", title), el("small", desc));
+      row.append(el("span", num, { class: "yx-login-cap-num" }), copy);
+      caps.append(row);
+    }
+    pitch.append(caps);
+    side.append(logo, pitch, el("p", "yijiexingtu.com", { class: "yx-login-foot" }));
   } else {
     const schoolBrand = brand?.is_platform || brand?.logo === yxOfficialLogo() ? { ...brand, logo: null } : brand || {};
     if (schoolBrand.login_bg || schoolBrand.login_bg_url) side.append(el("img", null, { src: schoolBrand.login_bg || schoolBrand.login_bg_url, alt: "", class: "yx-login-bg", decoding: "async" }));
@@ -156,12 +165,15 @@ function yxLoginForm(card) {
   const go = el("button", "登录", { type: "submit", class: "yx-btn yx-btn--primary yx-btn--block" });
   form.append(error, go);
   if (isRoot) {
-    const trialRow = el("p", null, { class: "yx-login-note" });
-    trialRow.append(el("a", "有邀请码？开通机构试用", { href: "/trial" }));
+    const trialRow = el("div", null, { class: "yx-login-trial" });
+    trialRow.append(
+      el("span", "有邀请码？", { class: "yx-login-trial-label" }),
+      el("a", "开通机构试用 →", { href: "/trial", class: "yx-login-trial-link" }),
+    );
     form.append(
+      trialRow,
       el("p", "老师和家长请使用机构发给你的专属地址登录，例如 " + location.host + "/你的机构代号", { class: "yx-login-tip" }),
       el("p", "忘记密码？请联系机构主管在“账号与权限”里重置。", { class: "yx-login-note" }),
-      trialRow,
     );
   }
   else

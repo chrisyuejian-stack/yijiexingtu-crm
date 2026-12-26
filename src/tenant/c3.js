@@ -2875,7 +2875,7 @@
     ) {
       const bridge = n(
         "button",
-        "✦ 切换到四段式家校反馈（选曲目 · 表现词 · AI 整理） ›",
+        "切换到四段式家校反馈（选曲目 · 表现词 · AI 整理） ›",
         { type: "button", class: "yxg-bridge-bar" },
       );
       bridge.addEventListener("click", () =>

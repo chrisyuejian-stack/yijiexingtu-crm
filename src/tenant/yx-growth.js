@@ -528,7 +528,7 @@ function yxgStudentCard(data, x, kind, tagMap, reps, st, confirmed, changed) {
   const aiOut = el("div");
   const canUseAi = !ro && (enabled("ai", "use") || yxIsTeacher());
   const drawOutHead = () => {
-    oh.replaceChildren(el("span", "✦", { class: "yxg-spark", "aria-hidden": "true" }), el("strong", "发给家长的话"));
+    oh.replaceChildren(el("span", "AI", { class: "yxv-ai-logo yxg-spark", "aria-hidden": "true" }), el("strong", "发给家长的话"));
     if (st.aiFilled[sid]?.size) oh.append(el("span", "AI 整理 · 可直接改", { class: "yxv-tag is-ai" }));
     oh.append(el("span", null, { class: "v-spacer" }));
     if (!ro && st.aiUndo[sid]) {

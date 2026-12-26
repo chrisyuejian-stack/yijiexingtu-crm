@@ -82,7 +82,7 @@ function drawer(title) {
       "aria-modal": "true",
       "aria-label": title,
     }),
-    head = el("div", null, { class: "row" });
+    head = el("div", null, { class: "row cx-drawer-head" });
   const close = () => {
       cover.remove();
       document.removeEventListener("keydown", key);
@@ -90,6 +90,9 @@ function drawer(title) {
     key = (e) => {
       if (e.key === "Escape") close();
     };
+  cover.addEventListener("click", (e) => {
+    if (e.target === cover) close();
+  });
   head.append(el("h2", title), button("关闭", close));
   panel.append(head);
   cover.append(panel);
@@ -2848,7 +2851,7 @@ async function yxAiUsagePage(c) {
   if (st.tenant) qs.set("tenant_id", st.tenant);
   const [cfg, usage, terms, tenantsList] = await Promise.all([api("ops/ai/settings"), api("ops/ai/usage?" + qs), api("ops/compliance/terms"), consoleTenants().catch(() => [])]);
   const names = new Map(tenantsList.map((t) => [t.id, t.name]));
-  cxTop("AI 用量与每日上限", [], [], h("span", "cx-head-sub", "按北京时间统计；服务密钥只在 Cloudflare 设置，这里看不到"));
+  cxTop("AI 用量与每日上限", [], [], h("span", "cx-head-sub", "按北京时间统计；服务密钥由服务器环境变量统一托管，此处不回显"));
   c.replaceChildren();
   const items = usage.items || [];
   const sum = (tier, k) => items.filter((x) => !tier || x.tier === tier).reduce((a, x) => a + (x[k] || 0), 0);
@@ -2903,7 +2906,7 @@ async function yxAiUsagePage(c) {
   const dl = field(form, "深度 · 每个机构每天", "deep_daily_limit", cfg.deep_daily_limit, "number");
   for (const x of [fl, dl]) (x.min = "0"), (x.step = "1");
   fm.placeholder = dm.placeholder = "填 DeepSeek 账号里的模型名";
-  form.append(h("p", "muted yxo-note", cfg.fast_model && cfg.deep_model ? "已填写模型名。DEEPSEEK_API_KEY 在 Cloudflare Pages 的 Secret 里设置。" : "还没填模型名，机构点 AI 会提示“AI 还没开通”。"));
+  form.append(h("p", "muted yxo-note", cfg.fast_model && cfg.deep_model ? "已填写模型名。DEEPSEEK_API_KEY 由服务器环境变量统一配置。" : "还没填模型名，机构点 AI 会提示“AI 还没开通”。"));
   submit(form, "保存", async () => {
     // 模型名必须填写（接口不接受空值）；暂不想开 AI，把两档每日上限改成 0 即可。
     const fast = fm.value.trim(),
