@@ -7952,8 +7952,8 @@ button.v-fin-step { cursor: pointer; }
 }
 .v-trial-step-cta {
   font-size: 12px;
-  font-weight: 700;
-  color: #4a2d7c;
+  font-weight: 650;
+  color: #2a1f3e;
   white-space: nowrap;
 }
 .v-trial-step-cta.is-current { color: #694424; }
@@ -8043,12 +8043,12 @@ button.v-fin-step { cursor: pointer; }
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 7px;
   background: #fbf1de;
   border: 1px solid #e5cca2;
   color: #694424;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 650;
   white-space: nowrap;
 }
 .v-trial-coach-copy p {
@@ -8073,8 +8073,7 @@ button.v-fin-step { cursor: pointer; }
   position: relative;
   z-index: 2;
   border-color: #b48b56 !important;
-  box-shadow: 0 0 0 3px #b48b56, 0 0 0 8px rgba(180, 139, 86, 0.22);
-  animation: vTrialGoldRing 1.9s ease-in-out infinite;
+  box-shadow: 0 0 0 2px #b48b56, 0 4px 14px rgba(180, 139, 86, 0.18);
 }
 .yxs-brand-preview {
   display: flex;
@@ -8134,6 +8133,7 @@ button.v-fin-step { cursor: pointer; }
   font-weight: 600;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   cursor: pointer;
   transition: transform 0.14s ease, opacity 0.14s ease;
@@ -8176,3 +8176,23 @@ button.v-fin-step { cursor: pointer; }
   .yxs-swatch, .v-trial-step-card { transition: none; }
   .v-trial-target { animation: none; }
 }
+
+/* ===== #189 · 日常教务五组页面精细化：空详情防裁字、跟进空态单栏收拢与周课表暖纸底色 ===== */
+.v-frame .v-split > .v-panel.v-pad,
+.v-frame .v-detail-holder.v-pad {
+  padding: 20px 22px;
+}
+.v-frame .v-fu.is-empty {
+  grid-template-columns: minmax(0, 1fr);
+}
+.v-frame .v-fu.is-empty > .v-fu-side {
+  display: none;
+}
+.v-frame .v-week-day {
+  background: #faf6f0;
+}
+.v-frame .v-week-day.is-today {
+  background: #f3ece1;
+  color: var(--yx-ink, #2a1f3e);
+}
+
