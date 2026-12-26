@@ -703,7 +703,7 @@ function shell() {
     {
       key: "today",
       label: "今天",
-      icon: "home",
+      icon: "sun",
       tabs: [register("today", "今天", "home", (c) => home(c))],
     },
     // 艺界星途：招生工具（工作台、课程方案），见 yx-home.js。
@@ -713,7 +713,7 @@ function shell() {
           {
             key: "todo",
             label: "待办",
-            icon: "check",
+            icon: "inbox",
             tabs: [
               // 原“未销课”和“教师提交”合成一个分页；旧地址 #todo-teacher 自动跳到这里的第二个小分页。
               register("todo-unchecked", "点名销课", "schedule", (c) =>
@@ -752,7 +752,7 @@ function shell() {
     {
       key: "students",
       label: "学员",
-      icon: "user",
+      icon: "users",
       tabs: [register("students", "学员", "students", (c) => studentsPage(c))],
     },
     ...(!financeOnly
@@ -760,7 +760,7 @@ function shell() {
           {
             key: "teachers",
             label: "教师",
-            icon: "users",
+            icon: "award",
             tabs: [
               register("settings-teachers", "教师", "settings", (c) =>
                 recordsPage(c, "teachers"),
@@ -777,7 +777,7 @@ function shell() {
           {
             key: "channels",
             label: "渠道与线索",
-            icon: "filter",
+            icon: "target",
             tabs: [
               register("enrol-leads", "线索", "leads", (c) => leadsPage(c)),
               register("enrol-channels", "渠道管理", "leads", (c) =>
@@ -788,7 +788,7 @@ function shell() {
           {
             key: "enrol",
             label: "招生",
-            icon: "link",
+            icon: "compass",
             tabs: [
               register("enrol-promo", "推广中心", "promo", (c) =>
                 promoCenter(c),
@@ -842,7 +842,7 @@ function shell() {
           ? {
               key: "logs",
               label: "操作记录",
-              icon: "shield",
+              icon: "clock",
               tabs: [
                 (routes["settings-logs"] = {
                   key: "settings-logs",
@@ -886,7 +886,7 @@ function shell() {
         {
           key: "institution",
           label: "机构设置",
-          icon: "settings",
+          icon: "sliders",
           tabs: [
             register("settings-institution", "机构设置", "settings", (c) =>
               settingsPage(c),
@@ -912,7 +912,7 @@ function shell() {
           ? {
               key: "logs",
               label: "操作记录",
-              icon: "shield",
+              icon: "clock",
               tabs: [
                 (routes["settings-logs"] = {
                   key: "settings-logs",
@@ -937,6 +937,7 @@ function shell() {
   const nav = el("nav", null, { class: "v-nav staff-nav", "aria-label": "员工导航" });
   const navButton = (g) => {
     const item = button(g.label, () => navigate(g.tabs[0].key));
+    if (g.icon) item.querySelector(".ui-button-face")?.prepend(UI.icon(g.icon));
     item.classList.add("v-nav-item");
     item.dataset.group = g.key;
     return item;
@@ -1386,7 +1387,6 @@ function shell() {
   if (create.length) {
     const menu = UI.actionMenu({ label: "新建", items: create });
     menu.element.classList.add("v-create");
-    menu.element.querySelector(".ui-button")?.classList.add("ui-button--primary");
     menu.element.querySelector(".ui-button")?.setAttribute("aria-label", "新建");
     menu.element.querySelector(".ui-button-face")?.prepend(UI.icon("plus"));
     tools.append(menu.element);

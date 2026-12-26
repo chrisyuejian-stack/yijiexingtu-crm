@@ -23,16 +23,16 @@ test("#164：暖纸深茄紫配色统一、空顶栏隐藏、移动端 2x2 网�
   // 2) 员工端统一深茄紫+暖纸+皇室紫+暖琥珀，不让 --theme 藏蓝混入员工端抽屉/徽章造成撞色
   assert.match(theme162, /--yx-amber:\s*#f6a54a/i);
   assert.match(theme162, /--ui-neutral-bg:\s*#ebe4d9/i);
-  assert.match(theme162, /html \.v-personal\s*\{[^}]*--ui-primary:\s*var\(--theme,\s*var\(--ui-primary\)\)/);
+  assert.match(theme162, /html \.v-personal[\s\S]*?--ui-primary:\s*var\(--theme,\s*var\(--ui-primary\)\)/);
   assert.match(theme162, /html \.v-tabbar\s*\{[^}]*rgba\(255,\s*253,\s*249,\s*0\.96\)/);
   assert.doesNotMatch(polish164, /fq-logo|fantasme|杭州校区|#e8352e/i);
 
-  // 3) 移动端今天页 2x2 KPI 网格、课表 6 色组、学员/教师 3px 皇室紫选中条与页签换行
+  // 3) 移动端今天页 2x2 KPI 网格、课表 6 色组、学员/教师 3px 深茄紫选中条与单行横滑页签
   assert.match(polish164, /\.v-frame \.v-td-metrics\s*\{[\s\S]*grid-template-columns:\s*repeat\(4,/);
   assert.match(polish164, /@media\s*\(max-width:\s*760px\)[\s\S]*\.v-frame \.v-td-metrics\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(polish164, /\.v-frame \.v-c0\b[\s\S]*\.v-frame \.v-c5\b/);
-  assert.match(polish164, /\.v-frame \.v-list-row\.is-on\b[\s\S]*inset 3px 0 0 var\(--yx-violet/);
-  assert.match(polish164, /\.v-frame \.v-ptabs\s*\{[^}]*flex-wrap:\s*wrap/);
+  assert.match(polish164, /\.v-frame \.v-list-row\.is-on\b[\s\S]*inset 3px 0 0 var\(--yx-ink/);
+  assert.match(polish164, /\.v-frame \.v-ptabs\s*\{[^}]*flex-wrap:\s*nowrap/);
   assert.match(polish164, /\.v-frame \.v-inner-tabs\s*\{[^}]*flex-wrap:\s*nowrap/);
 
   // 4) 财务月度四步结账概览条 + 今天页后端 snooze 同步
