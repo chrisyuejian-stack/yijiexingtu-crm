@@ -69,40 +69,52 @@ function yxNavRework(daily, manage, register) {
 async function yxSettingsPage(c, keys) {
   c.replaceChildren(UI.tableSkeleton());
   const again = () => yxSettingsPage(c, keys);
-  const frag = [],
-    side = [];
+  const wantAssist = keys.includes("yx_assist") && enabled("ai", "use") && enabled("settings", "propose");
+  const wantLegend = keys.includes("yx_price_legend");
+  const frag = [];
+  let mountedTools = false;
   for (const k of keys) {
+    if (k === "yx_assist" || k === "yx_price_legend") continue;
     const box = el("section", null, { class: "yxs-page-sec" });
     if (k === "yx_subjects_bar") {
       await yxsSubjectBar(box, again);
       frag.push(box);
       continue;
     }
-    // 右栏：用一句话改设置（设计稿 v3）、计价方式说明
-    if (k === "yx_assist") {
-      if (enabled("ai", "use") && enabled("settings", "propose")) side.push(yxsAssist(again));
-      continue;
+    const head = el("div", null, { class: "v-set-head yxs-sec-headbar" });
+    const titleBox = el("div", null, { class: "yxs-sec-titlebox" });
+    titleBox.append(el("h2", (YXS_SECTIONS.find((x) => x[0] === k) || [, ""])[1]));
+    const acts = el("div", null, { class: "yxs-head-acts" });
+    if (!mountedTools && (wantLegend || wantAssist)) {
+      mountedTools = true;
+      if (wantLegend) {
+        acts.append(
+          button("计价方式说明", () => {
+            const { panel } = drawer("五种计价方式");
+            panel.append(yxsPriceLegend());
+          }),
+        );
+      }
+      if (wantAssist) {
+        acts.append(
+          button("AI 一句话改设置", () => {
+            const { panel, close } = drawer("用一句话改设置");
+            panel.append(
+              yxsAssist(async () => {
+                await close();
+                await again();
+              }),
+            );
+          }),
+        );
+      }
     }
-    if (k === "yx_price_legend") {
-      side.push(yxsPriceLegend());
-      continue;
-    }
-    const head = el("div", null, { class: "v-set-head" });
-    head.append(el("h2", (YXS_SECTIONS.find((x) => x[0] === k) || [, ""])[1]));
+    head.append(titleBox, acts);
     box.append(head);
     frag.push(box);
     await yxSettingsSection(box, head, k, again);
   }
-  if (side.length) {
-    const grid = el("div", null, { class: "yxs-split" });
-    const main = el("div", null, { class: "yxs-split-main" }),
-      aside = el("div", null, { class: "yxs-split-side" });
-    const bar = frag[0]?.querySelector?.(".yxs-subjectbar") ? frag.shift() : null;
-    main.append(...frag);
-    aside.append(...side);
-    grid.append(main, aside);
-    c.replaceChildren(...(bar ? [bar] : []), grid);
-  } else c.replaceChildren(...frag);
+  c.replaceChildren(...frag);
   c.classList.add("yx-page");
 }
 // AI 用量（机构设置 · 设计稿 v3）

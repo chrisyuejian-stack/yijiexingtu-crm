@@ -9302,6 +9302,55 @@ html .yxc-ai-flight-dot {
   flex: none;
 }
 
+/* ===== #192 · Batch 4 报价课程与阶段全宽防撞字、AI 设置抽屉化与品牌卡去重 ===== */
+html .yxs-course-top {
+  margin-top: 0;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+html .v-set-head.yxs-sec-headbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+html .yxs-sec-titlebox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 240px;
+  flex: 1 1 360px;
+}
+html .yxs-sec-titlebox > .v-set-hint {
+  margin: 0;
+  line-height: 1.55;
+  max-width: 72ch;
+}
+html .yxs-head-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+html .yxs-head-acts:empty {
+  display: none;
+}
+html .ui-sheet-body > .yxs-assist {
+  border: 0;
+  border-radius: 0;
+  padding: 4px 0;
+  background: transparent;
+}
+html .yxs-brand-mark.is-img {
+  object-fit: cover;
+  padding: 0;
+  background: #fffdf9;
+}
+
 /* 分页测量态：锁定 210mm×266mm 安全净高，确保 A4 / Letter / 10mm边距全部零溢出 */
 html .yxp-doc.is-paginating .yxd-page,
 html .yxp-doc.is-paginating.yxd2 .yxd-page.yxd-inner {

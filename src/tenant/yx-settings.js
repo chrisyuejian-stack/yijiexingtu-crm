@@ -91,7 +91,7 @@ function yxsCanWrite() {
 }
 function yxsHandleForbidden(e) {
   if (e?.status === 403 || e?.code === "forbidden" || /没有.*权限/.test(String(e?.message || ""))) {
-    notice("当前账号角色暂不能直接保存该项机构设置，可通过右侧“用一句话改设置”提交修改卡片由主管确认，或联系主管操作。");
+    notice("当前账号角色暂不能直接保存该项机构设置，可通过页头“AI 一句话改设置”提交修改卡片由主管确认，或联系主管操作。");
     return true;
   }
   return false;
@@ -214,7 +214,12 @@ async function yxSettingsSection(body, head, section, again) {
     }
     head.before(sub);
   }
-  if (YXS_HINT[section]) head.after(el("p", YXS_HINT[section], { class: "v-muted v-set-hint" }));
+  if (YXS_HINT[section]) {
+    const titleBox = head.querySelector?.(".yxs-sec-titlebox");
+    const hintEl = el("p", YXS_HINT[section], { class: "v-muted v-set-hint" });
+    if (titleBox) titleBox.append(hintEl);
+    else head.after(hintEl);
+  }
   await draw(body, again);
   return true;
 }
@@ -286,10 +291,19 @@ async function yxsCourses(body, again) {
   const inactive = yxsCheck(tools, "显示已停用", "inactive", st.inactive);
   inactive.addEventListener("change", () => ((st.inactive = inactive.checked), again()));
   bar.append(tabs, el("span", null, { class: "v-spacer" }), q, tools);
-  const top = el("div", null, { class: "yxs-course-top" });
-  top.append(el("span", null, { class: "v-spacer" }));
-  if (canWrite) top.append(button("导入 Excel", () => yxsImport(again)), button("＋ 新增课程", () => yxsCourseForm(null, again), "primary"));
-  body.append(top, panel);
+  const headActs = body.querySelector?.(".yxs-head-acts");
+  if (canWrite) {
+    const importBtn = button("导入 Excel", () => yxsImport(again));
+    const addBtn = button("＋ 新增课程", () => yxsCourseForm(null, again), "primary");
+    if (headActs) {
+      headActs.append(importBtn, addBtn);
+    } else {
+      const top = el("div", null, { class: "yxs-course-top" });
+      top.append(el("span", null, { class: "v-spacer" }), importBtn, addBtn);
+      body.append(top);
+    }
+  }
+  body.append(panel);
   panel.append(bar);
   const items = all.filter((c) => !st.group || (c.group || "其他") === st.group);
   if (!items.length) {
@@ -1076,7 +1090,7 @@ function yxsTagForm(g, again) {
 
 // ---------- 品牌（主色与咨询二维码）----------
 // 由“机构信息”分类调用：名称、Logo、登录背景由平台维护，机构只改主色和二维码。
-async function yxsBrandEditor(body, again) {
+async function yxsBrandEditor(body, again, renewalBrand) {
   const canWrite = yxsCanWrite();
   let b;
   try {
@@ -1095,13 +1109,19 @@ async function yxsBrandEditor(body, again) {
   const form = el("form", null, { class: "v-panel yxs-pad yxs-brand-form" });
   form.append(el("h3", "主色与咨询二维码"));
   const curHex = /^#[0-9a-f]{6}$/i.test(b.primary_color || "") ? b.primary_color.toUpperCase() : "#6A35B8";
-  const orgTitle = brand?.display_name || "本机构";
+  const orgTitle = renewalBrand?.display_name || brand?.display_name || "本机构";
+  const logoSrc = renewalBrand?.logo || brand?.logo || "";
   const previewCard = el("div", null, { class: "yxs-brand-preview" });
-  const previewMark = el("div", orgTitle.slice(0, 1), { class: "yxs-brand-mark", "aria-hidden": "true" });
+  const previewMark = logoSrc
+    ? el("img", null, { src: logoSrc, alt: "机构 Logo", class: "yxs-brand-mark is-img" })
+    : el("div", orgTitle.slice(0, 1), { class: "yxs-brand-mark", "aria-hidden": "true" });
   const previewInfo = el("div", null, { class: "yxs-brand-meta" });
   const hexCode = el("code", curHex, { class: "yxs-brand-hex" });
   const hexLine = el("span", "当前主色：", { class: "v-muted" });
   hexLine.append(hexCode);
+  if (renewalBrand?.contact_text) {
+    hexLine.append(el("span", " · 联系说明：" + renewalBrand.contact_text, { class: "v-muted" }));
+  }
   previewInfo.append(el("strong", orgTitle), hexLine);
   previewCard.append(previewMark, previewInfo);
   form.append(previewCard);
@@ -1271,7 +1291,7 @@ function yxsAssist(again) {
   const head = el("div", null, { class: "yxv-ai-head" });
   const t = el("div");
   t.append(el("strong", "用一句话改设置"), el("small", "艺界星途 AI · 主管确认后才生效", { class: "v-muted" }));
-  head.append(el("span", "✦", { class: "yxv-ai-logo yxs-assist-logo", "aria-hidden": "true" }), t);
+  head.append(el("span", "AI", { class: "yxv-ai-logo yxs-assist-logo", "aria-hidden": "true" }), t);
   box.append(head);
   const isBoss = me.user.roles.includes("supervisor");
   const body = el("div", null, { class: "yxs-assist-body" });

@@ -331,6 +331,13 @@
     if (typeof yxSettingsSection === "function" && (await yxSettingsSection(body, head, iState.section, () => institution(c, iState.section)))) return;
     if (iState.section === "brand") {
       const b = await api("renewal-brand");
+      if (typeof yxsBrandEditor === "function") {
+        body.append(
+          n("p", "这些信息会出现在登录页、课表图和续费提醒图片上。机构名称、Logo 与登录背景由管理员统一维护，如需修改请联系管理员；主色和咨询二维码可以在下面自己改。", { class: "v-muted v-fin-note" }),
+        );
+        await yxsBrandEditor(body, () => institution(c, "brand"), b);
+        return;
+      }
       const card = n("div", null, { class: "v-panel v-brand-card" });
       const top = n("div", null, { class: "v-brand-top" });
       const logo = b.logo ? n("img", null, { src: b.logo, alt: "机构 Logo", class: "v-brand-logo" }) : n("span", Array.from(b.display_name || "教")[0], { class: "v-brand-logo is-text" });
@@ -360,7 +367,6 @@
         card,
         n("p", "这些信息会出现在登录页、课表图和续费提醒图片上。机构名称、Logo 与登录背景由管理员统一维护，如需修改请联系管理员；主色和咨询二维码可以在下面自己改。", { class: "v-muted v-fin-note" }),
       );
-      if (typeof yxsBrandEditor === "function") await yxsBrandEditor(body, () => institution(c, "brand"));
       return;
     }
     // 缺勤规则、教师与学员端、默认视图：沿用原页面的内容和保存方式，只换外框。
