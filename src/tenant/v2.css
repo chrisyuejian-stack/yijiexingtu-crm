@@ -6867,35 +6867,35 @@ html .v-channel-portal .personal-content .v-lead-pill {
 .v-studio-form-col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 .v-studio-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .v-studio-label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--ui-text);
 }
 .v-studio-themes {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 .v-studio-theme-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
   border: 1px solid var(--ui-border);
   background: var(--ui-panel);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--ui-secondary);
   cursor: pointer;
   transition: transform 120ms ease, opacity 120ms ease;
@@ -6922,20 +6922,20 @@ html .v-channel-portal .personal-content .v-lead-pill {
 .v-studio-row2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 .v-studio-form-col textarea.ui-control {
-  min-height: 92px;
+  min-height: 76px;
 }
 .v-studio-media-box {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: rgba(244, 240, 250, 0.64);
-  border: 1px solid rgba(75, 56, 105, 0.14);
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #faf6f0;
+  border: 1px solid #e3dacd;
 }
 .v-studio-media-box input.v-pr-file {
   position: absolute;

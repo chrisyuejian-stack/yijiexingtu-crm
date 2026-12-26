@@ -3387,10 +3387,10 @@ function yxp2Ai(right, st, locked, mark, rerender) {
     }
     lab.append(headRow);
     const ta = el("textarea", null, {
-      rows: "9",
+      rows: "5",
       maxlength: "8000",
       placeholder:
-        "直接用口语写，比如：\n孩子初二，钢琴 6 级，手型有点塌，视唱一般；家长想走艺考，明年 7 月考 8 级，预算一年 3 万左右，每周能上两次课。\n\n也可以写修改要求：考级推迟一个月，每周加一节视唱练耳。",
+        "直接用口语写，比如：孩子初二，钢琴 6 级，明年 7 月考 8 级，预算一年 3 万左右，每周上两次课。\n也可写修改要求：考级推迟一个月，每周加一节视唱练耳。",
     });
     ta.value = st.briefText || "";
     ta.disabled = busy;
@@ -3408,7 +3408,7 @@ function yxp2Ai(right, st, locked, mark, rerender) {
     const genBtn = yxAiButton("整理并生成", () => yxp2Brief(st, rerender), "primary");
     if (busy) genBtn.disabled = true;
     row.append(scope, genBtn);
-    body.append(row, el("p", "会整理成方案里的文字，并排好阶段和课程。建议逐条采用，不会自动改方案。写的原话会随方案保存，只有员工能看到。", { class: "v-muted yxp2-hint" }));
+    body.append(row, el("p", "生成建议后可逐条采用，不会自动改原方案；咨询原话仅员工可见。", { class: "v-muted yxp2-hint" }));
   }
 
   if (st.cards) yxp2Cards(body, st, mark, rerender);
@@ -3419,7 +3419,7 @@ function yxp2Ai(right, st, locked, mark, rerender) {
     type: "text",
     class: "yxp2-tweak-input",
     maxlength: "1000",
-    placeholder: "一句话微调（如：考级推迟一个月、预算控制在两万内）",
+    placeholder: "一句话微调（如：预算控制在两万内）",
     "aria-label": "一句话微调",
     value: st.tweakText || "",
   });

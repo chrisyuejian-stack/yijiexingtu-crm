@@ -9351,6 +9351,629 @@ html .yxs-brand-mark.is-img {
   background: #fffdf9;
 }
 
+/* ===== #197 · 营销与招生全套编辑器按钮 UI 修复、去重降维与首屏工作区重构 ===== */
+
+/* 1. 根治 .ui-button 外层与内层 .ui-button-face 双重边框/双重内边距冲突 */
+html .yxv-insert > button.ui-button,
+html .ui-button.yxc-ai-toggle,
+html .ui-button.yxp-ai-toggle {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  border-radius: 0 !important;
+}
+html .ui-button:is(.yxc-ai-toggle, .yxp-ai-toggle) > .ui-button-face {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #d8cebf;
+  background: #fffdf9;
+  color: #2a1f3e;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  html .ui-button:is(.yxc-ai-toggle, .yxp-ai-toggle):hover:not(:disabled) > .ui-button-face {
+    border-color: #2a1f3e;
+    background: #ffffff;
+  }
+}
+
+/* 2. 全屏编辑器顶栏防叠字与紧凑排版（根治 .yxv-crumbs max-width:520px 溢出叠字） */
+html .yxv-bar {
+  gap: 8px;
+  padding: 8px 14px;
+  background: #fffdf9;
+  border-bottom: 1px solid #e3dacd;
+  --ui-button-visual: 32px;
+}
+html .yxv-bar > .ui-button {
+  font-size: 12.5px;
+}
+html .yxv-bar :is(.yxc-top-newblank, .yxc-top-clearblank) {
+  --ui-button-visual: 30px;
+  font-size: 12px;
+}
+html .yxv-crumbs {
+  flex: 1 1 260px;
+  max-width: none;
+  min-width: 0;
+  overflow: hidden;
+  gap: 5px;
+}
+html .yxv-crumbs > .yxv-crumb {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+html .yxv-title-input {
+  flex: 1 1 180px;
+  min-width: 110px;
+  max-width: 460px;
+  height: 32px;
+  padding: 0 9px;
+  font-size: 14.5px;
+  border-radius: 7px;
+  border: 1px solid #e5dcd0;
+  background: #faf6f0;
+  color: #211a2e;
+}
+html .yxv-title-input:hover,
+html .yxv-title-input:focus {
+  background: #ffffff;
+  border-color: #2a1f3e;
+}
+html .yxv-tag {
+  background: #efe9df;
+  color: #4b425a;
+  border-radius: 5px;
+  flex: 0 0 auto;
+}
+html .yxv-saved {
+  flex: 0 0 auto;
+}
+
+/* 3. 左栏紧凑双列与中栏左对齐工具条（消除居中折三行） */
+@media screen and (min-width: 1025px) {
+  html .yxc-editor .yxv-body {
+    grid-template-columns: 276px minmax(0, 1fr) 360px;
+  }
+  html .yxc-editor.is-ai-collapsed .yxv-body {
+    grid-template-columns: 276px minmax(0, 1fr) !important;
+  }
+}
+@media screen and (min-width: 1025px) and (max-width: 1280px) {
+  html .yxc-editor .yxv-body {
+    grid-template-columns: 256px minmax(0, 1fr) 336px;
+  }
+  html .yxc-editor.is-ai-collapsed .yxv-body {
+    grid-template-columns: 256px minmax(0, 1fr) !important;
+  }
+}
+html .yxv-left {
+  background: #fffdf9;
+  border-right-color: #e3dacd;
+  padding: 12px 14px;
+}
+html .yxv-sec {
+  padding: 11px 0;
+  border-bottom-color: #ece4d8;
+}
+html .yxv-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+html .yxv-grid2 .yxv-field {
+  min-width: 0;
+}
+html .yxc-editor .yxv-toolbar {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 -24px 12px;
+  width: calc(100% + 48px);
+  padding: 6px 14px;
+  background: rgba(250, 246, 240, 0.96);
+  border-bottom: 1px solid #e3dacd;
+  box-sizing: border-box;
+}
+html .yxv-toolbar .yxv-tgrp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+html .yxv-toolbar .yxv-tlabel {
+  font-size: 11.5px;
+  color: #7b7168;
+  font-weight: 600;
+  margin-right: 2px;
+}
+html .yxv-toolbar .yxv-tgrp > button:not(.ui-button) {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #dcd2c3;
+  background: #fffdf9;
+  color: #2a1f3e;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+html .yxv-toolbar .yxv-tgrp > button:not(.ui-button):disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+html .yxv-toolbar > .v-spacer {
+  flex: 1 1 auto;
+  min-width: 4px;
+}
+html .yxp-strip {
+  padding: 6px 12px;
+  gap: 6px 8px;
+}
+html .yxp-zoom-bar {
+  gap: 4px;
+}
+html .yxp-strip .yxp-zoom-btn,
+html .yxp-zoom-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border-color: #d8cebf;
+  background: #fffdf9;
+  color: #2a1f3e;
+}
+html .yxp-strip .yxp-zoom-btn.is-on,
+html .yxp-zoom-btn.is-on,
+html .yxp-zoom-btn[aria-pressed="true"] {
+  background: #2a1f3e;
+  border-color: #2a1f3e;
+  color: #fffdf9;
+}
+
+/* 4. 统一工作区外壳按钮色板（朋友圈套系/版式栏、小红书工具栏与卡面微操作、方案与报告编辑器） */
+html .yxc-mstudio-suites {
+  padding: 8px 12px;
+  gap: 8px;
+  background: #fffdf9;
+  border: 1px solid #e3dacd;
+  border-radius: 10px;
+  box-shadow: none;
+}
+html .yxc-msuite-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #dcd2c3;
+  background: #faf6f0;
+  color: #3f364e;
+  font-size: 12px;
+  font-weight: 500;
+}
+html .yxc-msuite-btn.is-on,
+html .yxc-msuite-btn[aria-pressed="true"] {
+  background: #2a1f3e !important;
+  border-color: #2a1f3e !important;
+  color: #fffdf9 !important;
+  box-shadow: none !important;
+}
+html .yxc-mstudio-ai-btn {
+  --ui-button-visual: 28px;
+  font-size: 12px;
+}
+html .yxc-moments-copycard {
+  padding: 10px 12px;
+  background: #fffdf9;
+  border: 1px solid #e3dacd;
+  border-radius: 10px;
+}
+html .yxc-moments-name {
+  color: #2a1f3e !important;
+  font-size: 13px;
+}
+html .yxc-moments-copybtn {
+  --ui-button-visual: 28px;
+  font-size: 12px;
+}
+html .yxc-mtpl-pill {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #dcd2c3;
+  background: #faf6f0;
+  color: #3f364e;
+  font-size: 12px;
+}
+html .yxc-mtpl-pill.is-on,
+html .yxc-mtpl-pill[aria-pressed="true"] {
+  background: #2a1f3e !important;
+  border-color: #2a1f3e !important;
+  color: #fffdf9 !important;
+  box-shadow: none !important;
+}
+html .yxc-xhs-toolbar {
+  padding: 7px 10px;
+  gap: 5px;
+  background: #fffdf9;
+  border: 1px solid #e3dacd;
+  border-radius: 10px;
+  --ui-button-visual: 28px;
+}
+html .yxc-xhs-toolbar .ui-button > .ui-button-face {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+html .yxc-xhs-toolbar button:not(.ui-button) {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid #dcd2c3;
+  background: #faf6f0;
+  color: #2a1f3e;
+  font-size: 12px;
+}
+html .yxv-art.is-xhs .yxc-xhs-card.is-active-card {
+  outline: 2px solid #2a1f3e;
+  box-shadow: 0 10px 24px rgba(34, 24, 56, 0.12);
+}
+html .yxv-art.is-xhs .yxc-xhs-pt-del {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(42, 31, 62, 0.15);
+  background: rgba(255, 253, 249, 0.86);
+  color: #7b7168;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+html .yxv-art.is-xhs .yxc-xhs-pt-actions button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px dashed rgba(42, 31, 62, 0.25);
+  background: rgba(255, 253, 249, 0.78);
+  color: #2a1f3e;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+@media screen and (min-width: 1281px) {
+  html .yxv-plan:not(.is-ai-collapsed) .yxv-body {
+    grid-template-columns: 392px minmax(0, 1fr) 348px;
+  }
+}
+html .yxd-sec-badge {
+  left: 14px !important;
+  right: auto !important;
+  background: #2a1f3e !important;
+  color: #fffdf9 !important;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html .yxd-interactive:hover,
+html .yxd-interactive.is-active-sec {
+  outline-color: rgba(42, 31, 62, 0.42) !important;
+}
+html .yxp2-kpi-cell.is-primary {
+  background: #faf4e8;
+  border-color: #d8b074;
+}
+html .yxr-batch-head .ui-button,
+html .yxr-batch-head .ui-button-face {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+html .yxr-class {
+  background: #fffdf9;
+  border-right-color: #e3dacd;
+}
+html .yxr-class-item.is-on {
+  background: #f2ebe1;
+  color: #2a1f3e;
+}
+html .yxr-right {
+  background: #ece6dd;
+}
+html .yxr-aibar,
+html .yxr-sug {
+  background: #faf6f0;
+  border-color: #dfd4c3;
+}
+html .yxr-aibar input {
+  border-color: #dcd2c3;
+  background: #fffdf9;
+}
+html .yxr-basis {
+  border-left-color: #d8b074;
+}
+
+/* 5. 右侧 AI 助手首屏一屏完整呈现主 CTA（消除错位与垂直膨胀） */
+html .yxv-ai {
+  background: #faf6f0;
+  border-left: 1px solid #e3dacd;
+}
+html .yxv-ai-head {
+  padding: 10px 12px 8px;
+  gap: 6px;
+}
+html .yxv-tier {
+  border-color: #dcd2c3;
+  background: #fffdf9;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+html .yxv-tier button {
+  white-space: nowrap;
+  padding: 3px 8px;
+}
+html .yxv-ai-tabs {
+  margin: 0 14px;
+}
+html .yxv-ai-body {
+  padding: 10px 14px;
+  gap: 7px;
+}
+html .yxv-label {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #6a6158;
+  font-weight: 600;
+}
+html .yxv-chips {
+  gap: 5px;
+}
+html .yxv-chips > button:not(.ui-button) {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #dcd2c3;
+  background: #fffdf9;
+  color: #3d354b;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+}
+html .yxv-chips > button[aria-pressed="true"] {
+  background: #2a1f3e;
+  border-color: #2a1f3e;
+  color: #fffdf9;
+  box-shadow: none;
+  font-weight: 600;
+}
+html .yxv-chips > button.yxc-scene-more-chip {
+  border-style: dashed;
+  background: transparent;
+  color: #6a6158;
+}
+html .yxc-step1-ver-btn {
+  --ui-button-visual: 24px;
+  font-size: 11.5px;
+}
+html .yxc-step1-ver-btn > .ui-button-face {
+  background: #fffdf9 !important;
+  color: #2a1f3e !important;
+  border: 1px solid #d5c9b8 !important;
+  border-radius: 6px !important;
+  padding: 0 8px !important;
+  box-shadow: none !important;
+}
+html .yxv-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px;
+  gap: 6px;
+  align-items: center;
+}
+html .yxv-brief .yxc-brief-main-col {
+  display: block;
+  min-width: 0;
+}
+html .yxv-brief .yxc-brief-len-col {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 7px;
+  border: 1px solid #dcd2c3;
+  border-radius: 7px;
+  background: #fffdf9;
+  box-sizing: border-box;
+}
+html .yxv-brief .yxc-brief-len-col input {
+  border: 0 !important;
+  height: 28px !important;
+  padding: 0 2px !important;
+  text-align: center;
+  background: transparent !important;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none !important;
+}
+html .yxv-brief .yxc-len-affix {
+  font-size: 11.5px;
+  color: #7b7168;
+  flex: none;
+}
+html .yxv-brief .yxc-ai-brief-input,
+html .yxv-ai-foot input {
+  height: 32px;
+  border: 1px solid #dcd2c3;
+  border-radius: 7px;
+  background: #fffdf9;
+  font-size: 12.5px;
+}
+html .yxc-profile-empty-warn {
+  padding: 6px 9px;
+  margin-bottom: 2px;
+  font-size: 11.5px;
+}
+html .yxc-profile-go-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: #7c3f0d;
+  background: rgba(255, 253, 249, 0.85);
+  border: 1px solid rgba(146, 64, 14, 0.22);
+  display: inline-flex;
+  align-items: center;
+}
+html .yxc-ai-src-drawer {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #e3dacd;
+  background: #fffdf9;
+}
+html .yxc-ai-src-toggle,
+html .yxc-ai-resume-link {
+  color: #2a1f3e;
+}
+html .yxc-ai-cta-box {
+  gap: 6px;
+  margin-top: 2px;
+  --ui-button-visual: 34px;
+}
+html .yxc-ai-secondary-cta {
+  --ui-button-visual: 30px;
+  font-size: 12px;
+}
+html .yxv-ai-foot,
+html .yxv-plan .yxv-ai-foot {
+  padding: 8px 12px;
+  background: #f3ece1;
+  border-top: 1px solid #e3dacd;
+  --ui-button-visual: 32px;
+  gap: 6px;
+}
+html .yxc-slot-edit-card,
+html .yxc-slot-row {
+  border-color: #e3dacd;
+  background: #fffdf9;
+}
+html .yxc-step3-placeall {
+  background: linear-gradient(145deg, #fffdf9 0%, #f5ede0 100%);
+  border-color: #2a1f3e;
+  box-shadow: 0 3px 10px rgba(34, 24, 56, 0.06);
+}
+
+/* 6. 窄屏与手机端（<=1024px / <=760px）：顶栏压缩至 2 行、移除桌面折叠按钮，首屏直接见画布 */
+@media screen and (max-width: 1024px) {
+  html .ui-button:is(.yxc-ai-toggle, .yxp-ai-toggle) {
+    display: none !important;
+  }
+  html .yxv-mpane-bar {
+    padding: 5px 10px;
+    gap: 5px;
+    background: #faf6f0;
+    border-bottom: 1px solid #e3dacd;
+  }
+  html .yxv-mpane-bar button {
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid #dcd2c3;
+    background: #fffdf9;
+    color: #5b5268;
+    font-size: 12px;
+  }
+  html .yxv-mpane-bar button.is-on {
+    background: #2a1f3e;
+    border-color: #2a1f3e;
+    color: #fffdf9;
+  }
+  html .yxc-editor .yxv-mid {
+    padding: 0 12px 28px;
+  }
+  html .yxc-editor .yxv-toolbar {
+    margin: 0 -12px 8px;
+    width: calc(100% + 24px);
+    padding: 5px 10px;
+  }
+}
+@media screen and (max-width: 760px) {
+  html .yxv-bar {
+    padding: 5px 8px;
+    gap: 4px 5px;
+    --ui-button-visual: 28px;
+  }
+  html .yxv-bar .ui-button {
+    min-height: 28px;
+    --ui-button-visual: 28px;
+    font-size: 12px;
+  }
+  html .yxv-bar .ui-button > .ui-button-face {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  html .yxv-bar > .yxv-crumbs {
+    flex: 1 1 100%;
+    order: 1;
+  }
+  html .yxv-title-input {
+    height: 28px;
+    font-size: 13.5px;
+    min-width: 0;
+  }
+  html .yxv-bar > .yxv-tag,
+  html .yxv-bar > .yxv-saved:not(.is-dirty),
+  html .yxv-bar > .v-spacer,
+  html .yxv-bar > .yxc-top-newblank,
+  html .yxv-bar > .yxv-checks :is(.yxv-dot.is-ok, .yxv-flag.is-ok),
+  html .yxv-bar > .yxv-checks:not(:has(.is-warn, .is-bad)) {
+    display: none !important;
+  }
+  html .yxv-bar > :not(.yxv-crumbs) {
+    order: 2;
+  }
+  html .yxc-mstudio-suites {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  html .yxc-mstudio-label {
+    display: none;
+  }
+  html .yxc-msuite-btn {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  html .yxc-moments-copycard {
+    padding: 8px 10px;
+  }
+  html .yxc-moments-copyhead {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  html .yxc-moments-stat {
+    font-size: 11px !important;
+    padding: 1px 6px !important;
+  }
+  html .yxc-moments-copybtn > .ui-button-face {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+}
+
 /* 分页测量态：锁定 210mm×266mm 安全净高，确保 A4 / Letter / 10mm边距全部零溢出 */
 html .yxp-doc.is-paginating .yxd-page,
 html .yxp-doc.is-paginating.yxd2 .yxd-page.yxd-inner {
@@ -9944,14 +10567,20 @@ html .v-seg-btn.is-on {
   border-radius: 6px;
   box-shadow: 0 1px 2px rgba(33, 26, 46, 0.06);
 }
-html :is(.yxs-tab, .yxs-subjectbar .yxs-subject) {
+html .ui-button.yxs-tab {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+html :is(.yxs-tab:not(.ui-button), .ui-button.yxs-tab > .ui-button-face, .yxs-subjectbar .yxs-subject) {
   border-radius: 7px;
   background: #fffdf9;
   border: 1px solid #e3dacd;
   color: var(--ui-secondary);
+  box-shadow: none;
 }
-html .yxs-tab[aria-pressed="true"],
-html .yxs-subjectbar .yxs-subject.is-on {
+html :is(.yxs-tab:not(.ui-button)[aria-pressed="true"], .ui-button.yxs-tab[aria-pressed="true"] > .ui-button-face, .yxs-subjectbar .yxs-subject.is-on) {
   background: var(--yx-ink);
   border-color: var(--yx-ink);
   color: #fffdf9;

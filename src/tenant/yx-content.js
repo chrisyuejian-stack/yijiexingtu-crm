@@ -2069,12 +2069,6 @@ function yxcRender(shell, st, close, rerender) {
     }
   });
   crumbs.append(title);
-  if (!ro && enabled("ai", "use")) {
-    const verBtn = yxcAiBtn(st, "备选标题", () => yxcFetchTitleVersions(st, mark, rerender), "", { slotKey: "versions" });
-    verBtn.classList.add("yxc-top-ver-btn");
-    verBtn.title = "用 AI 生成 3 个不同切入点的备选标题";
-    crumbs.append(verBtn);
-  }
   const typeTag = el("span", YXC_EN[doc.type] || yxcTypeName(doc.type), { class: "yxv-tag" });
   const saved = el("span", st.dirty ? "有未保存的修改" : st.savedAt ? "已保存 " + String(st.savedAt).slice(11, 16) : "还没保存", { class: "yxv-saved" + (st.dirty ? " is-dirty" : "") });
   const save = button("保存", () =>
@@ -2100,6 +2094,7 @@ function yxcRender(shell, st, close, rerender) {
       ? UI.actionMenu({
           label: "更多",
           items: [
+            { label: "新建空白画布", onSelect: () => yxcResetToNewBlank(st, rerender) },
             ...(doc.status !== "ready" ? [{ label: "标为待发布", onSelect: () => yxcStatus(st, "ready", rerender) }] : []),
             ...(doc.status !== "published" ? [{ label: "标为已发布（只做记录）", onSelect: () => yxcStatus(st, "published", rerender) }] : []),
             ...(doc.status !== "draft" ? [{ label: "改回草稿", onSelect: () => yxcStatus(st, "draft", rerender) }] : []),
@@ -2463,35 +2458,8 @@ function yxcBuildPhotoCtrl(st, target, ro, rerender, syncCanvasOnly, multiTarget
 function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
   const doc = st.doc;
   const normT = yxcNormType(doc.type);
-  const tabs = el("div", null, { class: "yxv-seg yxv-seg-full", role: "tablist" });
-  for (const [k, t] of [
-    ["article", "物料设置"],
-    ["brand", "品牌与模板"],
-  ]) {
-    const b = el("button", t, { type: "button", role: "tab", "aria-selected": String(st.tab === k), "aria-pressed": String(st.tab === k) });
-    b.addEventListener("click", () => ((st.tab = k), rerender()));
-    tabs.append(b);
-  }
-  left.append(tabs);
 
-  if (st.tab === "brand") {
-    const A0 = yxcArticleView(st);
-    const s = yxcSection(left, "机构品牌默认项");
-    const row = el("div", null, { class: "yxv-brandrow" });
-    const sw = el("span", null, { class: "yxv-swatch" });
-    sw.style.setProperty("background", yxcActivePack(st).primary);
-    row.append(sw, el("span", A0.orgName + " · 当前画布主色"));
-    s.append(
-      row,
-      el("p", (A0.logoSrc ? "已加载机构高清 Logo；" : "当前使用品牌简称徽章（" + A0.logoMark + "）；") + (A0.hasQr ? A0.qrSourceLabel + "。" : "机构尚未上传全局默认二维码。"), { class: "v-muted" }),
-      el("p", "机构默认地址、电话、Logo 与全局二维码可在“机构设置 · 品牌与图库 / 机构档案”维护；单篇物料也可在“物料设置”页签里单独覆盖。", { class: "v-muted" }),
-    );
-    s.append(globalThis.ChannelV2.link("去品牌与图库", () => (location.hash = "inst-brand")));
-    yxcStyles(yxcSection(left, "视觉风格模板", el("small", "4 套主题", { class: "v-muted" })), st, ro, mark, rerender);
-    return;
-  }
-
-  // 1. 物料类型切换（四大核心视觉渠道 + 海报双版式 + 学科选择）
+  // 1. 物料类型切换（四大核心视觉渠道 + 学科选择）
   const sCh = yxcSection(left, "物料类型");
   const chSwitch = el("div", null, { class: "yxc-ch-switch", role: "radiogroup", "aria-label": "物料类型" });
   for (const [k, t] of YXC_TYPES) {
@@ -2509,9 +2477,6 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
     chSwitch.append(b);
   }
   sCh.append(chSwitch);
-  if (normT === "poster") {
-    sCh.append(el("small", "海报版式切换（招生喜报 vs 礼仪邀请函）", { class: "v-muted" }), yxcMakePosterModeBar(st, ro, mark, rerender, true));
-  }
   const leftSubSel = yxcBuildSubjectSelect(st, ro, mark, rerender, "所属学科");
   if (leftSubSel) {
     const subField = el("label", null, { class: "yxv-field yxc-left-subject" });
@@ -2522,10 +2487,10 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
   // 2. 四套视觉风格模板
   yxcStyles(yxcSection(left, "视觉风格模板", el("small", "实时换肤", { class: "v-muted" })), st, ro, mark, rerender);
 
-  // 3. 当前选中内容块控制 / 朋友圈单图文案与排版双联表单
-  const s1 = el("section", null, { class: "yxv-sec" });
-  const h1 = el("div", null, { class: "yxv-sec-h" });
+  // 3. 当前选中内容块控制（仅选中时出现） / 朋友圈单图文案与排版双联表单
   if (normT === "moments") {
+    const s1 = el("section", null, { class: "yxv-sec" });
+    const h1 = el("div", null, { class: "yxv-sec-h" });
     const mCards = yxcMomentsEnsureCards(st);
     if (!mCards.length) {
       h1.append(el("h3", "单图文案与排版 · 空白九宫格"));
@@ -2633,13 +2598,15 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
       const badgePh = mCard.tpl === "metric" ? "如：98% / 一等奖 / 限 12 席" : mCard.tpl === "quote" ? "如：—— 学员家长真实反馈" : mCard.tpl === "qr_end" ? "长按识别二维码预约" : "如：本周体验开放";
       addField(badgeLabel, mkCardInp("badge", mCard.badge, badgePh, 30));
       s1.append(insp);
-      s1.append(el("p", "可直接点击中间 1:1 大画布改字或拖拽照片焦点，也可在此表单修改，两侧实时同步。", { class: "v-muted" }));
     }
+    left.append(s1);
   } else {
     const b = st.sel != null ? doc.blocks[st.sel] : null;
-    h1.append(el("h3", b ? "选中：" + (YXC_BLOCKS.find((x) => x[0] === b.type)?.[1] || "") : "选中：无"));
-    s1.append(h1);
     if (b && !ro && (normT === "article" || normT === "poster")) {
+      const s1 = el("section", null, { class: "yxv-sec" });
+      const h1 = el("div", null, { class: "yxv-sec-h" });
+      h1.append(el("h3", "选中：" + (YXC_BLOCKS.find((x) => x[0] === b.type)?.[1] || "")));
+      s1.append(h1);
       if (b.type === "heading") {
         const lvBar = el("div", null, { class: "yxv-seg yxv-seg-full" });
         for (const [lv, label] of [
@@ -2710,18 +2677,9 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
       }
       ops.append(button("上移", () => mv(-1)), button("下移", () => mv(1)), del);
       s1.append(ops);
+      left.append(s1);
     }
-    s1.append(
-      el(
-        "p",
-        normT === "xhs"
-          ? "在中间自由增删 P1–P9 图卡并点击卡面文字直接修改，下方独立编辑种草配文与话题。"
-          : "点击画布中任意标题、段落、列表或表格即可直接编辑，顶部“插入”会加在选中块下方。",
-        { class: "v-muted" },
-      ),
-    );
   }
-  left.append(s1);
 
   // 4. 封面主图与本单联系信息（全部 4 大渠道全面开放）
   const A = yxcArticleView(st);
@@ -2833,8 +2791,11 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
     }
   }
 
-  row("署名 / 主办方", txt(doc.article?.author, A.orgName || "机构名称", (v) => (yxcArt(st).author = yxcSliceCp(v, 20)), 20));
-
+  const mkField = (label, input) => {
+    const r = el("label", null, { class: "yxv-field" });
+    r.append(el("small", label, { class: "v-muted" }), input);
+    return r;
+  };
   const date = el("input", null, { type: "date", value: doc.article?.publish_date || "" });
   date.disabled = ro;
   date.addEventListener("change", () => {
@@ -2843,11 +2804,20 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
     if (syncCanvasOnly) syncCanvasOnly();
     else yxcRefreshMeta(st);
   });
-  row("日期（留空默认保存日期）", date);
+  const gridAuthorDate = el("div", null, { class: "yxv-grid2" });
+  gridAuthorDate.append(
+    mkField("署名 / 主办方", txt(doc.article?.author, A.orgName || "机构名称", (v) => (yxcArt(st).author = yxcSliceCp(v, 20)), 20)),
+    mkField("日期", date),
+  );
+  s2.append(gridAuthorDate);
 
   row("活动时段", txt(doc.article?.event_time, "如：周六 14:30–16:30", (v) => (yxcArt(st).event_time = v), 100));
-  row("本单顾问称呼", txt(doc.article?.contact_name, me?.user?.name || "默认不显示或用经办人", (v) => (yxcArt(st).contact_name = v), 60));
-  row("本单联系电话 / 微信", txt(doc.article?.contact_phone, st.profile?.contact_phone || "默认引用机构电话", (v) => (yxcArt(st).contact_phone = v), 60));
+  const gridContact = el("div", null, { class: "yxv-grid2" });
+  gridContact.append(
+    mkField("本单顾问称呼", txt(doc.article?.contact_name, me?.user?.name || "默认不显示", (v) => (yxcArt(st).contact_name = v), 60)),
+    mkField("联系电话 / 微信", txt(doc.article?.contact_phone, st.profile?.contact_phone || "引用机构电话", (v) => (yxcArt(st).contact_phone = v), 60)),
+  );
+  s2.append(gridContact);
   row("本单校区 / 场馆地址", txt(doc.article?.address, st.profile?.address || "默认引用机构地址", (v) => (yxcArt(st).address = v), 200));
 
   // 机构品牌 Logo 与二维码自动带入预览卡
@@ -2870,7 +2840,9 @@ function yxcLeft(left, st, ro, mark, rerender, syncCanvasOnly) {
     logoThumb.append(logoMono);
   }
   const logoMeta = el("div", null, { class: "yxc-brand-asset-meta" });
-  logoMeta.append(el("strong", A.orgName), el("small", "全渠道自动展示机构 Logo", { class: "v-muted" }));
+  const logoTop = el("div", null, { class: "yxv-row" });
+  logoTop.append(el("strong", A.orgName), el("span", null, { class: "v-spacer" }), globalThis.ChannelV2.link("去品牌与图库 ›", () => (location.hash = "inst-brand")));
+  logoMeta.append(logoTop, el("small", "全渠道自动展示机构 Logo", { class: "v-muted" }));
   logoAssetRow.append(logoThumb, logoMeta);
 
   const qrAssetRow = el("div", null, { class: "yxc-brand-asset-row is-qr" });
@@ -4022,11 +3994,8 @@ function yxcRenderMomentsStudio(art, st, AV, ro, mark, rerender) {
     aiFillBtn.classList.add("yxc-mstudio-ai-btn");
     suiteActs.append(aiFillBtn);
   }
-  const expAllBtn = button("下载整套九宫格 (" + cards.length + "张)", () => yxcExportMomentsGrid(st).catch((e) => notice(e.message || "配图导出失败")));
-  expAllBtn.classList.add("yxc-mstudio-dlall");
-  expAllBtn.disabled = cards.length === 0;
-  suiteActs.append(expAllBtn);
-  suitesBar.append(suitePills, suiteActs);
+  if (suiteActs.childElementCount) suitesBar.append(suitePills, suiteActs);
+  else suitesBar.append(suitePills);
   shellEl.append(suitesBar);
 
   // 2. Top Bar 2 — 朋友圈不折叠短配文卡
@@ -4753,102 +4722,6 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
         });
         ins.append(b);
       }
-    } else if (normType === "moments") {
-      const quick = grp("九宫格");
-      const mCards = yxcMomentsEnsureCards(st);
-      const bPic = el("button", "＋ 实拍图", { type: "button" });
-      bPic.disabled = mCards.length >= 9 && !mCards.some((c) => c.tpl === "photo_caption" && !c.image_id);
-      bPic.addEventListener("click", () =>
-        yxcPickImage(st, (imgId) => {
-          yxcHistCommit(st);
-          const wasBlankOrEmpty = Boolean(st.isBlank) || yxcIsMomentsAllCardsEmpty(yxcArt(st).moments_cards);
-          st.isBlank = false;
-          const curCards = Array.isArray(yxcArt(st).moments_cards) ? yxcArt(st).moments_cards : yxcMomentsEnsureCards(st);
-          yxcArt(st).moments_cards = curCards;
-          const emptyIdx = curCards.findIndex((c) => c.tpl === "photo_caption" && !c.image_id);
-          if (emptyIdx >= 0 && curCards.length >= 9) {
-            curCards[emptyIdx].image_id = imgId;
-            st.mCardIdx = emptyIdx;
-          } else if (curCards.length < 9) {
-            const nc = wasBlankOrEmpty ? yxcMomentsEmptyCard("photo_caption") : yxcMomentsDefaultCard("photo_caption", doc, AV);
-            nc.image_id = imgId;
-            const qrAt = curCards.findIndex((c) => c.tpl === "qr_end");
-            const at = qrAt >= 0 ? qrAt : curCards.length;
-            curCards.splice(at, 0, nc);
-            st.mCardIdx = at;
-          }
-          st.rewriteMomentsTarget = "card";
-          yxcMomentsSync(st);
-          mark();
-          yxcHistCommit(st);
-          rerender();
-        }),
-      );
-      const bCard = el("button", "＋ 亮点字卡", { type: "button" });
-      bCard.disabled = mCards.length >= 9;
-      bCard.addEventListener("click", () => {
-        const wasBlankOrEmpty = Boolean(st.isBlank) || yxcIsMomentsAllCardsEmpty(yxcArt(st).moments_cards);
-        const curCards = Array.isArray(yxcArt(st).moments_cards) ? yxcArt(st).moments_cards : yxcMomentsEnsureCards(st);
-        if (curCards.length >= 9) return;
-        yxcHistCommit(st);
-        st.isBlank = false;
-        yxcArt(st).moments_cards = curCards;
-        const rot = ["checklist", "quote", "metric", "cover"];
-        const nextTpl = rot[curCards.length % rot.length];
-        const nc = wasBlankOrEmpty ? yxcMomentsEmptyCard(nextTpl) : yxcMomentsDefaultCard(nextTpl, doc, AV);
-        const qrAt = curCards.findIndex((c) => c.tpl === "qr_end");
-        const at = qrAt >= 0 ? qrAt : curCards.length;
-        curCards.splice(at, 0, nc);
-        st.mCardIdx = at;
-        st.rewriteMomentsTarget = "card";
-        yxcMomentsSync(st);
-        mark();
-        yxcHistCommit(st);
-        rerender();
-      });
-      quick.append(bPic, bCard);
-    } else if (normType === "xhs") {
-      const quick = grp("图卡");
-      const xm = yxcXhsParse(doc);
-      const bSlide = el("button", "＋ 干货页", { type: "button" });
-      bSlide.disabled = 1 + xm.slides.length >= 9;
-      bSlide.addEventListener("click", () => {
-        yxcHistCommit(st);
-        const fromBlank = Boolean(st.isBlank) && !xm.slides.length && !String(xm.caption || "").trim();
-        st.isBlank = false;
-        xm.slides.push({
-          title: fromBlank ? "" : "0" + (xm.slides.length + 1) + " 核心要点拆解",
-          imageId: null,
-          items: fromBlank ? ["", ""] : ["点击输入第一条干货细节", "点击输入第二条干货细节"],
-          text: "",
-        });
-        st.xhsSlideIdx = xm.slides.length - 1;
-        yxcXhsSync(doc, xm);
-        mark();
-        yxcHistCommit(st);
-        rerender();
-      });
-      const bPicSlide = el("button", "＋ 实景图页", { type: "button" });
-      bPicSlide.disabled = 1 + xm.slides.length >= 9;
-      bPicSlide.addEventListener("click", () =>
-        yxcPickImage(st, (imgId) => {
-          yxcHistCommit(st);
-          const fromBlank = Boolean(st.isBlank) && !xm.slides.length && !String(xm.caption || "").trim();
-          st.isBlank = false;
-          xm.slides.push({
-            title: fromBlank ? "" : "课堂实景与作品瞬间",
-            imageId: imgId,
-            items: fromBlank ? [""] : ["真实课堂记录：保护每一次专注表达"],
-            text: "",
-          });
-          st.xhsSlideIdx = xm.slides.length - 1;
-          yxcXhsSync(doc, xm);
-          mark();
-          yxcHistCommit(st);
-          rerender();
-        }),
-      );
-      quick.append(bSlide, bPicSlide);
     }
 
     const edit = grp("修改");
@@ -4885,13 +4758,6 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
   if (!ro) setTimeout(() => yxcHistButtons(st), 0);
 
   const stage = el("div", null, { class: "yxv-stage" });
-  const guideMap = {
-    article: "公众号用法：支持章节编号、配图与行内高亮排版 → 点右上角「复制到公众号」直接粘贴进微信公众号后台（或「导出专栏长图」发群）",
-    moments: "朋友圈精修用法：① 选套系或点选下方缩略图切入主画布精修（可一键换版式或点 AI 按模板填词）→ ② 复制短配文 + 下载 1080×1080 标准方图发圈",
-    xhs: "小红书用法：① 在上方自由增删 P1–P9 图卡并直接在卡面改字/换图 → 点「导出全部图卡」保存 3:4 高清图 → ② 点「复制种草配文」粘贴正文与话题",
-    poster: "海报用法：一键切换「主视觉海报（招生/喜报）」与「礼仪邀请函（演出/开放日）」，点击画布文字即可直接修改并导出高清竖图",
-  };
-  stage.append(el("div", guideMap[normType] || guideMap.article, { class: "yxc-scenario-guide" }));
   if (normType === "poster") {
     stage.append(yxcMakePosterModeBar(st, ro, mark, rerender));
   }
@@ -7700,7 +7566,7 @@ function yxcPanel(right, st, mark, rerender) {
   const canRewriteNow = Boolean(rwCtx?.ready && (st.aiTab === "rewrite" || (normType !== "moments" && normType !== "xhs" && st.sel != null)));
   const ask = el("input", null, {
     type: "text",
-    placeholder: canRewriteNow ? "针对当前「" + rwCtx.labelShort + "」输入修改要求，回车微调" : "补充调整要求（如：语气更温暖、突出试听预约）",
+    placeholder: canRewriteNow ? "针对「" + rwCtx.labelShort + "」输入修改要求，回车微调" : "输入微调要求，回车调整",
     "aria-label": "按要求微调",
     maxlength: "300",
   });
@@ -8008,39 +7874,13 @@ function yxcDraftTab(body, st, mark, rerender) {
 
   // ================= Step ①：创作设定 =================
   if (step === 1) {
-    const chTopRow = el("div", null, { class: "yxv-row yxc-step1-chhead" });
-    chTopRow.append(el("small", "目标渠道", { class: "yxv-label" }), el("span", null, { class: "v-spacer" }));
-    const step1SubSel = yxcBuildSubjectSelect(st, false, mark, rerender, "所属学科");
-    if (step1SubSel) {
-      const subWrap = el("label", null, { class: "yxc-step1-subject" });
-      subWrap.append(el("small", "学科：", { class: "v-muted" }), step1SubSel);
-      chTopRow.append(subWrap);
-    }
-    body.append(chTopRow);
-
-    const types = el("div", null, { class: "yxv-chips" });
-    for (const [k, t] of YXC_TYPES) {
-      const b = el("button", t, { type: "button", "aria-pressed": String(normType === k) });
-      b.disabled = Boolean(st.ai?.job);
-      b.addEventListener("click", () => {
-        if (normType === k) return;
-        yxcHistCommit(st);
-        yxcSyncChannelSwitch(st, k);
-        mark();
-        yxcHistCommit(st);
-        rerender();
-      });
-      types.append(b);
-    }
-    body.append(types);
-
     const scenes = yxcDenoiseScenes(
       st.scenes.filter((x) => !x.subject || x.subject === doc.subject),
       doc.scene,
     );
     if (scenes.length) {
       const scHead = el("div", null, { class: "yxv-row yxc-scene-label-row" });
-      scHead.append(el("small", "场景背景（点击仅提供 AI 语境，不改画布）", { class: "yxv-label" }), el("span", null, { class: "v-spacer" }));
+      scHead.append(el("small", "场景背景（可选，仅提供 AI 语境）", { class: "yxv-label" }), el("span", null, { class: "v-spacer" }));
       const activeSceneObj = scenes.find((x) => x.id === doc.scene);
       if (activeSceneObj) {
         const impBtn = globalThis.ChannelV2.link("带入场景示例框架", () => {
@@ -8060,8 +7900,16 @@ function yxcDraftTab(body, st, mark, rerender) {
       }
       body.append(scHead);
 
+      let visScenes = scenes;
+      const maxDefaultScenes = 4;
+      if (!st.showAllScenes && scenes.length > maxDefaultScenes) {
+        visScenes = scenes.slice(0, maxDefaultScenes);
+        if (activeSceneObj && !visScenes.some((s) => s.id === activeSceneObj.id)) {
+          visScenes = [...scenes.slice(0, maxDefaultScenes - 1), activeSceneObj];
+        }
+      }
       const sc = el("div", null, { class: "yxv-chips" });
-      for (const x of scenes) {
+      for (const x of visScenes) {
         const b = el("button", x.name, { type: "button", "aria-pressed": String(doc.scene === x.id) });
         b.addEventListener("click", () => {
           doc.scene = doc.scene === x.id ? null : x.id;
@@ -8070,32 +7918,44 @@ function yxcDraftTab(body, st, mark, rerender) {
         });
         sc.append(b);
       }
+      if (scenes.length > maxDefaultScenes) {
+        const moreSc = el("button", st.showAllScenes ? "收起 ▴" : "更多 (+" + (scenes.length - visScenes.length) + ") ▾", {
+          type: "button",
+          class: "yxc-scene-more-chip",
+          "aria-expanded": String(Boolean(st.showAllScenes)),
+        });
+        moreSc.addEventListener("click", () => {
+          st.showAllScenes = !st.showAllScenes;
+          rerender();
+        });
+        sc.append(moreSc);
+      }
       body.append(sc);
     }
 
     const briefHead = el("div", null, { class: "yxv-row yxc-brief-head" });
-    briefHead.append(el("small", "这篇想讲的重点（一句话）", { class: "yxv-label" }), el("span", null, { class: "v-spacer" }));
+    briefHead.append(el("small", "这篇想讲的重点与目标字数", { class: "yxv-label" }), el("span", null, { class: "v-spacer" }));
     const verQuickBtn = yxcAiBtn(st, "备选标题", () => yxcFetchTitleVersions(st, mark, rerender), "", { slotKey: "versions" });
     verQuickBtn.classList.add("yxc-step1-ver-btn");
     briefHead.append(verQuickBtn);
     body.append(briefHead);
 
     const row = el("div", null, { class: "yxv-brief" });
-    const l1 = el("label");
+    const l1 = el("label", null, { class: "yxc-brief-main-col" });
     const brief = el("input", null, {
       type: "text",
       class: "yxc-ai-brief-input",
       value: doc.brief || "",
       maxlength: "500",
-      placeholder: "如：春季测评周开放预约，6 人精品小班，附师生展演",
+      placeholder: "如：春季测评周开放预约，6 人小班",
     });
     brief.addEventListener("input", () => ((doc.brief = brief.value), mark()));
     l1.append(brief);
-    const l2 = el("label");
+    const l2 = el("label", null, { class: "yxc-brief-len-col", title: "目标字数" });
     const curLen = yxcGetLen(st);
     const len = el("input", null, { type: "number", min: "40", step: "40", value: String(curLen), "aria-label": "目标字数" });
     len.addEventListener("input", () => yxcSetLen(st, len.value));
-    l2.append(el("small", "目标字数", { class: "yxv-label" }), len);
+    l2.append(el("span", "约", { class: "yxc-len-affix" }), len, el("span", "字", { class: "yxc-len-affix" }));
     row.append(l1, l2);
     body.append(row);
 
