@@ -917,3 +917,115 @@ label.yxo-radio input[type="radio"], label.yxo-check input[type="checkbox"] { mi
 .cx-trial-form input[type="checkbox"] { min-height: 24px; width: 24px; }
 .cx-trial-qr canvas { display: block; width: min(100%, 360px); height: auto; margin: 12px auto; }
 .cx-trial-url { overflow-wrap: anywhere; }
+
+/* ===================== #195 · 平台运营控制台深紫暖纸对齐、侧栏防裁切与抽屉吸顶 ===================== */
+:root {
+  --cx-navy: #241b35;
+  --cx-navy-2: rgba(255, 250, 242, 0.1);
+  --cx-primary: #2a1f3e;
+  --cx-primary-soft: #f2ebe1;
+  --cx-text: #221a30;
+  --cx-muted: #5f576d;
+  --cx-border: #e3dacd;
+  --cx-line: #ece5db;
+  --cx-bg: #f4efe8;
+  --cx-violet: #2a1f3e;
+  --cx-violet-bg: #f2ebe1;
+}
+.cx-head-title h1,
+.yxo-title h2 {
+  font-family: inherit;
+  font-weight: 650;
+}
+header.cx-head {
+  background: rgba(255, 253, 249, 0.94);
+  border-bottom: 1px solid #e3dacd;
+}
+.panel {
+  background: #fffdf9;
+  border-color: #e3dacd;
+}
+.cx-nav-item[aria-current="page"]::after {
+  background: #d8b074;
+}
+#access-notice {
+  margin: 0;
+  min-height: 28px;
+  padding: 4px 12px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  background: #ece5da;
+  color: #5f576d;
+  border-bottom: 1px solid #dfd5c6;
+}
+@media (min-width: 761px) {
+  aside.cx-side {
+    box-sizing: border-box;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow: hidden;
+    gap: 14px;
+    background: linear-gradient(180deg, #241b35 0%, #1e162d 100%);
+  }
+  #access-notice + #root aside.cx-side {
+    height: calc(100vh - 28px);
+    height: calc(100dvh - 28px);
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+  }
+  .cx-brand {
+    flex: 0 0 auto;
+  }
+  .cx-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+  .cx-nav-item {
+    min-height: 38px;
+    padding: 8px 12px;
+  }
+  .cx-side-foot {
+    flex: 0 0 auto;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 250, 242, 0.08);
+  }
+}
+.drawer {
+  background: #fffdf9;
+  border-left: 1px solid #e3dacd;
+}
+.drawer > .cx-drawer-head {
+  position: sticky;
+  top: -28px;
+  z-index: 3;
+  margin: -28px -28px 18px;
+  padding: 18px 28px;
+  background: #fffdf9;
+  border-bottom: 1px solid #e5ddd1;
+  align-items: center;
+  justify-content: space-between;
+}
+.drawer > .cx-drawer-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.yxo-tab {
+  background: #fffdf9;
+  border-color: #dfd5c7;
+  border-radius: 7px;
+}
+.yxo-tab[aria-pressed="true"] {
+  background: #2a1f3e;
+  border-color: #2a1f3e;
+  color: #fffdf9;
+}
+

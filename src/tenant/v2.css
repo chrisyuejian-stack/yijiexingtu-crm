@@ -8196,3 +8196,27 @@ button.v-fin-step { cursor: pointer; }
   color: var(--yx-ink, #2a1f3e);
 }
 
+/* ===== #195 · Batch 5 个人手机端 6 页签窄屏自适应与改密抽屉去套娃 ===== */
+.ui-sheet-body > form.panel.narrow {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 4px 0 12px;
+  max-width: none;
+  margin: 0;
+}
+.ui-sheet-body > form.panel.narrow > h2:first-child {
+  display: none;
+}
+@media (max-width: 430px) {
+  .v-personal .v-tabbar {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .v-personal .v-tabbar .v-tab {
+    font-size: 11px;
+    padding-inline: 2px;
+    min-width: 0;
+  }
+}
+
