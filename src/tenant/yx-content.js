@@ -246,7 +246,7 @@ const YXC_STARTERS = [
     styleLabel: "元气珊瑚集",
     thumb: "is-coral",
     tag: "朋友圈九宫格",
-    miniLines: ["✦ 1:1 大尺寸单图精修主画布", "✦ 6 套单图版式 + 4 套宫格组合", "✦ AI 按宫格槽位填词 + 逐张导出"],
+    miniLines: ["01 1:1 大尺寸单图精修主画布", "02 6 套单图版式 + 4 套宫格组合", "03 AI 按宫格槽位填词 + 逐张导出"],
     miniFoot: "1080×1080 标准方图 · 高互动发圈",
     title: "朋友圈九宫格高转化快讯",
     desc: "单图精修主舞台 + 底部九宫格导航 + 6 套版式模板，文案复制与方图下载两步即发",
@@ -278,7 +278,7 @@ const YXC_STARTERS = [
     styleLabel: "元气珊瑚集",
     thumb: "is-rose",
     tag: "小红书 3:4 多页卡",
-    miniLines: ["✦ P1 封面 + P2/P3 干货分页", "✦ 最多 9 页自由增删不重叠", "✦ 独立种草配文与热门话题"],
+    miniLines: ["01 P1 封面 + P2/P3 干货分页", "02 最多 9 页自由增删不重叠", "03 独立种草配文与热门话题"],
     miniFoot: "1080×1440 高清多卡打包导出",
     title: "小红书 3:4 多页种草卡",
     desc: "预置 P1 封面 + P2/P3 分页干货图卡（可自由加页换图）+ 独立种草配文与话题标签",
@@ -321,7 +321,7 @@ const YXC_STARTERS = [
     styleLabel: "黑金音乐厅",
     thumb: "is-plum",
     tag: "9:16 海报 · 邀请函",
-    miniLines: ["✦ 招生主视觉 / 礼仪邀请函双版式", "✦ 亮点卡片与时间场馆流程单", "✦ 底部专属二维码与地址转化"],
+    miniLines: ["01 招生主视觉 / 礼仪邀请函双版式", "02 亮点卡片与时间场馆流程单", "03 底部专属二维码与地址转化"],
     miniFoot: "1080×1920 海报与礼仪邀请函一键切换",
     title: "9:16 视觉海报与活动邀请",
     desc: "合一承载「招生喜报主视觉海报」与「演出/开放日礼仪邀请函」，支持一键切换版式导出",
@@ -1214,7 +1214,7 @@ async function yxContentPage(c) {
 // 今日 AI：快速 / 深度两条小进度条
 function yxvUsageMeter() {
   const box = el("div", null, { class: "yxv-usage" });
-  box.append(el("span", "✦ 今日 AI", { class: "yxv-usage-label" }));
+  box.append(el("span", "今日 AI", { class: "yxv-usage-label" }));
   yxAiUsage().then((u) => {
     if (!u) return box.remove();
     for (const [k, t] of [
@@ -2070,7 +2070,7 @@ function yxcRender(shell, st, close, rerender) {
   });
   crumbs.append(title);
   if (!ro && enabled("ai", "use")) {
-    const verBtn = yxcAiBtn(st, "✦ 备选标题", () => yxcFetchTitleVersions(st, mark, rerender), "", { slotKey: "versions" });
+    const verBtn = yxcAiBtn(st, "备选标题", () => yxcFetchTitleVersions(st, mark, rerender), "", { slotKey: "versions" });
     verBtn.classList.add("yxc-top-ver-btn");
     verBtn.title = "用 AI 生成 3 个不同切入点的备选标题";
     crumbs.append(verBtn);
@@ -3335,7 +3335,7 @@ function yxcMomentsFoldStat(raw) {
     warn,
     cls: "yxc-moments-stat " + (warn ? "is-warn" : "is-ok"),
     text: warn
-      ? "⚠ 超 6 行微信会折叠为“全文”（" + lines + " 行 · " + chars + " 字）"
+      ? "提示：超 6 行微信会折叠为“全文”（" + lines + " 行 · " + chars + " 字）"
       : "✓ 展开不折叠（" + lines + " 行 · " + chars + " 字）",
   };
 }
@@ -4018,7 +4018,7 @@ function yxcRenderMomentsStudio(art, st, AV, ro, mark, rerender) {
   }
   const suiteActs = el("div", null, { class: "yxc-mstudio-suite-acts" });
   if (!ro && enabled("ai", "use")) {
-    const aiFillBtn = yxcAiBtn(st, "✨ AI 按宫格槽位起草", () => yxcMomentsAiFill(st, { mark, rerender, fresh: true }), "primary");
+    const aiFillBtn = yxcAiBtn(st, "AI 按宫格槽位起草", () => yxcMomentsAiFill(st, { mark, rerender, fresh: true }), "primary");
     aiFillBtn.classList.add("yxc-mstudio-ai-btn");
     suiteActs.append(aiFillBtn);
   }
@@ -5382,7 +5382,7 @@ function yxcCanvas(mid, st, ro, mark, rerender) {
       });
       addCtaBtn.disabled = totalCards >= 9;
 
-      const smartBtn = button("✦ 从配文智能拆页", () => {
+      const smartBtn = button("从配文智能拆页", () => {
         const nextSlides = yxcXhsSlidesFromCaption(model.caption);
         if (!nextSlides?.length) return notice("请先在下方配文区输入几行正文内容，再点智能拆页");
         yxcHistCommit(st);
@@ -7640,7 +7640,7 @@ function yxcPanel(right, st, mark, rerender) {
   const doc = st.doc;
   const normType = yxcNormType(doc.type);
   const head = el("div", null, { class: "yxv-ai-head" });
-  const logo = el("span", "✦", { class: "yxv-ai-logo", "aria-hidden": "true" });
+  const logo = el("span", "AI", { class: "yxv-ai-logo", "aria-hidden": "true" });
   const t = el("div");
   t.append(el("strong", "内容助手"), el("small", "艺界星途 AI", { class: "v-muted" }));
   const tier = el("div", null, { class: "yxv-tier", role: "group", "aria-label": "AI 模式" });
@@ -7673,7 +7673,8 @@ function yxcPanel(right, st, mark, rerender) {
   if (st.ai?.job) {
     const flightBar = el("div", null, { class: "yxc-ai-flight-bar", role: "status" });
     flightBar.append(
-      el("span", "✦ " + (st.ai.job.label || "AI 正在生成…"), { class: "yxc-ai-flight-text" }),
+      el("span", "", { class: "yxc-ai-flight-dot", "aria-hidden": "true" }),
+      el("span", st.ai.job.label || "AI 正在生成…", { class: "yxc-ai-flight-text" }),
       button("取消", () => {
         st.ai.job?.controller?.abort();
         if (Array.isArray(st.outline)) {
@@ -7941,9 +7942,9 @@ function yxcDraftTab(body, st, mark, rerender) {
   // 顶部三步线性步进条
   const stepper = el("div", null, { class: "yxc-ai-stepper", role: "navigation", "aria-label": "AI 起草步骤" });
   for (const [num, label] of [
-    [1, "① 创作设定"],
-    [2, "② 确认大纲"],
-    [3, "③ 生成与落笔"],
+    [1, "01 创作设定"],
+    [2, "02 确认大纲"],
+    [3, "03 生成与落笔"],
   ]) {
     const isAct = step === num;
     const isDone = step > num || (num >= 2 && Array.isArray(st.outline) && st.outline.length > 0 && st.outlineChannel === ch);
@@ -8074,7 +8075,7 @@ function yxcDraftTab(body, st, mark, rerender) {
 
     const briefHead = el("div", null, { class: "yxv-row yxc-brief-head" });
     briefHead.append(el("small", "这篇想讲的重点（一句话）", { class: "yxv-label" }), el("span", null, { class: "v-spacer" }));
-    const verQuickBtn = yxcAiBtn(st, "✦ 备选标题", () => yxcFetchTitleVersions(st, mark, rerender), "", { slotKey: "versions" });
+    const verQuickBtn = yxcAiBtn(st, "备选标题", () => yxcFetchTitleVersions(st, mark, rerender), "", { slotKey: "versions" });
     verQuickBtn.classList.add("yxc-step1-ver-btn");
     briefHead.append(verQuickBtn);
     body.append(briefHead);
@@ -8102,7 +8103,7 @@ function yxcDraftTab(body, st, mark, rerender) {
       const verBox = el("div", null, { class: "yxc-title-versions-box" });
       const verHead = el("div", null, { class: "yxv-row yxc-title-versions-head" });
       verHead.append(
-        el("small", "✦ 备选标题与钩子（点击即填入标题）", { class: "yxv-label" }),
+        el("small", "备选标题与钩子（点击即填入标题）", { class: "yxv-label" }),
         el("span", null, { class: "v-spacer" }),
       );
       const closeVer = el("button", "收起", { type: "button", class: "yxc-ai-edit-setup" });
@@ -8184,13 +8185,13 @@ function yxcDraftTab(body, st, mark, rerender) {
     const ctaBox = el("div", null, { class: "yxc-ai-cta-box" });
     const outlineBtn = yxcAiBtn(
       st,
-      "① 生成渠道大纲（先定结构） ›",
+      "01 · 生成渠道大纲（先定结构） ›",
       () => yxcAiGenerateOutline(st, { fresh: Boolean(st.outline), mark, rerender }),
       "primary",
     );
     outlineBtn.classList.add("yxc-ai-primary-cta");
 
-    const fastDraftBtn = yxcAiBtn(st, "✨ 跳过大纲 · 一键生成全篇预览", async () => {
+    const fastDraftBtn = yxcAiBtn(st, "跳过大纲 · 一键生成全篇预览", async () => {
       yxcEnsureSlotOutline(st, ch === "moments");
       st.aiStep = 3;
       st.aiScrollTopZero = true;
@@ -8348,7 +8349,7 @@ function yxcDraftTab(body, st, mark, rerender) {
     );
     goStep3Btn.classList.add("yxc-step2-next");
 
-    const scaffoldBtn = button("⚡ 用此大纲清空并覆盖画布骨架 ›", () => {
+    const scaffoldBtn = button("用此大纲清空并覆盖画布骨架 ›", () => {
       yxcHistCommit(st);
       yxcApplyOutlineScaffold(st);
       mark();
@@ -8387,7 +8388,7 @@ function yxcDraftTab(body, st, mark, rerender) {
   });
   const batchGenBtn = yxcAiBtn(
     st,
-    pendingRows.length ? "✨ 一键生成全部未写槽位 (" + pendingRows.length + ")" : "↻ 重新生成全部槽位",
+    pendingRows.length ? "一键生成全部未写槽位 (" + pendingRows.length + ")" : "↻ 重新生成全部槽位",
     () => yxcAiGenerateAllSlots(st, { onlyPending: pendingRows.length > 0, fresh: pendingRows.length === 0, mark, rerender }),
     readyRows.length ? "" : "primary",
   );
@@ -8399,7 +8400,7 @@ function yxcDraftTab(body, st, mark, rerender) {
   if (readyRows.length > 0) {
     const placeBanner = el("div", null, { class: "yxc-step3-placeall" });
     const pbTop = el("div", null, { class: "yxc-step3-placeall-info" });
-    pbTop.append(el("strong", "✦ 已有 " + readyRows.length + " 个槽位草稿就绪"), el("small", "核对下方预览后可一键覆盖整篇，支持单步撤销", { class: "v-muted" }));
+    pbTop.append(el("strong", "已有 " + readyRows.length + " 个槽位草稿就绪"), el("small", "核对下方预览后可一键覆盖整篇，支持单步撤销", { class: "v-muted" }));
     placeBanner.append(pbTop);
 
     let titleSyncBox = null;
@@ -8412,7 +8413,7 @@ function yxcDraftTab(body, st, mark, rerender) {
     }
 
     const placeAllBtn = button(
-      "⚡ 一键覆盖整篇画布（共 " + readyRows.length + " 节就绪）",
+      "一键覆盖整篇画布（共 " + readyRows.length + " 节就绪）",
       () => {
         yxcHistCommit(st);
         const cnt = yxcPlaceAllReadySlots(st, Boolean(titleSyncBox?.checked));
@@ -8488,7 +8489,7 @@ function yxcDraftTab(body, st, mark, rerender) {
     }
 
     if (status === "running") {
-      rowEl.append(el("div", "✦ 正在撰写本槽位草稿，生成后将在此处原位展开…", { class: "yxc-slot-loading" }));
+      rowEl.append(el("div", "正在撰写本槽位草稿，生成后将在此处原位展开…", { class: "yxc-slot-loading" }));
     } else if (status === "failed") {
       const errBox = el("div", null, { class: "yxc-slot-error", role: "alert" });
       errBox.append(

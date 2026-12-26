@@ -3309,7 +3309,7 @@ function yxp2Ai(right, st, locked, mark, rerender) {
     tier.append(b);
   }
   head.append(
-    el("span", "✦", { class: "yxv-ai-logo", "aria-hidden": "true" }),
+    el("span", "AI", { class: "yxv-ai-logo", "aria-hidden": "true" }),
     t,
     el("span", null, { class: "v-spacer" }),
     ...(canAi && typeof yxAiUsageChip === "function" ? [yxAiUsageChip()] : []),

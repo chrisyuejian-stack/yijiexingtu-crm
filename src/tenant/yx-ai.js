@@ -259,7 +259,7 @@ function yxpAiBox(side, st, locked, mark, rerender) {
   const head = el("div", null, { class: "yxv-ai-head" });
   const t = el("div");
   t.append(el("strong", "方案助手"), el("small", "艺界星途 AI", { class: "v-muted" }));
-  head.append(el("span", "✦", { class: "yxv-ai-logo", "aria-hidden": "true" }), t, el("span", null, { class: "v-spacer" }));
+  head.append(el("span", "AI", { class: "yxv-ai-logo", "aria-hidden": "true" }), t, el("span", null, { class: "v-spacer" }));
   side.append(head);
   if (locked || !enabled("ai", "use")) {
     side.append(el("p", locked ? "方案已签约或归档，不能再用 AI 修改。" : "你的账号没有使用 AI 的权限。", { class: "v-muted v-pad" }));
