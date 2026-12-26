@@ -165,18 +165,14 @@
       P().kpis([
         P().kpi("本月已收", F.money(m.total_amount), "按收款日期 · " + m.payment_count + " 笔", "money"),
         P().kpi("本月笔数", String(m.payment_count), "按收款日期"),
+        P().kpi(
+          "待收",
+          F.money(m.due_amount),
+          "全部未结清课时包，与月份无关" + (m.unresolved ? " · 另有 " + m.unresolved + " 笔待核对" : ""),
+          m.due_amount ? "warn" : "",
+        ),
       ]),
     );
-    const dueRow = P().kpis([
-      P().kpi(
-        "待收",
-        F.money(m.due_amount),
-        "全部未结清课时包，与月份无关" + (m.unresolved ? " · 另有 " + m.unresolved + " 笔待核对" : ""),
-        m.due_amount ? "warn" : "",
-      ),
-    ]);
-    dueRow.classList.add("is-standing");
-    c.append(dueRow);
     const methods = [...new Set(month.map((r) => r.method).filter(Boolean))];
     toolbar(
       c,
@@ -674,7 +670,7 @@
       host.append(
         n(
           "p",
-          "确认收入来源明细接口正在接入中（#92），后端合入后可在此查看逐笔消课、其他收入、冲红撤回与无单价待补录明细。",
+          "当前月份暂无可展示的确认收入来源明细。",
           { class: "v-muted v-fin-note" },
         ),
       );
