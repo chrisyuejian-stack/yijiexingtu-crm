@@ -350,6 +350,10 @@ textarea.ui-control {
   border-radius: 12px;
   text-align: center;
 }
+:is(.v-panel, .ui-panel, .panel, .v-detail, .ui-sheet-body) .ui-empty {
+  border: 0;
+  background: transparent;
+}
 .ui-empty .ui-icon {
   width: 32px;
   height: 32px;
@@ -1375,10 +1379,12 @@ textarea.ui-control {
 
 /* Shared drawer skin: retain the existing flex sheet, scroll body and fixed footer. */
 .ui-overlay--drawer > .ui-sheet { background: #fffdf9; color: var(--ui-text); }
-.ui-overlay--drawer .ui-sheet-header { background: #fffdf9; border-bottom-color: #e4dccf; padding: 18px 24px; }
-.ui-overlay--drawer .ui-sheet-body { flex: 1; background: #f4efe8; }
-.ui-overlay--drawer .ui-sheet-body :is(.ui-panel, .ui-form-section, .v-fgroup, .fq-drawer-list) { background: #fffdf9; border: 1px solid #e4dccf; border-radius: 12px; padding: 16px; }
-.ui-overlay--drawer .ui-sheet-footer { background: #f3eee6; border-top-color: #e4dccf; padding: 16px 24px; }
+.ui-overlay--drawer .ui-sheet-header { background: #fffdf9; border-bottom-color: #e5ddd1; padding: 18px 24px; }
+.ui-overlay--drawer .ui-sheet-body { flex: 1; background: #fffdf9; }
+.ui-overlay--drawer .ui-sheet-body :is(.ui-form-section, .v-fgroup) { background: transparent; border: 0; border-bottom: 1px solid #ece5db; border-radius: 0; padding: 16px 0 18px; }
+.ui-overlay--drawer .ui-sheet-body :is(.ui-form-section, .v-fgroup):last-of-type { border-bottom: 0; }
+.ui-overlay--drawer .ui-sheet-body :is(.ui-panel, .fq-drawer-list) { background: #faf6f0; border: 1px solid #e5ddd1; border-radius: 10px; padding: 14px; }
+.ui-overlay--drawer .ui-sheet-footer { background: #faf6f0; border-top-color: #e3dacd; padding: 14px 24px; }
 .ui-overlay--drawer .fq-drawer-list { display: grid; gap: 6px; }
 .ui-overlay--drawer .fq-drawer-row { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 9px; min-width: 0; }
 .ui-overlay--drawer .fq-drawer-row:is(:hover, :focus-within) { background: color-mix(in srgb, var(--theme, var(--ui-primary)) 7%, #fffdf9); }

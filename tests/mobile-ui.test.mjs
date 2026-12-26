@@ -24,7 +24,7 @@ class Node {
     this.children = [];
   }
   get textContent() {
-    return this._text + this.children.map((x) => x.textContent || "").join(" ");
+    return this._text + this.children.map((x) => x.textContent || "").filter(Boolean).join(" ");
   }
   append(...nodes) {
     this.children.push(...nodes);

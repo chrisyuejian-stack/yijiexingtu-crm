@@ -435,12 +435,26 @@ export function overlay({
     trigger?.closest("[data-ui-theme]")?.dataset.uiTheme ||
     document.body.dataset.uiTheme ||
     "blue";
+  if (
+    trigger?.closest?.(".v-personal") ||
+    document.querySelector(".v-personal")
+  )
+    element.classList.add("is-personal-overlay");
   let asking = false,
     closing = false,
     busy = false;
+  const openHash = globalThis.location?.hash || "";
+  const onHashChange = () => {
+    if (!element.isConnected) {
+      globalThis.removeEventListener?.("hashchange", onHashChange);
+      return;
+    }
+    if ((globalThis.location?.hash || "") !== openHash) void close();
+  };
   const close = async () => {
     if (closing) return;
     closing = true;
+    globalThis.removeEventListener?.("hashchange", onHashChange);
     element.classList.add("is-closing");
     element.classList.remove("is-open");
     await wait(transitionMs(panel));
@@ -451,6 +465,8 @@ export function overlay({
       if (trigger?.isConnected && !trigger.disabled) trigger.focus();
     });
   };
+  if (kind === "drawer")
+    globalThis.addEventListener?.("hashchange", onHashChange);
   const requestClose = async () => {
     if (asking || closing || busy) return;
     if (isDirty()) {
