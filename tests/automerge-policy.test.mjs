@@ -26,6 +26,18 @@ test('高风险路径一律不合并', () => {
     'package.json', 'server.mjs', 'scripts/build.mjs', 'scripts/automerge-policy.mjs', 'src/server/auth.js', 'src/server/session-store.js'])
     assert.equal(decide({ ...ok, files: ['docs/a.md', f] }).merge, false, f);
 });
+test('持有生产令牌的 D1 迁移脚本一律不合并（#105）', () => {
+  for (const f of ['scripts/d1-migrate.mjs', 'scripts/d1-migration-core.mjs', 'scripts/d1-migration-probes.mjs'])
+    assert.equal(decide({ ...ok, files: [f] }).merge, false, f);
+});
+test('未放宽现有高风险路径', () => {
+  for (const f of ['migrations/0030_x.sql', '.github/workflows/deploy.yml', 'deploy/update.sh', 'platform/bridge.mjs',
+    'package.json', 'package-lock.json', 'server.mjs', 'scripts/build.mjs', 'scripts/automerge-policy.mjs', 'src/server/auth.js'])
+    assert.deepEqual(riskyFiles([f]), [f], f);
+});
+test('其他脚本仍可自动合并', () => {
+  assert.deepEqual(riskyFiles(['scripts/dev.mjs', 'scripts/d1-migrate-demo.mjs', 'scripts/seed-run.mjs', 'scripts/e2e/run.mjs']), []);
+});
 test('前端与普通后端文件不算高风险', () => {
   assert.deepEqual(riskyFiles(['src/tenant/app.js', 'src/console/app.js', 'src/server/plan-v2-samples.js']), []);
 });

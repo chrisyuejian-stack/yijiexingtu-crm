@@ -2,7 +2,7 @@
 // 用法：node scripts/automerge-policy.mjs decide < pr.json   → {"merge":bool,"reason":"..."}
 //       node scripts/automerge-policy.mjs risky  < pr.json   → {"risky":[files]}
 // pr.json: { draft, ci, labels:[...], files:[...] | null }
-export const RISKY_PATH = /^(migrations\/|\.github\/|deploy\/|platform\/|server\.mjs$|package(-lock)?\.json$|scripts\/(build|automerge-policy)\.mjs$|src\/server\/.*(auth|access|session|permission|security|crypto|identity|platform|backup))/i;
+export const RISKY_PATH = /^(migrations\/|\.github\/|deploy\/|platform\/|server\.mjs$|package(-lock)?\.json$|scripts\/(build|automerge-policy|d1-migrate|d1-migration-core|d1-migration-probes)\.mjs$|src\/server\/.*(auth|access|session|permission|security|crypto|identity|platform|backup))/i;
 export const BLOCKING_LABELS = ['blocked', 'needs-claude', 'hold', 'risk:high'];
 
 export function riskyFiles(files) {
